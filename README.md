@@ -2,6 +2,8 @@
 
 A multi-business operations foundation with Gmail + Outlook mailbox connections and automatic transaction extraction.
 
+prototype stage
+
 ## Stack
 - React + TypeScript + Vite frontend
 - Node.js + TypeScript + Express API
