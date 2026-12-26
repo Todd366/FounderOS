@@ -1,0 +1,1598 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FounderOS — Multi-Business Operating System</title>
+
+<style>
+:root{
+  --navy:#0B1F3A;
+  --blue:#2F80ED;
+  --cyan:#56CCF2;
+  --bg:#F3F6FA;
+  --white:#fff;
+  --text:#172B45;
+  --muted:#718096;
+  --border:#E4EAF1;
+  --green:#15966A;
+  --red:#D94B4B;
+  --amber:#F5A623;
+  --radius:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:Inter,Arial,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.app{display:flex;min-height:100vh}
+
+/* SIDEBAR */
+.sidebar{
+  position:fixed;left:0;top:0;bottom:0;
+  width:255px;background:var(--navy);
+  color:white;padding:24px 15px;
+  overflow-y:auto;z-index:20;
+}
+.brand{font-size:25px;font-weight:850;margin:0 8px}
+.brand span{color:var(--cyan)}
+.tagline{font-size:10px;color:#AFC5DC;margin:5px 8px 25px}
+.nav-label{
+  font-size:10px;color:#8CA4C0;
+  margin:22px 8px 9px;letter-spacing:1.3px;
+  text-transform:uppercase;
+}
+.nav button{
+  width:100%;border:0;background:none;color:#C6D4E4;
+  padding:12px;border-radius:8px;text-align:left;
+  display:flex;align-items:center;gap:12px;
+  margin-bottom:4px;font-size:13px;
+}
+.nav button:hover,.nav button.active{
+  background:#193A60;color:white;
+}
+.nav button.active{border-left:3px solid var(--cyan)}
+.nav-icon{width:20px;text-align:center;font-size:17px}
+.sidebar-bottom{
+  margin-top:30px;padding:13px;border:1px solid #36516F;
+  border-radius:9px;font-size:11px;color:#C6D4E4;
+}
+
+/* MAIN */
+.main{margin-left:255px;width:calc(100% - 255px)}
+.topbar{
+  height:72px;background:white;border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;
+  padding:0 27px;position:sticky;top:0;z-index:10;
+}
+.topbar h2{font-size:17px}
+.top-right{display:flex;align-items:center;gap:10px}
+.top-right select{width:auto;max-width:220px}
+.content{max-width:1600px;margin:auto;padding:28px}
+.page{display:none}
+.page.active{display:block}
+.heading{
+  display:flex;justify-content:space-between;
+  align-items:center;gap:15px;margin-bottom:23px;
+}
+.heading h1{font-size:25px}
+.subtitle{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* COMPONENTS */
+.grid{display:grid;gap:17px}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.two{grid-template-columns:1.5fr 1fr;margin-top:18px}
+.card{
+  background:white;border:1px solid var(--border);
+  border-radius:var(--radius);padding:19px;
+  box-shadow:0 3px 12px rgba(15,40,70,.025);
+}
+.metric-label{font-size:11px;color:var(--muted)}
+.metric-value{font-size:25px;font-weight:750;margin:12px 0 5px}
+.metric-note{font-size:10px;color:var(--muted)}
+.card-head{
+  display:flex;justify-content:space-between;
+  align-items:center;gap:10px;margin-bottom:17px;
+}
+.card-head h3{font-size:14px}
+.btn{
+  background:var(--blue);color:white;border:0;
+  border-radius:7px;padding:10px 15px;font-size:12px;
+}
+.btn:hover{opacity:.88}
+.btn.secondary{background:#EAF2FC;color:var(--blue)}
+.btn.dark{background:var(--navy)}
+.btn.danger{background:#FCECEC;color:var(--red)}
+.btn.small{padding:7px 10px;font-size:10px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+input,select,textarea{
+  width:100%;padding:11px 12px;
+  border:1px solid var(--border);
+  border-radius:7px;background:white;color:var(--text);
+  outline:none;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--blue)}
+label{font-size:11px;font-weight:700;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:13px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.full{grid-column:1/-1}
+.form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:15px}
+
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:570px}
+th,td{
+  padding:13px 10px;text-align:left;
+  border-bottom:1px solid var(--border);font-size:11px;
+}
+th{font-size:10px;color:var(--muted)}
+.status{
+  padding:5px 9px;border-radius:20px;
+  background:#E8F7F0;color:var(--green);
+  font-size:10px;font-weight:700;
+}
+.status.pending{background:#FFF4DF;color:#A66B00}
+.status.overdue{background:#FCE8E8;color:var(--red)}
+.empty{text-align:center;color:var(--muted);padding:25px;font-size:12px}
+.task{
+  display:flex;align-items:center;gap:10px;
+  padding:12px 0;border-bottom:1px solid var(--border);
+  font-size:12px;
+}
+.task input{width:auto;accent-color:var(--blue)}
+.task.done span{text-decoration:line-through;color:#9BA7B5}
+.tag{
+  display:inline-block;padding:5px 8px;border-radius:5px;
+  background:#EDF3FA;font-size:10px;color:var(--blue);
+}
+.business-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.business-card{
+  border:1px solid var(--border);border-radius:12px;
+  background:white;padding:18px;
+  transition:.2s;
+}
+.business-card:hover{
+  border-color:var(--blue);
+  transform:translateY(-2px);
+}
+.business-card.selected{border:2px solid var(--blue)}
+.business-top{display:flex;justify-content:space-between;align-items:center}
+.business-logo{
+  width:43px;height:43px;border-radius:10px;
+  display:grid;place-items:center;
+  background:#EAF2FC;color:var(--blue);
+  font-size:18px;font-weight:bold;
+}
+.business-card h3{font-size:15px;margin-top:14px}
+.business-card p{font-size:11px;color:var(--muted);margin-top:5px}
+.business-stats{
+  border-top:1px solid var(--border);
+  margin-top:15px;padding-top:12px;
+  display:flex;justify-content:space-between;font-size:11px;
+}
+.progress{height:7px;background:#EAF0F6;border-radius:10px;overflow:hidden}
+.progress div{height:100%;background:var(--blue)}
+.setting-row{
+  display:flex;justify-content:space-between;align-items:center;
+  gap:15px;padding:14px 0;border-bottom:1px solid var(--border);
+  font-size:12px;
+}
+.setting-row input{width:130px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(100px,1fr));gap:8px;overflow-x:auto}
+.day{background:#F7F9FC;padding:10px;border-radius:8px;min-height:150px}
+.day h4{font-size:11px;margin-bottom:10px}
+.event{background:#E4F0FF;border-left:3px solid var(--blue);padding:8px;margin-bottom:7px;font-size:10px;border-radius:5px}
+.event.personal{background:#E7F7F0;border-color:var(--green)}
+.event.study{background:#FFF4DF;border-color:var(--amber)}
+.event small{display:block;color:var(--muted);margin-top:4px}
+.modal{
+  display:none;position:fixed;inset:0;background:#07172BCC;
+  z-index:50;align-items:center;justify-content:center;padding:15px;
+}
+.modal.open{display:flex}
+.modal-box{
+  width:100%;max-width:570px;max-height:90vh;
+  overflow-y:auto;background:white;border-radius:13px;padding:23px;
+}
+.modal-head{display:flex;justify-content:space-between;margin-bottom:20px}
+.modal-head h3{font-size:17px}
+.close{border:0;background:none;font-size:25px}
+.toast{
+  display:none;position:fixed;right:20px;bottom:20px;
+  background:var(--navy);color:white;padding:13px 18px;
+  border-radius:8px;font-size:12px;z-index:100;
+}
+.hidden{display:none!important}
+
+/* BUSINESS DOCUMENTATION */
+.doc-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:17px}
+.doc-category{display:flex;justify-content:space-between;align-items:center;width:100%;padding:11px;border:0;border-radius:7px;background:transparent;color:var(--text);text-align:left;font-size:12px;margin:3px 0}
+.doc-category.active,.doc-category:hover{background:#EAF2FC;color:var(--blue)}
+.doc-count{font-size:10px;color:var(--muted)}
+.doc-toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:15px}
+.doc-toolbar input,.doc-toolbar select{max-width:220px}
+.doc-meta{font-size:10px;color:var(--muted);line-height:1.6}
+.doc-name{font-weight:700;font-size:12px}
+.doc-actions{display:flex;gap:5px;flex-wrap:wrap}
+.doc-alert{padding:11px 13px;border-radius:8px;background:#FFF4DF;color:#805600;font-size:11px;margin-bottom:12px}
+.doc-ok{padding:11px 13px;border-radius:8px;background:#E8F7F0;color:var(--green);font-size:11px;margin-bottom:12px}
+.doc-check{display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--border);font-size:11px}
+.doc-check input{width:auto;margin-top:2px}
+@media(max-width:800px){.doc-layout{grid-template-columns:1fr}}
+
+@media(max-width:1100px){
+ .metrics{grid-template-columns:repeat(2,1fr)}
+ .business-grid{grid-template-columns:repeat(2,1fr)}
+ .two{grid-template-columns:1fr}
+}
+@media(max-width:700px){
+ .sidebar{width:65px;padding:18px 6px}
+ .brand{font-size:13px;margin:5px}
+ .brand span,.tagline,.nav-label,.nav button span,.sidebar-bottom{display:none}
+ .nav button{justify-content:center;padding:14px 4px}
+ .main{margin-left:65px;width:calc(100% - 65px)}
+ .topbar{padding:0 12px}
+ .topbar h2{font-size:13px}
+ .top-right select{max-width:125px;font-size:10px}
+ .content{padding:15px 10px}
+ .heading h1{font-size:20px}
+ .metrics{gap:9px}
+ .metric-value{font-size:19px}
+ .card{padding:13px}
+ .business-grid{grid-template-columns:1fr}
+ .form-grid,.split{grid-template-columns:1fr}
+ .full{grid-column:auto}
+}
+@media print{
+ .sidebar,.topbar,.btn{display:none!important}
+ .main{margin:0;width:100%}
+ .content{padding:0}
+ .page{display:none!important}
+ .page.active{display:block!important}
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="brand">FOUNDER<span>OS</span></div>
+  <div class="tagline">MULTI-BUSINESS COMMAND CENTER</div>
+
+  <nav class="nav">
+    <div class="nav-label">Overview</div>
+    <button class="active" data-page="dashboard"><span class="nav-icon">◫</span><span>Group Dashboard</span></button>
+    <button data-page="businesses"><span class="nav-icon">▦</span><span>My Businesses</span></button>
+
+    <div class="nav-label">Business Operations</div>
+    <button data-page="clients"><span class="nav-icon">♙</span><span>Clients</span></button>
+    <button data-page="projects"><span class="nav-icon">▣</span><span>Projects</span></button>
+    <button data-page="invoices"><span class="nav-icon">▤</span><span>Invoices</span></button>
+    <button data-page="expenses"><span class="nav-icon">↘</span><span>Expenses & Drawings</span></button>
+    <button data-page="finance"><span class="nav-icon">▥</span><span>Financial Reports</span></button>
+    <button data-page="tax"><span class="nav-icon">⚖</span><span>Tax & Savings</span></button>
+
+    <div class="nav-label">Personal Workspace</div>
+    <button data-page="personal"><span class="nav-icon">◉</span><span>Personal Dashboard</span></button>
+    <button data-page="tasks"><span class="nav-icon">☑</span><span>Tasks</span></button>
+    <button data-page="calendar"><span class="nav-icon">▦</span><span>Weekly Planner</span></button>
+
+    <div class="nav-label">System</div>
+    <button data-page="reports"><span class="nav-icon">▧</span><span>Exports & Reports</span></button>
+    <button data-page="settings"><span class="nav-icon">⚙</span><span>Settings</span></button>
+  </nav>
+
+  <div class="sidebar-bottom">
+    <strong>FOUNDER MODE</strong>
+    <p style="margin-top:6px">One founder. Multiple independent businesses.</p>
+  </div>
+</aside>
+
+<main class="main">
+
+<header class="topbar">
+  <h2 id="pageTitle">Group Command Center</h2>
+  <div class="top-right">
+    <select id="businessFilter" onchange="setBusiness(this.value)">
+      <option value="all">All Businesses</option>
+    </select>
+    <button class="btn small" onclick="showModal('businessModal')">+ Business</button>
+  </div>
+</header>
+
+<div class="content">
+
+<!-- DASHBOARD -->
+<section class="page active" id="dashboard">
+  <div class="heading">
+    <div>
+      <h1>Founder Command Center</h1>
+      <p class="subtitle">Your businesses and personal operations in one place.</p>
+    </div>
+    <button class="btn" onclick="showModal('businessModal')">+ Add Business</button>
+  </div>
+
+  <div class="grid metrics">
+    <div class="card">
+      <div class="metric-label">Businesses</div>
+      <div class="metric-value" id="mBusinesses">0</div>
+      <div class="metric-note">Registered workspaces</div>
+    </div>
+    <div class="card">
+      <div class="metric-label">Combined Revenue</div>
+      <div class="metric-value blue" id="mRevenue">P0</div>
+      <div class="metric-note">Paid invoices only</div>
+    </div>
+    <div class="card">
+      <div class="metric-label">Business Expenses</div>
+      <div class="metric-value" id="mExpenses">P0</div>
+      <div class="metric-note">Operating expenses</div>
+    </div>
+    <div class="card">
+      <div class="metric-label">Operating Result</div>
+      <div class="metric-value green" id="mProfit">P0</div>
+      <div class="metric-note">Before tax and drawings</div>
+    </div>
+  </div>
+
+  <div class="grid two">
+    <div class="card">
+      <div class="card-head">
+        <h3>Business Portfolio</h3>
+        <button class="btn secondary small" onclick="navigate('businesses')">View all</button>
+      </div>
+      <div id="dashboardBusinesses"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Financial Snapshot</h3></div>
+      <div id="dashboardFinance"></div>
+    </div>
+  </div>
+
+  <div class="grid two">
+    <div class="card">
+      <div class="card-head"><h3>Recent Invoices</h3></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Business</th><th>Client</th><th>Amount</th><th>Status</th></tr></thead>
+        <tbody id="dashboardInvoices"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Outstanding Tasks</h3></div>
+      <div id="dashboardTasks"></div>
+    </div>
+  </div>
+</section>
+
+<!-- BUSINESSES -->
+<section class="page" id="businesses">
+  <div class="heading">
+    <div><h1>My Businesses</h1><p class="subtitle">Create and manage independent business workspaces.</p></div>
+    <button class="btn" onclick="showModal('businessModal')">+ Add Business</button>
+  </div>
+  <div class="grid business-grid" id="businessGrid"></div>
+</section>
+
+<!-- CLIENTS -->
+<section class="page" id="clients">
+  <div class="heading">
+    <div><h1>Clients</h1><p class="subtitle">Business-specific customer records.</p></div>
+    <button class="btn" onclick="showModal('clientModal')">+ Add Client</button>
+  </div>
+  <div class="card"><div class="table-wrap"><table>
+    <thead><tr><th>Business</th><th>Client</th><th>Contact</th><th>Project</th><th>Action</th></tr></thead>
+    <tbody id="clientsTable"></tbody>
+  </table></div></div>
+</section>
+
+<!-- PROJECTS -->
+<section class="page" id="projects">
+  <div class="heading">
+    <div><h1>Projects</h1><p class="subtitle">Track deliverables and project milestones by business.</p></div>
+    <button class="btn" onclick="showModal('projectModal')">+ New Project</button>
+  </div>
+  <div class="card"><div class="table-wrap"><table>
+    <thead><tr><th>Business</th><th>Project</th><th>Client</th><th>Deadline</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody id="projectsTable"></tbody>
+  </table></div></div>
+</section>
+
+<!-- INVOICES -->
+<section class="page" id="invoices">
+  <div class="heading">
+    <div><h1>Invoices & Billing</h1><p class="subtitle">Independent billing and branding for each business.</p></div>
+    <button class="btn" onclick="showModal('invoiceModal')">+ Create Invoice</button>
+  </div>
+  <div class="card"><div class="table-wrap"><table>
+    <thead><tr><th>Business</th><th>Invoice</th><th>Client</th><th>Amount</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody id="invoicesTable"></tbody>
+  </table></div></div>
+</section>
+
+<!-- EXPENSES -->
+<section class="page" id="expenses">
+  <div class="heading">
+    <div><h1>Expenses & Owner Drawings</h1><p class="subtitle">Keep operating costs and founder withdrawals separate.</p></div>
+    <button class="btn" onclick="showModal('expenseModal')">+ Record Transaction</button>
+  </div>
+  <div class="card"><div class="table-wrap"><table>
+    <thead><tr><th>Business</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th>Date</th><th>Action</th></tr></thead>
+    <tbody id="expensesTable"></tbody>
+  </table></div></div>
+</section>
+
+<!-- FINANCE -->
+<section class="page" id="finance">
+  <div class="heading">
+    <div><h1>Financial Reports</h1><p class="subtitle">Individual or consolidated financial performance.</p></div>
+    <button class="btn secondary" onclick="window.print()">Print Report</button>
+  </div>
+  <div class="grid metrics">
+    <div class="card"><div class="metric-label">Revenue</div><div class="metric-value" id="fRevenue">P0</div></div>
+    <div class="card"><div class="metric-label">Expenses</div><div class="metric-value" id="fExpenses">P0</div></div>
+    <div class="card"><div class="metric-label">Operating Result</div><div class="metric-value green" id="fProfit">P0</div></div>
+    <div class="card"><div class="metric-label">Owner Drawings</div><div class="metric-value" id="fDrawings">P0</div></div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <div class="card-head"><h3>Business-by-business breakdown</h3></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Business</th><th>Revenue</th><th>Expenses</th><th>Operating Result</th><th>Drawings</th></tr></thead>
+      <tbody id="financialTable"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- TAX -->
+<section class="page" id="tax">
+  <div class="heading">
+    <div><h1>Tax & Savings</h1><p class="subtitle">Independent tax assumptions and reserves for each business.</p></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>Business tax allocation summary</h3></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Business</th><th>VAT estimate</th><th>Income reserve</th><th>Total reserve</th></tr></thead>
+      <tbody id="taxTable"></tbody>
+    </table></div>
+    <p class="subtitle" style="margin-top:15px">Planning estimates only. They are not official BURS assessments or tax-return calculations.</p>
+  </div>
+</section>
+
+<!-- PERSONAL -->
+<section class="page" id="personal">
+  <div class="heading">
+    <div><h1>Personal Workspace</h1><p class="subtitle">Your life remains independent of business accounts.</p></div>
+    <button class="btn" onclick="showModal('taskModal','personal')">+ Personal Task</button>
+  </div>
+  <div class="grid metrics">
+    <div class="card"><div class="metric-label">Personal Tasks</div><div class="metric-value" id="pTasks">0</div></div>
+    <div class="card"><div class="metric-label">Completed Tasks</div><div class="metric-value green" id="pDone">0</div></div>
+    <div class="card"><div class="metric-label">Personal Time Blocks</div><div class="metric-value" id="pEvents">0</div></div>
+    <div class="card"><div class="metric-label">Owner Drawings Recorded</div><div class="metric-value" id="pDrawings">P0</div></div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <div class="card-head"><h3>Personal priorities</h3></div>
+    <div class="split">
+      <div class="tag">Studies & Learning</div>
+      <div class="tag">Family & Relationships</div>
+      <div class="tag">Faith & Development</div>
+      <div class="tag">Health & Recovery</div>
+    </div>
+  </div>
+</section>
+
+<!-- TASKS -->
+<section class="page" id="tasks">
+  <div class="heading">
+    <div><h1>Tasks</h1><p class="subtitle">Manage tasks across all businesses and personal life.</p></div>
+    <button class="btn" onclick="showModal('taskModal')">+ Add Task</button>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <h3>Task register</h3>
+      <select id="taskFilter" style="width:170px" onchange="renderTasks()">
+        <option value="all">All tasks</option>
+        <option value="business">Business tasks</option>
+        <option value="personal">Personal tasks</option>
+      </select>
+    </div>
+    <div id="taskList"></div>
+  </div>
+</section>
+
+<!-- CALENDAR -->
+<section class="page" id="calendar">
+  <div class="heading">
+    <div><h1>Weekly Planner</h1><p class="subtitle">Balance work, family, studies, faith and rest.</p></div>
+    <button class="btn" onclick="showModal('eventModal')">+ Time Block</button>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>Weekly Schedule</h3></div>
+    <div class="week" id="weekGrid"></div>
+  </div>
+</section>
+
+<!-- REPORTS -->
+<section class="page" id="reports">
+  <div class="heading">
+    <div><h1>Data & Reports</h1><p class="subtitle">Export your complete workspace and backups.</p></div>
+    <button class="btn" onclick="exportData()">Download Backup</button>
+  </div>
+  <div class="card">
+    <h3>Workspace summary</h3>
+    <div id="reportSummary" style="margin-top:15px"></div>
+    <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn secondary" onclick="exportData()">Export JSON</button>
+      <button class="btn secondary" onclick="exportCSV()">Export invoices CSV</button>
+      <button class="btn secondary" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section class="page" id="settings">
+  <div class="heading">
+    <div><h1>System Settings</h1><p class="subtitle">Founder preferences and data management.</p></div>
+  </div>
+  <div class="card">
+    <h3>Founder Profile</h3>
+    <div class="field" style="margin-top:15px">
+      <label>Founder name</label>
+      <input id="founderName" placeholder="Founder name">
+    </div>
+    <div class="field">
+      <label>Default reporting currency</label>
+      <select id="defaultCurrency"><option>BWP</option><option>USD</option></select>
+    </div>
+    <div class="field">
+      <label>Illustrative BWP per USD conversion rate</label>
+      <input id="exchangeRate" type="number" min=".0001" step=".01">
+    </div>
+    <button class="btn" onclick="saveGlobalSettings()">Save Settings</button>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h3>Data protection</h3>
+    <p class="subtitle" style="margin:10px 0 15px">This prototype stores records in the current browser. Export backups regularly.</p>
+    <button class="btn secondary" onclick="exportData()">Download backup</button>
+    <button class="btn danger" onclick="resetData()">Delete all application data</button>
+  </div>
+</section>
+
+</div>
+</main>
+</div>
+
+<!-- ADD BUSINESS -->
+<div class="modal" id="businessModal">
+<div class="modal-box">
+<div class="modal-head"><h3 id="businessModalTitle">Register New Business</h3><button class="close" onclick="closeModals()">×</button></div>
+<form id="businessForm">
+<input type="hidden" name="id">
+<div class="form-grid">
+<div class="field full"><label>Business / Company Name</label><input name="name" required></div>
+<div class="field"><label>Business Type</label>
+<select name="type">
+<option>Software & Technology</option>
+<option>Trading & Investments</option>
+<option>E-commerce & Retail</option>
+<option>Services & Consulting</option>
+<option>Manufacturing</option>
+<option>Transport</option>
+<option>Other</option>
+</select></div>
+<div class="field"><label>Legal Structure</label>
+<select name="legal">
+<option>Sole Proprietorship</option>
+<option>Private Limited Company</option>
+<option>Partnership</option>
+<option>Other</option>
+</select></div>
+<div class="field"><label>Registration / UIN</label><input name="registration" placeholder="Optional"></div>
+<div class="field"><label>Business Email</label><input name="email" type="email"></div>
+<div class="field"><label>Phone</label><input name="phone"></div>
+<div class="field"><label>Primary Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
+<div class="field"><label>VAT Registered?</label><select name="vatRegistered"><option value="no">No</option><option value="yes">Yes</option></select></div>
+<div class="field"><label>VAT Rate (%)</label><input name="vatRate" type="number" value="14" min="0" max="100"></div>
+<div class="field"><label>Income Tax Reserve (%)</label><input name="taxRate" type="number" value="10" min="0" max="100"></div>
+<div class="field"><label>Business Status</label><select name="status"><option>Active</option><option>Planning</option><option>Paused</option><option>Closed</option></select></div>
+</div>
+<div class="form-actions">
+<button type="button" class="btn secondary" onclick="closeModals()">Cancel</button>
+<button class="btn">Save Business</button>
+</div>
+</form>
+</div>
+</div>
+
+
+<!-- BUSINESS DOCUMENTATION -->
+<section class="page" id="documents">
+  <div class="heading">
+    <div><h1>Business Documentation & Records</h1><p class="subtitle">A separate, auditable document workspace for each business.</p></div>
+    <button class="btn" onclick="showDocumentModal()">+ Upload Document</button>
+  </div>
+  <div class="grid metrics">
+    <div class="card"><div class="metric-label">Documents in workspace</div><div class="metric-value" id="docTotal">0</div><div class="metric-note">Current business selection</div></div>
+    <div class="card"><div class="metric-label">Expiring in 30 days</div><div class="metric-value" id="docExpiring">0</div><div class="metric-note">Renewal monitoring</div></div>
+    <div class="card"><div class="metric-label">Expired documents</div><div class="metric-value" id="docExpired">0</div><div class="metric-note">Requires review</div></div>
+    <div class="card"><div class="metric-label">Unverified records</div><div class="metric-value" id="docUnverified">0</div><div class="metric-note">Evidence not yet verified</div></div>
+  </div>
+  <div class="grid two">
+    <div class="card">
+      <div class="card-head"><h3>Document requirements</h3><span class="tag" id="docBusinessLabel">Select a business</span></div>
+      <p class="subtitle" style="margin-bottom:12px">Requirements are suggested by business type and can be configured independently.</p>
+      <div id="docRequirements"></div>
+      <button class="btn secondary small" style="margin-top:13px" onclick="saveDocumentRequirements()">Save requirements</button>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Expiry & evidence alerts</h3></div>
+      <div id="docAlerts"><div class="empty">No document alerts.</div></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <div class="card-head"><h3>Business document library</h3><span class="doc-meta" id="docLibraryBusiness"></span></div>
+    <div class="doc-toolbar">
+      <input id="docSearch" placeholder="Search document name or type" oninput="renderDocuments()">
+      <select id="docCategoryFilter" onchange="renderDocuments()">
+        <option value="all">All categories</option>
+        <option>Corporate & Legal</option><option>Financial Records</option><option>Operations</option>
+        <option>Human Resources</option><option>Sales & Marketing</option><option>Compliance & Governance</option>
+        <option>Assets & Intellectual Property</option><option>Email Financial Evidence</option>
+      </select>
+      <select id="docStatusFilter" onchange="renderDocuments()">
+        <option value="all">All statuses</option><option>Draft</option><option>Active</option><option>Expired</option><option>Archived</option>
+      </select>
+      <button class="btn secondary small" onclick="exportDocumentRegister()">Export register</button>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Document</th><th>Category / Type</th><th>Issue / Expiry</th><th>Version</th><th>Status</th><th>Verification</th><th>Actions</th></tr></thead>
+      <tbody id="documentsTable"></tbody>
+    </table></div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <div class="card-head"><h3>Documentation audit history</h3></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Date & time</th><th>Business</th><th>Document</th><th>Action</th><th>Actor</th><th>Details</th></tr></thead>
+      <tbody id="documentAuditTable"></tbody>
+    </table></div>
+  </div>
+</section>
+
+
+<!-- DOCUMENT UPLOAD / METADATA -->
+<div class="modal" id="documentModal">
+ <div class="modal-box">
+  <div class="modal-head"><h3>Register Business Document</h3><button class="close" onclick="closeModals()">×</button></div>
+  <form id="documentForm">
+   <input type="hidden" name="id">
+   <div class="field"><label>Business workspace</label><select name="businessId" class="business-options" required></select></div>
+   <div class="form-grid">
+    <div class="field full"><label>Document name</label><input name="name" required placeholder="e.g. Certificate of Incorporation"></div>
+    <div class="field"><label>Category</label><select name="category" required>
+     <option>Corporate & Legal</option><option>Financial Records</option><option>Operations</option><option>Human Resources</option><option>Sales & Marketing</option><option>Compliance & Governance</option><option>Assets & Intellectual Property</option><option>Email Financial Evidence</option>
+    </select></div>
+    <div class="field"><label>Document type</label><input name="type" required placeholder="e.g. Certificate of incorporation"></div>
+    <div class="field"><label>Issue date</label><input name="issueDate" type="date"></div>
+    <div class="field"><label>Expiry date</label><input name="expiryDate" type="date"></div>
+    <div class="field"><label>Issuing authority</label><input name="issuingAuthority" placeholder="e.g. CIPA, BURS"></div>
+    <div class="field"><label>Status</label><select name="status"><option>Active</option><option>Draft</option><option>Archived</option></select></div>
+    <div class="field"><label>Verification status</label><select name="verificationStatus"><option>Unverified</option><option>Verified</option><option>Rejected</option></select></div>
+    <div class="field"><label>Evidence source</label><select name="source"><option>Uploaded file</option><option>Email evidence</option><option>Generated report</option><option>Other</option></select></div>
+    <div class="field full"><label>Original file attachment</label><input name="file" type="file"></div>
+    <div class="field"><label>Email provider (if applicable)</label><select name="sourceProvider"><option value="">Not email-derived</option><option>Gmail</option><option>Outlook</option><option>Other</option></select></div>
+    <div class="field"><label>Email extraction status</label><select name="extractionStatus"><option value="">Not applicable</option><option>Pending review</option><option>Extracted</option><option>Verified</option><option>Rejected</option><option>Failed</option></select></div>
+    <div class="field full"><label>Original email message ID / reference</label><input name="sourceMessageId" placeholder="Provider message ID or reference"></div>
+    <div class="field full"><label>Original email URL (optional)</label><input name="sourceEmailLink" type="url" placeholder="https://mail.google.com/... or Outlook message link"></div>
+    <div class="field full"><label>Notes</label><textarea name="notes" rows="3" placeholder="Extraction notes, evidence context or additional details."></textarea></div>
+   </div>
+   <p class="doc-meta">The original file is stored separately from document metadata. Uploading a file does not itself verify its authenticity.</p>
+   <div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save document</button></div>
+  </form>
+ </div>
+</div>
+<input type="file" id="documentVersionInput" class="hidden" onchange="addDocumentVersion(this)">
+<!-- CLIENT -->
+<div class="modal" id="clientModal">
+<div class="modal-box">
+<div class="modal-head"><h3>Add Client</h3><button class="close" onclick="closeModals()">×</button></div>
+<form id="clientForm">
+<div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
+<div class="field"><label>Client Name</label><input name="name" required></div>
+<div class="field"><label>Email / Phone</label><input name="contact"></div>
+<div class="field"><label>Project / Relationship</label><input name="project"></div>
+<div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save Client</button></div>
+</form>
+</div>
+</div>
+
+<!-- PROJECT -->
+<div class="modal" id="projectModal">
+<div class="modal-box">
+<div class="modal-head"><h3>Create Project</h3><button class="close" onclick="closeModals()">×</button></div>
+<form id="projectForm">
+<div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
+<div class="field"><label>Project Name</label><input name="name" required></div>
+<div class="field"><label>Client</label><input name="client"></div>
+<div class="form-grid">
+<div class="field"><label>Deadline</label><input name="deadline" type="date"></div>
+<div class="field"><label>Status</label><select name="status"><option>Planning</option><option>Active</option><option>On Hold</option><option>Completed</option></select></div>
+</div>
+<div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save Project</button></div>
+</form>
+</div>
+</div>
+
+<!-- INVOICE -->
+<div class="modal" id="invoiceModal">
+<div class="modal-box">
+<div class="modal-head"><h3>Create Invoice</h3><button class="close" onclick="closeModals()">×</button></div>
+<form id="invoiceForm">
+<div class="form-grid">
+<div class="field full"><label>Business</label><select name="businessId" class="business-options" required></select></div>
+<div class="field"><label>Invoice Number</label><input name="number" required></div>
+<div class="field"><label>Client</label><input name="client" required></div>
+<div class="field"><label>Amount excluding VAT</label><input name="amount" type="number" min="0" step=".01" required></div>
+<div class="field"><label>Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
+<div class="field"><label>Date</label><input name="date" type="date" required></div>
+<div class="field"><label>Status</label><select name="status"><option>Pending</option><option>Paid</option><option>Overdue</option></select></div>
+<div class="field full"><label>Charge VAT?</label><select name="vat"><option value="no">No</option><option value="yes">Yes</option></select></div>
+<div class="field full"><label>Description</label><input name="description"></div>
+</div>
+<div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save Invoice</button></div>
+</form>
+</div>
+</div>
+
+<!-- EXPENSE -->
+<div class="modal" id="expenseModal">
+<div class="modal-box">
+<div class="modal-head"><h3>Record Transaction</h3><button class="close" onclick="closeModals()">×</button></div>
+<form id="expenseForm">
+<div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
+<div class="field"><label>Description</label><input name="description" required></div>
+<div class="form-grid">
+<div class="field"><label>Category</label><select name="category"><option>Software</option><option>Transport</option><option>Equipment</option><option>Marketing</option><option>Utilities</option><option>Office</option><option>Other</option></select></div>
+<div class="field"><label>Transaction Type</label><select name="type"><option>Business Expense</option><option>Owner Drawing</option></select></div>
+<div class="field"><label>Amount</label><input name="amount" type="number" min="0" step=".01" required></div>
+<div class="field"><label>Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
+<div class="field"><label>Date</label><input name="date" type="date" required></div>
+<div class="field"><label>VAT included?</label><select name="vat"><option value="no">No</option><option value="yes">Yes</option></select></div>
+</div>
+<div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save Transaction</button></div>
+</form>
+</div>
+</div>
+
+<!-- TASK -->
+<div class="modal" id="taskModal">
+<div class="modal-box">
+<div class="modal-head"><h3>Add Task</h3><button class="close" onclick="closeModals()">×</button></div>
+<form id="taskForm">
+<div class="field"><label>Task</label><input name="title" required></div>
+<div class="field"><label>Workspace</label><select name="workspace" id="taskWorkspace" onchange="toggleTaskBusiness()"><option value="business">Business</option><option value="personal">Personal</option></select></div>
+<div class="field" id="taskBusinessField"><label>Business</label><select name="businessId" class="business-options"></select></div>
+<div class="form-grid">
+<div class="field"><label>Category</label><select name="category"><option>Business</option><option>Study</option><option>Family</option><option>Faith</option><option>Health</option><option>Personal</option></select></div>
+<div class="field"><label>Priority</label><select name="priority"><option>Normal</option><option>High</option><option>Urgent</option></select></div>
+<div class="field full"><label>Due Date</label><input name="date" type="date"></div>
+</div>
+<div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save Task</button></div>
+</form>
+</div>
+</div>
+
+<!-- EVENT -->
+<div class="modal" id="eventModal">
+<div class="modal-box">
+<div class="modal-head"><h3>Schedule Time Block</h3><button class="close" onclick="closeModals()">×</button></div>
+<form id="eventForm">
+<div class="field"><label>Activity</label><input name="title" required></div>
+<div class="field"><label>Category</label><select name="category"><option>Business</option><option>Personal</option><option>Study</option><option>Family</option><option>Faith</option><option>Rest</option></select></div>
+<div class="field"><label>Business (optional)</label><select name="businessId" class="business-options"><option value="">No specific business</option></select></div>
+<div class="form-grid">
+<div class="field"><label>Day</label><select name="day"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></div>
+<div class="field"><label>Start</label><input name="start" type="time" required></div>
+<div class="field"><label>End</label><input name="end" type="time" required></div>
+</div>
+<div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save Time Block</button></div>
+</form>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY='founderos_multibusiness_v1';
+
+const defaults={
+ businesses:[],
+ clients:[],
+ projects:[],
+ invoices:[],
+ expenses:[],
+ tasks:[],
+ events:[],
+ selectedBusiness:'all',
+ settings:{
+  founderName:'',
+  defaultCurrency:'BWP',
+  exchangeRate:13.5
+ }
+};
+
+let db;
+try{
+ db=JSON.parse(localStorage.getItem(STORAGE_KEY))||structuredClone(defaults);
+}catch(e){db=structuredClone(defaults)}
+
+db={...structuredClone(defaults),...db};
+db.settings={...defaults.settings,...db.settings};
+db.documents=db.documents||[];db.documentAudit=db.documentAudit||[];db.documentRequirements=db.documentRequirements||{};
+
+let currentPage='dashboard';
+
+function save(){
+ localStorage.setItem(STORAGE_KEY,JSON.stringify(db));
+ render();
+}
+function uid(){
+ return crypto.randomUUID();
+}
+function escapeHTML(value){
+ return String(value??'').replace(/[&<>"']/g,c=>({
+ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+ }[c]));
+}
+function notify(message){
+ const t=document.getElementById('toast');
+ t.textContent=message;
+ t.style.display='block';
+ setTimeout(()=>t.style.display='none',2600);
+}
+function money(amount,currency='BWP'){
+ const symbol=currency==='USD'?'$':'P';
+ return symbol+Number(amount||0).toLocaleString(undefined,{
+ minimumFractionDigits:2,maximumFractionDigits:2
+ });
+}
+function convert(amount,from,to){
+ if(from===to)return Number(amount)||0;
+ const rate=Number(db.settings.exchangeRate)||13.5;
+ return from==='BWP'?Number(amount)/rate:Number(amount)*rate;
+}
+function selectedCurrency(){
+ return db.settings.defaultCurrency;
+}
+function getBusiness(id){
+ return db.businesses.find(b=>b.id===id);
+}
+function businessName(id){
+ return getBusiness(id)?.name||'Unknown Business';
+}
+function filtered(list){
+ return db.selectedBusiness==='all'
+ ?list
+ :list.filter(x=>x.businessId===db.selectedBusiness);
+}
+function setBusiness(value){
+ db.selectedBusiness=value;
+ save();
+}
+function currentBusinessId(){
+ return db.selectedBusiness==='all'?'':db.selectedBusiness;
+}
+function getBusinessTotals(businessId){
+ const currency=selectedCurrency();
+ const invoices=db.invoices.filter(x=>x.businessId===businessId);
+ const expenses=db.expenses.filter(x=>x.businessId===businessId);
+
+ const revenue=invoices
+ .filter(x=>x.status==='Paid')
+ .reduce((s,x)=>s+convert(x.amount,x.currency||'BWP',currency),0);
+
+ const costs=expenses
+ .filter(x=>x.type==='Business Expense')
+ .reduce((s,x)=>s+convert(x.amount,x.currency||'BWP',currency),0);
+
+ const drawings=expenses
+ .filter(x=>x.type==='Owner Drawing')
+ .reduce((s,x)=>s+convert(x.amount,x.currency||'BWP',currency),0);
+
+ const outstanding=invoices
+ .filter(x=>x.status!=='Paid')
+ .reduce((s,x)=>s+convert(x.amount,x.currency||'BWP',currency),0);
+
+ let vat=0;
+ invoices.filter(x=>x.status==='Paid'&&x.vat==='yes').forEach(x=>{
+  const b=getBusiness(x.businessId);
+  const rate=Number(b?.vatRate||0)/100;
+  const base=Number(x.amount);
+  vat+=convert(base*rate,x.currency||'BWP',currency);
+ });
+
+ const taxRate=Number(getBusiness(businessId)?.taxRate||0)/100;
+ const incomeReserve=revenue*taxRate;
+
+ return {revenue,costs,drawings,outstanding,vat,incomeReserve,profit:revenue-costs};
+}
+function groupTotals(){
+ const currency=selectedCurrency();
+ let result={revenue:0,costs:0,drawings:0,outstanding:0,vat:0,incomeReserve:0};
+ db.businesses.forEach(b=>{
+  const t=getBusinessTotals(b.id);
+  Object.keys(result).forEach(k=>result[k]+=t[k]);
+ });
+ return {...result,profit:result.revenue-result.costs};
+}
+function currentTotals(){
+ if(db.selectedBusiness==='all')return groupTotals();
+ return getBusinessTotals(db.selectedBusiness);
+}
+function statusHTML(s){
+ const cls=s==='Paid'?'':s==='Overdue'?'overdue':'pending';
+ return `<span class="status ${cls}">${escapeHTML(s)}</span>`;
+}
+function emptyRow(n){
+ return `<tr><td colspan="${n}" class="empty">No records found.</td></tr>`;
+}
+function renderBusinessOptions(){
+ const options=db.businesses.map(b=>`<option value="${b.id}">${escapeHTML(b.name)}</option>`).join('');
+ document.querySelectorAll('.business-options').forEach(s=>{
+  const first=s.querySelector('option[value=""]');
+  s.innerHTML=(first?'<option value="">No specific business</option>':'')+options;
+  if(!s.querySelector('option[value=""]')&&db.selectedBusiness!=='all'){
+   s.value=db.selectedBusiness;
+  }
+ });
+ const selector=document.getElementById('businessFilter');
+ selector.innerHTML='<option value="all">All Businesses</option>'+
+ db.businesses.map(b=>`<option value="${b.id}">${escapeHTML(b.name)}</option>`).join('');
+ selector.value=db.selectedBusiness;
+}
+function renderDashboard(){
+ const t=groupTotals();
+ const c=selectedCurrency();
+ document.getElementById('mBusinesses').textContent=db.businesses.length;
+ document.getElementById('mRevenue').textContent=money(t.revenue,c);
+ document.getElementById('mExpenses').textContent=money(t.costs,c);
+ document.getElementById('mProfit').textContent=money(t.profit,c);
+
+ document.getElementById('dashboardBusinesses').innerHTML=
+ db.businesses.map(b=>{
+  const x=getBusinessTotals(b.id);
+  return `<div style="padding:12px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px">
+   <div><strong style="font-size:12px">${escapeHTML(b.name)}</strong>
+   <div style="font-size:10px;color:var(--muted);margin-top:5px">${escapeHTML(b.type)} · ${escapeHTML(b.status)}</div></div>
+   <div style="text-align:right"><strong style="font-size:12px">${money(x.revenue,c)}</strong>
+   <div style="font-size:10px;color:var(--muted)">Revenue</div></div>
+   </div>`;
+ }).join('')||'<div class="empty">Add your first business to begin.</div>';
+
+ document.getElementById('dashboardFinance').innerHTML=`
+ <div class="setting-row"><span>Paid revenue</span><strong>${money(t.revenue,c)}</strong></div>
+ <div class="setting-row"><span>Operating expenses</span><strong>${money(t.costs,c)}</strong></div>
+ <div class="setting-row"><span>Owner drawings</span><strong>${money(t.drawings,c)}</strong></div>
+ <div class="setting-row"><span>Unpaid invoices</span><strong>${money(t.outstanding,c)}</strong></div>
+ <div class="setting-row"><span>Operating result</span><strong>${money(t.profit,c)}</strong></div>`;
+
+ document.getElementById('dashboardInvoices').innerHTML=
+ [...db.invoices].slice(-7).reverse().map(x=>`
+ <tr><td>${escapeHTML(businessName(x.businessId))}</td>
+ <td>${escapeHTML(x.client)}</td>
+ <td>${money(convert(x.amount,x.currency||'BWP',c),c)}</td>
+ <td>${statusHTML(x.status)}</td></tr>`).join('')||emptyRow(4);
+
+ const outstanding=db.tasks.filter(x=>!x.done).slice(0,6);
+ document.getElementById('dashboardTasks').innerHTML=
+ outstanding.map(x=>`
+ <div class="task"><input type="checkbox" onchange="toggleTask('${x.id}')">
+ <span>${escapeHTML(x.title)}<small style="display:block;color:var(--muted)">${x.workspace==='personal'?'Personal':escapeHTML(businessName(x.businessId))}</small></span></div>
+ `).join('')||'<div class="empty">No outstanding tasks.</div>';
+}
+function renderBusinesses(){
+ const c=selectedCurrency();
+ document.getElementById('businessGrid').innerHTML=db.businesses.map(b=>{
+  const t=getBusinessTotals(b.id);
+  const selected=db.selectedBusiness===b.id;
+  return `<div class="business-card ${selected?'selected':''}">
+   <div class="business-top">
+    <div class="business-logo">${escapeHTML(b.name.charAt(0).toUpperCase())}</div>
+    <span class="tag">${escapeHTML(b.status)}</span>
+   </div>
+   <h3>${escapeHTML(b.name)}</h3>
+   <p>${escapeHTML(b.type)} · ${escapeHTML(b.legal)}</p>
+   <p>Registration: ${escapeHTML(b.registration||'Not entered')}</p>
+   <div class="business-stats">
+    <span>Revenue</span><strong>${money(t.revenue,c)}</strong>
+   </div>
+   <div class="business-stats">
+    <span>Operating result</span><strong>${money(t.profit,c)}</strong>
+   </div>
+   <div style="display:flex;gap:8px;margin-top:15px">
+    <button class="btn small" onclick="setBusiness('${b.id}')">Open workspace</button>
+    <button class="btn secondary small" onclick="editBusiness('${b.id}')">Edit</button>
+   </div>
+  </div>`;
+ }).join('')||'<div class="empty">No businesses registered yet. Add your first business.</div>';
+}
+function renderClients(){
+ document.getElementById('clientsTable').innerHTML=filtered(db.clients).map(x=>`
+ <tr><td>${escapeHTML(businessName(x.businessId))}</td>
+ <td>${escapeHTML(x.name)}</td><td>${escapeHTML(x.contact)}</td>
+ <td>${escapeHTML(x.project)}</td>
+ <td><button class="btn danger small" onclick="removeItem('clients','${x.id}')">Delete</button></td></tr>
+ `).join('')||emptyRow(5);
+}
+function renderProjects(){
+ document.getElementById('projectsTable').innerHTML=filtered(db.projects).map(x=>`
+ <tr><td>${escapeHTML(businessName(x.businessId))}</td>
+ <td>${escapeHTML(x.name)}</td><td>${escapeHTML(x.client)}</td>
+ <td>${escapeHTML(x.deadline)}</td><td>${escapeHTML(x.status)}</td>
+ <td><button class="btn danger small" onclick="removeItem('projects','${x.id}')">Delete</button></td></tr>
+ `).join('')||emptyRow(6);
+}
+function renderInvoices(){
+ const c=selectedCurrency();
+ document.getElementById('invoicesTable').innerHTML=filtered(db.invoices).map(x=>`
+ <tr>
+ <td>${escapeHTML(businessName(x.businessId))}</td>
+ <td>${escapeHTML(x.number)}</td><td>${escapeHTML(x.client)}</td>
+ <td>${money(convert(x.amount,x.currency||'BWP',c),c)}</td>
+ <td>${escapeHTML(x.date)}</td><td>${statusHTML(x.status)}</td>
+ <td>
+ <button class="btn secondary small" onclick="printInvoice('${x.id}')">Print</button>
+ <button class="btn secondary small" onclick="markPaid('${x.id}')">Paid</button>
+ <button class="btn danger small" onclick="removeItem('invoices','${x.id}')">×</button>
+ </td></tr>`).join('')||emptyRow(7);
+}
+function renderExpenses(){
+ const c=selectedCurrency();
+ document.getElementById('expensesTable').innerHTML=filtered(db.expenses).map(x=>`
+ <tr><td>${escapeHTML(businessName(x.businessId))}</td>
+ <td>${escapeHTML(x.description)}</td><td>${escapeHTML(x.category)}</td>
+ <td>${escapeHTML(x.type)}</td>
+ <td>${money(convert(x.amount,x.currency||'BWP',c),c)}</td>
+ <td>${escapeHTML(x.date)}</td>
+ <td><button class="btn danger small" onclick="removeItem('expenses','${x.id}')">Delete</button></td></tr>
+ `).join('')||emptyRow(7);
+}
+function renderFinance(){
+ const t=currentTotals(),c=selectedCurrency();
+ document.getElementById('fRevenue').textContent=money(t.revenue,c);
+ document.getElementById('fExpenses').textContent=money(t.costs,c);
+ document.getElementById('fProfit').textContent=money(t.profit,c);
+ document.getElementById('fDrawings').textContent=money(t.drawings,c);
+
+ document.getElementById('financialTable').innerHTML=filtered(db.businesses).map(b=>{
+  const x=getBusinessTotals(b.id);
+  return `<tr><td>${escapeHTML(b.name)}</td>
+  <td>${money(x.revenue,c)}</td><td>${money(x.costs,c)}</td>
+  <td>${money(x.profit,c)}</td><td>${money(x.drawings,c)}</td></tr>`;
+ }).join('')||emptyRow(5);
+}
+function renderTax(){
+ const c=selectedCurrency();
+ document.getElementById('taxTable').innerHTML=filtered(db.businesses).map(b=>{
+  const t=getBusinessTotals(b.id);
+  return `<tr><td>${escapeHTML(b.name)}</td>
+  <td>${money(b.vatRegistered==='yes'?t.vat:0,c)}</td>
+  <td>${money(t.incomeReserve,c)}</td>
+  <td>${money((b.vatRegistered==='yes'?t.vat:0)+t.incomeReserve,c)}</td></tr>`;
+ }).join('')||emptyRow(4);
+}
+function renderTasks(){
+ const filter=document.getElementById('taskFilter')?.value||'all';
+ let list=db.tasks.filter(x=>{
+  if(filter==='business'&&x.workspace!=='business')return false;
+  if(filter==='personal'&&x.workspace!=='personal')return false;
+  if(x.workspace==='business'&&db.selectedBusiness!=='all'&&x.businessId!==db.selectedBusiness)return false;
+  return true;
+ });
+ document.getElementById('taskList').innerHTML=list.map(x=>`
+ <div class="task ${x.done?'done':''}">
+ <input type="checkbox" ${x.done?'checked':''} onchange="toggleTask('${x.id}')">
+ <span style="flex:1">${escapeHTML(x.title)}
+ <small style="display:block;color:var(--muted)">
+ ${x.workspace==='personal'?'Personal':escapeHTML(businessName(x.businessId))}
+ · ${escapeHTML(x.category)} · ${escapeHTML(x.date||'No deadline')}
+ </small></span>
+ <span class="tag">${escapeHTML(x.priority)}</span>
+ <button class="btn danger small" onclick="removeItem('tasks','${x.id}')">×</button>
+ </div>`).join('')||'<div class="empty">No tasks found.</div>';
+}
+function renderCalendar(){
+ const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+ document.getElementById('weekGrid').innerHTML=days.map(day=>`
+ <div class="day"><h4>${day}</h4>
+ ${db.events.filter(x=>x.day===day&&(!x.businessId||db.selectedBusiness==='all'||x.businessId===db.selectedBusiness)).map(x=>`
+ <div class="event ${['Personal','Family','Faith','Rest'].includes(x.category)?'personal':x.category==='Study'?'study':''}">
+ ${escapeHTML(x.title)}
+ <small>${escapeHTML(x.start)} – ${escapeHTML(x.end)}</small>
+ <small>${escapeHTML(x.businessId?businessName(x.businessId):x.category)}</small>
+ </div>`).join('')}
+ </div>`).join('');
+}
+function renderPersonal(){
+ const tasks=db.tasks.filter(x=>x.workspace==='personal');
+ document.getElementById('pTasks').textContent=tasks.length;
+ document.getElementById('pDone').textContent=tasks.filter(x=>x.done).length;
+ document.getElementById('pEvents').textContent=db.events.filter(x=>!x.businessId).length;
+ const t=groupTotals();
+ document.getElementById('pDrawings').textContent=money(t.drawings,selectedCurrency());
+}
+function renderReports(){
+ const t=groupTotals(),c=selectedCurrency();
+ document.getElementById('reportSummary').innerHTML=`
+ <div class="setting-row"><span>Registered businesses</span><strong>${db.businesses.length}</strong></div>
+ <div class="setting-row"><span>Total clients</span><strong>${db.clients.length}</strong></div>
+ <div class="setting-row"><span>Total projects</span><strong>${db.projects.length}</strong></div>
+ <div class="setting-row"><span>Paid revenue</span><strong>${money(t.revenue,c)}</strong></div>
+ <div class="setting-row"><span>Operating expenses</span><strong>${money(t.costs,c)}</strong></div>
+ <div class="setting-row"><span>Operating result</span><strong>${money(t.profit,c)}</strong></div>`;
+}
+
+// DOCUMENT STORAGE: metadata remains in app state; binary originals are stored in IndexedDB.
+const DOC_DB_NAME='founderos_document_files_v1';
+const DOC_STORE='files';
+let docDBPromise=null;
+function openDocumentDB(){
+ if(!('indexedDB' in window))return Promise.reject(new Error('This browser does not support IndexedDB file storage.'));
+ if(!docDBPromise)docDBPromise=new Promise((resolve,reject)=>{
+  const request=indexedDB.open(DOC_DB_NAME,1);
+  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(DOC_STORE))request.result.createObjectStore(DOC_STORE,{keyPath:'key'});};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+ return docDBPromise;
+}
+async function storeDocumentFile(key,file){
+ const database=await openDocumentDB();
+ return new Promise((resolve,reject)=>{
+  const tx=database.transaction(DOC_STORE,'readwrite');
+  tx.objectStore(DOC_STORE).put({key,blob:file,name:file.name,type:file.type,size:file.size});
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+ });
+}
+async function getDocumentFile(key){
+ const database=await openDocumentDB();
+ return new Promise((resolve,reject)=>{
+  const tx=database.transaction(DOC_STORE,'readonly');
+  const req=tx.objectStore(DOC_STORE).get(key);
+  req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);
+ });
+}
+async function deleteDocumentFiles(keys){
+ const database=await openDocumentDB();
+ return new Promise((resolve,reject)=>{
+  const tx=database.transaction(DOC_STORE,'readwrite');
+  keys.forEach(key=>tx.objectStore(DOC_STORE).delete(key));
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+ });
+}
+function documentAudit(doc,action,details=''){
+ db.documentAudit=db.documentAudit||[];
+ db.documentAudit.unshift({id:uid(),businessId:doc.businessId,documentId:doc.id,documentName:doc.name,action,actor:db.settings.founderName||'Workspace user',details,at:new Date().toISOString()});
+ db.documentAudit=db.documentAudit.slice(0,500);
+}
+const DOC_CATEGORIES=['Corporate & Legal','Financial Records','Operations','Human Resources','Sales & Marketing','Compliance & Governance','Assets & Intellectual Property','Email Financial Evidence'];
+const DOC_REQUIREMENTS={
+ 'Software & Technology':['Certificate of incorporation','Tax registration certificate','Business licence or permit','Software licence register','Source-code ownership record','Data protection policy'],
+ 'Trading & Investments':['Business registration certificate','Tax registration certificate','Trading or business licence','Bank statements','Risk assessment','Annual return'],
+ 'E-commerce & Retail':['Business registration certificate','Tax registration certificate','Trading licence','Supplier records','Inventory register','Data protection policy'],
+ 'Services & Consulting':['Business registration certificate','Tax registration certificate','Business licence or permit','Insurance document','Client contracts','Data protection policy'],
+ 'Manufacturing':['Business registration certificate','Tax registration certificate','Operating permits','Equipment asset register','Health and safety policy','Insurance document'],
+ 'Transport':['Business registration certificate','Tax registration certificate','Transport operator licence','Vehicle asset register','Vehicle insurance','Driver records'],
+ 'Transport':['Business registration certificate','Tax registration certificate','Transport operator licence','Vehicle asset register','Vehicle insurance','Driver records'],
+ 'Other':['Business registration certificate','Tax registration certificate','Business licence or permit','Insurance document','Annual return']
+};
+function requirementsForBusiness(b){
+ if(!b)return [];
+ db.documentRequirements=db.documentRequirements||{};
+ return db.documentRequirements[b.id]||DOC_REQUIREMENTS[b.type]||DOC_REQUIREMENTS.Other;
+}
+function showDocumentModal(){
+ if(!db.businesses.length){notify('Register a business before adding its documents.');return;}
+ showModal('documentModal');
+ document.querySelector('#documentModal h3').textContent='Register Business Document';
+ const selector=document.querySelector('#documentModal .business-options');
+ document.getElementById('documentForm').elements.file.required=true;
+ if(db.selectedBusiness!=='all')selector.value=db.selectedBusiness;
+}
+function editDocument(id){
+ const doc=db.documents.find(d=>d.id===id);if(!doc)return;
+ showModal('documentModal');
+ const form=document.getElementById('documentForm');
+ document.querySelector('#documentModal h3').textContent='Edit Document Details';
+ Object.entries(doc).forEach(([key,value])=>{if(form.elements[key]&&typeof value!=='object')form.elements[key].value=value??'';});
+ form.elements.id.value=doc.id;
+ form.elements.file.required=false;
+}
+function saveDocumentRequirements(){
+ const id=currentBusinessId();
+ if(!id){notify('Select one business to configure its requirements.');return;}
+ const values=[...document.querySelectorAll('#docRequirements input[type=checkbox]:checked')].map(x=>x.value);
+ db.documentRequirements=db.documentRequirements||{};
+ db.documentRequirements[id]=values;
+ documentAudit({businessId:id,id:'requirements',name:'Document requirements'},'Requirements updated',values.join('; ')||'No required documents selected');
+ save();notify('Business document requirements saved.');
+}
+function documentExpiryState(doc){
+ if(!doc.expiryDate)return 'No expiry date';
+ const today=new Date();today.setHours(0,0,0,0);
+ const expiry=new Date(doc.expiryDate+'T00:00:00');
+ const days=Math.ceil((expiry-today)/86400000);
+ if(days<0)return 'Expired';
+ if(days<=30)return 'Expiring soon';
+ return 'Current';
+}
+function renderDocumentRequirements(){
+ const id=currentBusinessId(),b=getBusiness(id);
+ document.getElementById('docBusinessLabel').textContent=b?b.name:'Select one business';
+ const host=document.getElementById('docRequirements');
+ if(!b){host.innerHTML='<div class="empty">Select an individual business in the top selector to manage its requirements.</div>';return;}
+ const required=requirementsForBusiness(b);
+ const docs=db.documents.filter(d=>d.businessId===id);
+ host.innerHTML=required.map(label=>{
+  const found=docs.some(d=>(d.type||'').toLowerCase()===label.toLowerCase()&&d.status!=='Archived'&&d.verificationStatus!=='Rejected');
+  return `<label class="doc-check"><input type="checkbox" value="${escapeHTML(label)}" ${found?'disabled':''} ${found?'checked':''}><span>${escapeHTML(label)} ${found?'<span class="status">On file</span>':'<span class="status pending">Missing</span>'}</span></label>`;
+ }).join('')||'<div class="empty">No mandatory documents configured.</div>';
+}
+function renderDocuments(){
+ const all=db.documents||[];
+ const list=db.selectedBusiness==='all'?all:all.filter(d=>d.businessId===db.selectedBusiness);
+ const q=(document.getElementById('docSearch')?.value||'').toLowerCase();
+ const cat=document.getElementById('docCategoryFilter')?.value||'all';
+ const status=document.getElementById('docStatusFilter')?.value||'all';
+ const filteredDocs=list.filter(d=>(!q||(d.name+' '+d.type+' '+(d.notes||'')).toLowerCase().includes(q))&&(cat==='all'||d.category===cat)&&(status==='all'||d.status===status));
+ const today=new Date();today.setHours(0,0,0,0);
+ const expiring=list.filter(d=>d.expiryDate&&documentExpiryState(d)==='Expiring soon');
+ const expired=list.filter(d=>d.expiryDate&&documentExpiryState(d)==='Expired');
+ document.getElementById('docTotal').textContent=list.length;
+ document.getElementById('docExpiring').textContent=expiring.length;
+ document.getElementById('docExpired').textContent=expired.length;
+ document.getElementById('docUnverified').textContent=list.filter(d=>d.verificationStatus==='Unverified').length;
+ document.getElementById('docLibraryBusiness').textContent=db.selectedBusiness==='all'?'All business libraries':businessName(db.selectedBusiness);
+ document.getElementById('documentsTable').innerHTML=filteredDocs.map(d=>{
+  const exp=documentExpiryState(d);
+  return `<tr>
+   <td><div class="doc-name">${escapeHTML(d.name)}</div><div class="doc-meta">${escapeHTML(d.fileName||'No file')} · ${Math.max(1,(d.versions||[]).length)} version(s)</div></td>
+   <td>${escapeHTML(d.category)}<div class="doc-meta">${escapeHTML(d.type)}</div></td>
+   <td>${escapeHTML(d.issueDate||'—')}<div class="doc-meta">${escapeHTML(d.expiryDate||'No expiry')} ${d.expiryDate?'· '+exp:''}</div></td>
+   <td>v${Number(d.currentVersion||1)}</td>
+   <td>${statusHTML(d.status==='Expired'?'Expired':d.status)}</td>
+   <td><span class="tag">${escapeHTML(d.verificationStatus)}</span></td>
+   <td><div class="doc-actions">
+    <button class="btn secondary small" onclick="downloadDocument('${d.id}')">Open</button>
+    <button class="btn secondary small" onclick="editDocument('${d.id}')">Edit</button>
+    <button class="btn secondary small" onclick="viewDocumentVersions('${d.id}')">Versions</button>
+    <button class="btn secondary small" onclick="promptDocumentVersion('${d.id}')">New version</button>
+    <button class="btn danger small" onclick="removeDocument('${d.id}')">Delete</button>
+   </div></td></tr>`;
+ }).join('')||emptyRow(7);
+ const alertItems=[...expired,...expiring].sort((a,b)=>(a.expiryDate||'').localeCompare(b.expiryDate||''));
+ document.getElementById('docAlerts').innerHTML=alertItems.map(d=>`<div class="task"><span style="flex:1"><strong>${escapeHTML(d.name)}</strong><small style="display:block;color:var(--muted)">${escapeHTML(businessName(d.businessId))} · ${escapeHTML(d.expiryDate)}</small></span><span class="status ${documentExpiryState(d)==='Expired'?'overdue':'pending'}">${documentExpiryState(d)}</span></div>`).join('')||'<div class="doc-ok">No expired documents or expiries within 30 days in this view.</div>';
+ renderDocumentRequirements();
+ renderDocumentAudit();
+}
+function renderDocumentAudit(){
+ const id=currentBusinessId();
+ const logs=(db.documentAudit||[]).filter(x=>db.selectedBusiness==='all'||x.businessId===id).slice(0,30);
+ document.getElementById('documentAuditTable').innerHTML=logs.map(x=>`<tr><td>${escapeHTML(new Date(x.at).toLocaleString())}</td><td>${escapeHTML(businessName(x.businessId))}</td><td>${escapeHTML(x.documentName||'—')}</td><td>${escapeHTML(x.action)}</td><td>${escapeHTML(x.actor)}</td><td>${escapeHTML(x.details||'')}</td></tr>`).join('')||emptyRow(6);
+}
+document.getElementById('documentForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const form=e.target,data=Object.fromEntries(new FormData(form).entries()),file=form.elements.file.files[0];
+ try{
+  if(!getBusiness(data.businessId))throw Error('Select a valid business.');
+  if(data.id){
+   const doc=db.documents.find(d=>d.id===data.id);if(!doc)throw Error('Document record not found.');
+   const changed=[];
+   ['businessId','name','category','type','issueDate','expiryDate','issuingAuthority','status','verificationStatus','source','sourceProvider','extractionStatus','sourceMessageId','sourceEmailLink','notes'].forEach(k=>{
+    if(String(doc[k]??'')!==String(data[k]??'')){
+     changed.push(`${k}: ${String(doc[k]??'')} -> ${String(data[k]??'')}`);
+     doc[k]=data[k];
+    }
+   });
+   if(file){
+    const version=Number(doc.currentVersion||1)+1,key=doc.id+'-v'+version;
+    await storeDocumentFile(key,file);
+    doc.versions=doc.versions||[];
+    doc.versions.push({version,key,fileName:file.name,mimeType:file.type,fileSize:file.size,uploadedAt:new Date().toISOString(),uploadedBy:db.settings.founderName||'Workspace user'});
+    doc.currentVersion=version;doc.fileName=file.name;doc.mimeType=file.type;doc.fileSize=file.size;changed.push('file version');
+   }
+   doc.updatedAt=new Date().toISOString();
+   documentAudit(doc,'Document metadata updated',changed.length?changed.join(', '):'No metadata changes');
+  }else{
+   if(!file)throw Error('Select the original document file.');
+   const id=uid(),version=1,key=id+'-v1';
+   await storeDocumentFile(key,file);
+   const doc={id,businessId:data.businessId,name:data.name,category:data.category,type:data.type,issueDate:data.issueDate,expiryDate:data.expiryDate,issuingAuthority:data.issuingAuthority,status:data.status,verificationStatus:data.verificationStatus,source:data.source,sourceProvider:data.sourceProvider,extractionStatus:data.extractionStatus,sourceMessageId:data.sourceMessageId,sourceEmailLink:data.sourceEmailLink,notes:data.notes,fileName:file.name,mimeType:file.type,fileSize:file.size,currentVersion:version,versions:[{version,key,fileName:file.name,mimeType:file.type,fileSize:file.size,uploadedAt:new Date().toISOString(),uploadedBy:db.settings.founderName||'Workspace user'}],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+   db.documents=db.documents||[];db.documents.unshift(doc);
+   documentAudit(doc,'Document uploaded',`Original file: ${file.name}; verification: ${doc.verificationStatus}`);
+  }
+  form.reset();form.elements.file.required=true;document.querySelector('#documentModal h3').textContent='Register Business Document';
+  closeModals();save();notify(data.id?'Document details updated.':'Document and metadata saved.');
+ }catch(err){notify(err.message||'Unable to save document.');}
+});
+async function viewDocumentVersions(id){
+ const doc=db.documents.find(d=>d.id===id);if(!doc)return;
+ const versions=(doc.versions||[]).map(v=>`v${v.version} — ${v.fileName} — ${new Date(v.uploadedAt).toLocaleString()}`).join('\\n');
+ const choice=prompt('Stored versions for '+doc.name+':\\n'+versions+'\\n\\nEnter a version number to download it, or Cancel.');
+ if(choice===null||choice.trim()==='')return;
+ const v=(doc.versions||[]).find(x=>String(x.version)===choice.trim());
+ if(!v){notify('That version number does not exist.');return;}
+ try{
+  const record=await getDocumentFile(v.key);
+  if(!record?.blob){notify('Stored version file is missing.');return;}
+  const url=URL.createObjectURL(record.blob),a=document.createElement('a');
+  a.href=url;a.download=record.name||v.fileName||'document';a.click();URL.revokeObjectURL(url);
+  documentAudit(doc,'Historical version downloaded',`Version ${v.version}`);save();
+ }catch(err){notify('Unable to retrieve that version.');}
+}
+function promptDocumentVersion(id){
+ const doc=db.documents.find(d=>d.id===id);if(!doc)return;
+ const input=document.getElementById('documentVersionInput');input.value='';input.dataset.documentId=id;input.click();
+}
+async function addDocumentVersion(input){
+ const id=input.dataset.documentId,file=input.files[0];if(!id||!file)return;
+ const doc=db.documents.find(d=>d.id===id);if(!doc)return;
+ try{
+  const version=Number(doc.currentVersion||1)+1,key=id+'-v'+version;
+  await storeDocumentFile(key,file);
+  doc.versions=doc.versions||[];
+  doc.versions.push({version,key,fileName:file.name,mimeType:file.type,fileSize:file.size,uploadedAt:new Date().toISOString(),uploadedBy:db.settings.founderName||'Workspace user'});
+  doc.currentVersion=version;doc.fileName=file.name;doc.mimeType=file.type;doc.fileSize=file.size;doc.updatedAt=new Date().toISOString();
+  documentAudit(doc,'New version uploaded',`Version ${version}: ${file.name}`);
+  save();notify('New document version saved; previous version retained.');
+ }catch(err){notify(err.message||'Unable to store new version.');}
+}
+async function downloadDocument(id){
+ const doc=db.documents.find(d=>d.id===id);if(!doc)return;
+ const version=(doc.versions||[]).find(v=>v.version===doc.currentVersion);
+ if(!version){notify('File metadata exists but its stored file is missing.');return;}
+ try{
+  const record=await getDocumentFile(version.key);
+  if(!record?.blob){notify('Original file could not be found in browser storage.');return;}
+  const url=URL.createObjectURL(record.blob),a=document.createElement('a');
+  a.href=url;a.download=record.name||doc.fileName||'document';a.click();URL.revokeObjectURL(url);
+  documentAudit(doc,'File opened/downloaded',`Version ${version.version}`);
+  save();
+ }catch(err){notify('Unable to retrieve the stored file.');}
+}
+async function removeDocument(id){
+ const doc=db.documents.find(d=>d.id===id);if(!doc||!confirm('Delete this document record and all stored versions?'))return;
+ try{
+  await deleteDocumentFiles((doc.versions||[]).map(v=>v.key));
+  documentAudit(doc,'Document deleted','Document metadata and stored versions deleted');
+  db.documents=db.documents.filter(d=>d.id!==id);save();notify('Document and stored versions deleted.');
+ }catch(err){notify('Unable to delete stored files.');}
+}
+function exportDocumentRegister(){
+ const id=currentBusinessId();
+ if(!id){notify('Select one business before exporting its document register.');return;}
+ const b=getBusiness(id),rows=[['Document ID','Business','Name','Category','Type','Issue date','Expiry date','Issuing authority','Version','Status','Verification','File name','Source','Email provider','Extraction status','Email message ID','Email URL','Notes']];
+ db.documents.filter(d=>d.businessId===id).forEach(d=>rows.push([d.id,b.name,d.name,d.category,d.type,d.issueDate,d.expiryDate,d.issuingAuthority,d.currentVersion,d.status,d.verificationStatus,d.fileName,d.source,d.sourceProvider,d.extractionStatus,d.sourceMessageId,d.sourceEmailLink,d.notes]));
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+ const blob=new Blob([csv],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='founderos-'+b.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-document-register.csv';a.click();URL.revokeObjectURL(url);
+}
+
+function render(){
+ renderBusinessOptions();
+ renderDashboard();
+ renderBusinesses();
+ renderClients();
+ renderProjects();
+ renderInvoices();
+ renderExpenses();
+ renderFinance();
+ renderTax();
+ renderTasks();
+ renderCalendar();
+ renderPersonal();
+ renderReports();
+}
+function navigate(page){
+ currentPage=page;
+ document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+ document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
+ document.getElementById(page).classList.add('active');
+ const names={
+ dashboard:'Group Command Center',businesses:'My Businesses',
+ clients:'Clients',projects:'Projects',invoices:'Invoices',
+ expenses:'Expenses & Drawings',finance:'Financial Reports',
+ tax:'Tax & Savings',personal:'Personal Workspace',
+ tasks:'Tasks',calendar:'Weekly Planner',
+ reports:'Reports & Exports',settings:'System Settings'
+ };
+ document.getElementById('pageTitle').textContent=names[page];
+ render();
+}
+document.querySelectorAll('.nav button').forEach(b=>{
+ b.addEventListener('click',()=>navigate(b.dataset.page));
+});
+function showModal(id,workspace){
+ closeModals();
+ renderBusinessOptions();
+ const form=document.querySelector('#'+id+' form');
+ if(form)form.reset();
+ if(workspace){
+  document.getElementById('taskWorkspace').value=workspace;
+  toggleTaskBusiness();
+ }
+ if(id==='invoiceModal'||id==='expenseModal'||id==='clientModal'||id==='projectModal'){
+  const selector=document.querySelector('#'+id+' .business-options');
+  if(selector&&db.selectedBusiness!=='all')selector.value=db.selectedBusiness;
+ }
+ if(id==='invoiceModal'){
+  document.querySelector('#invoiceModal input[name=date]').value=new Date().toISOString().slice(0,10);
+ }
+ if(id==='expenseModal'){
+  document.querySelector('#expenseModal input[name=date]').value=new Date().toISOString().slice(0,10);
+ }
+ document.getElementById(id).classList.add('open');
+}
+function closeModals(){
+ document.querySelectorAll('.modal').forEach(x=>x.classList.remove('open'));
+}
+function toggleTaskBusiness(){
+ const personal=document.getElementById('taskWorkspace').value==='personal';
+ document.getElementById('taskBusinessField').classList.toggle('hidden',personal);
+}
+function editBusiness(id){
+ const b=getBusiness(id);
+ if(!b)return;
+ const f=document.getElementById('businessForm');
+ Object.keys(b).forEach(k=>{
+  if(f.elements[k])f.elements[k].value=b[k]??'';
+ });
+ document.getElementById('businessModalTitle').textContent='Edit Business';
+ showModal('businessModal');
+ Object.keys(b).forEach(k=>{
+  if(f.elements[k])f.elements[k].value=b[k]??'';
+ });
+}
+function attachForm(id,callback){
+ document.getElementById(id).addEventListener('submit',e=>{
+  e.preventDefault();
+  try{
+   const data=Object.fromEntries(new FormData(e.target).entries());
+   callback(data);
+   e.target.reset();
+   closeModals();
+   save();
+   notify('Saved successfully.');
+  }catch(error){
+   notify(error.message||'Unable to save record.');
+  }
+ });
+}
+attachForm('businessForm',x=>{
+ const vat=Number(x.vatRate),tax=Number(x.taxRate);
+ if(!Number.isFinite(vat)||!Number.isFinite(tax)||vat<0||vat>100||tax<0||tax>100)throw Error('Invalid tax percentage.');
+ const existing=x.id?getBusiness(x.id):null;
+ if(existing){
+  Object.assign(existing,x);
+ }else{
+  x.id=uid();
+  db.businesses.push(x);
+  db.selectedBusiness=x.id;
+ }
+ document.getElementById('businessModalTitle').textContent='Register New Business';
+});
+attachForm('clientForm',x=>{
+ if(!getBusiness(x.businessId))throw Error('Select a valid business.');
+ x.id=uid();db.clients.push(x);
+});
+attachForm('projectForm',x=>{
+ if(!getBusiness(x.businessId))throw Error('Select a valid business.');
+ x.id=uid();db.projects.push(x);
+});
+attachForm('invoiceForm',x=>{
+ if(!getBusiness(x.businessId))throw Error('Select a valid business.');
+ if(db.invoices.some(i=>i.businessId===x.businessId&&i.number===x.number))throw Error('Invoice number already exists for this business.');
+ x.id=uid();db.invoices.push(x);
+});
+attachForm('expenseForm',x=>{
+ if(!getBusiness(x.businessId))throw Error('Select a valid business.');
+ x.id=uid();db.expenses.push(x);
+});
+attachForm('taskForm',x=>{
+ if(x.workspace==='business'&&!getBusiness(x.businessId))throw Error('Select a valid business.');
+ x.id=uid();x.done=false;
+ db.tasks.push(x);
+});
+attachForm('eventForm',x=>{
+ if(x.end<=x.start)throw Error('End time must be after start time.');
+ if(x.businessId&&!getBusiness(x.businessId))throw Error('Select a valid business.');
+ x.id=uid();db.events.push(x);
+});
+function toggleTask(id){
+ const x=db.tasks.find(t=>t.id===id);
+ if(x)x.done=!x.done;
+ save();
+}
+function removeItem(collection,id){
+ if(!confirm('Delete this record?'))return;
+ db[collection]=db[collection].filter(x=>x.id!==id);
+ save();notify('Record deleted.');
+}
+function markPaid(id){
+ const x=db.invoices.find(i=>i.id===id);
+ if(x){x.status='Paid';save();notify('Invoice marked paid.');}
+}
+function printInvoice(id){
+ const x=db.invoices.find(i=>i.id===id);
+ if(!x)return;
+ const b=getBusiness(x.businessId);
+ const vat=x.vat==='yes'&&b?.vatRegistered==='yes'?Number(x.amount)*Number(b.vatRate)/100:0;
+ const w=window.open('','_blank');
+ if(!w){notify('Allow popups to print.');return;}
+ w.document.write(`
+ <html><head><title>Invoice ${escapeHTML(x.number)}</title>
+ <style>body{font-family:Arial;padding:40px;color:#172B45}h1{color:#0B1F3A}table{width:100%;border-collapse:collapse;margin-top:35px}td{padding:15px;border-bottom:1px solid #ddd}</style>
+ </head><body>
+ <h1>${escapeHTML(b.name)}</h1>
+ <p>${escapeHTML(b.email)}<br>${escapeHTML(b.phone)}<br>${escapeHTML(b.registration)}</p>
+ <h2 style="margin-top:35px">INVOICE</h2>
+ <p>${escapeHTML(x.number)} | ${escapeHTML(x.date)}</p>
+ <p>Bill to: ${escapeHTML(x.client)}</p>
+ <table>
+ <tr><td>Description</td><td>Amount</td></tr>
+ <tr><td>${escapeHTML(x.description||'Services / Products')}</td><td>${money(x.amount,x.currency)}</td></tr>
+ <tr><td>VAT</td><td>${money(vat,x.currency)}</td></tr>
+ <tr><td><strong>Total</strong></td><td><strong>${money(Number(x.amount)+vat,x.currency)}</strong></td></tr>
+ </table>
+ <p style="margin-top:35px">Status: ${escapeHTML(x.status)}</p>
+ </body></html>`);
+ w.document.close();w.print();
+}
+function saveGlobalSettings(){
+ const name=document.getElementById('founderName').value;
+ const currency=document.getElementById('defaultCurrency').value;
+ const rate=Number(document.getElementById('exchangeRate').value);
+ if(!Number.isFinite(rate)||rate<=0){notify('Enter a valid exchange rate.');return;}
+ db.settings.founderName=name;
+ db.settings.defaultCurrency=currency;
+ db.settings.exchangeRate=rate;
+ save();notify('Settings saved.');
+}
+function loadGlobalSettings(){
+ document.getElementById('founderName').value=db.settings.founderName;
+ document.getElementById('defaultCurrency').value=db.settings.defaultCurrency;
+ document.getElementById('exchangeRate').value=db.settings.exchangeRate;
+}
+function exportData(){
+ const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ a.href=url;a.download='founderos-backup.json';a.click();
+ URL.revokeObjectURL(url);
+}
+function exportCSV(){
+ const rows=[['Business','Invoice','Client','Amount','Currency','Date','Status']];
+ db.invoices.forEach(x=>rows.push([
+  businessName(x.businessId),x.number,x.client,x.amount,x.currency,x.date,x.status
+ ]));
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+ const blob=new Blob([csv],{type:'text/csv'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download='founderos-invoices.csv';a.click();
+ URL.revokeObjectURL(url);
+}
+function resetData(){
+ if(!confirm('This will permanently erase all FounderOS records in this browser. Continue?'))return;
+ db=structuredClone(defaults);
+ save();loadGlobalSettings();notify('Application data reset.');
+}
+loadGlobalSettings();
+render();
+</script>
+</body>
+</html>
