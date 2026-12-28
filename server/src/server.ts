@@ -775,6 +775,252 @@ app.delete("/api/businesses/:businessId/projects/:projectId", requireAuth, async
   return res.status(204).end();
 }));
 
+
+app.get("/api/businesses/:businessId/documents", requireAuth, asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId);
+  if(!businessId.success)return res.status(400).json({error:"Invalid business identifier"});
+  const documents=await withTransaction(async client=>{
+    if(!await membershipRole(client,req.userId!,businessId.data))return null;
+    const result=await client.query(
+      `SELECT d.id,d.business_id,d.name,d.category,d.document_type,d.issue_date,d.expiry_date,d.issuing_authority,
+       d.verification_status,d.verified_by,d.verified_at,d.status,d.original_file_name,d.source,d.source_provider,
+       d.extraction_status,d.source_message_id,d.source_email_link,d.notes,d.created_at,d.updated_at,
+       COALESCE((SELECT MAX(v.version_number) FROM business_document_versions v WHERE v.business_id=d.business_id AND v.document_id=d.id),1) AS current_version,
+       COALESCE((SELECT json_agg(json_build_object('version',v.version_number,'fileName',v.file_name,'mimeType',v.mime_type,
+         'fileSize',v.byte_size,'uploadedAt',v.created_at,'uploadedBy',u.display_name) ORDER BY v.version_number)
+         FROM business_document_versions v LEFT JOIN users u ON u.id=v.uploaded_by
+         WHERE v.business_id=d.business_id AND v.document_id=d.id),'[]'::json) AS versions
+       FROM business_documents d WHERE d.business_id=$1 ORDER BY d.updated_at DESC,d.created_at DESC`,
+      [businessId.data],
+    );
+    return result.rows;
+  });
+  if(!documents)return res.status(404).json({error:"Business not found"});
+  return res.json({documents});
+}));
+
+app.post("/api/businesses/:businessId/documents", requireAuth, express.raw({type:"application/octet-stream",limit:config.DOCUMENT_MAX_FILE_BYTES}), asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId);
+  const parsed=documentMetadataSchema.safeParse(req.query);
+  if(!businessId.success)return res.status(400).json({error:"Invalid business identifier"});
+  if(!parsed.success)return res.status(400).json({error:"Invalid document metadata",issues:parsed.error.flatten()});
+  if(!Buffer.isBuffer(req.body)||req.body.length===0)return res.status(400).json({error:"A non-empty document file is required"});
+  if(req.body.length>config.DOCUMENT_MAX_FILE_BYTES)return res.status(413).json({error:"Document exceeds the configured upload limit"});
+  if(!validDocumentBytes(req.body,parsed.data.mimeType))return res.status(415).json({error:"File content does not match an allowed document type"});
+  const allowed=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2",[req.userId,businessId.data]);
+  if(!allowed.rowCount||!["owner","admin","operator"].includes(allowed.rows[0].role))return res.status(404).json({error:"Business not found"});
+  const documentId=randomUUID(),versionId=randomUUID(),storageKey=businessId.data+"/"+randomUUID();
+  const digest=createHash("sha256").update(req.body).digest("hex");
+  await persistDocumentFile(storageKey,req.body);
+  try{
+    const created=await withTransaction(async client=>{
+      const role=await membershipRole(client,req.userId!,businessId.data);
+      if(!role||!["owner","admin","operator"].includes(role))return null;
+      const inserted=await client.query(
+        `INSERT INTO business_documents
+         (id,business_id,name,category,document_type,storage_key,sha256,mime_type,byte_size,issue_date,expiry_date,
+          issuing_authority,verification_status,status,original_file_name,source,source_provider,extraction_status,
+          source_message_id,source_email_link,notes,created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'unverified',$13,$14,$15,$16,$17,$18,$19,$20,$21)
+         RETURNING id,name,business_id,verification_status,status,created_at`,
+        [documentId,businessId.data,parsed.data.name,parsed.data.category,parsed.data.documentType,storageKey,digest,
+         parsed.data.mimeType,req.body.length,parsed.data.issueDate??null,parsed.data.expiryDate??null,
+         parsed.data.issuingAuthority??null,parsed.data.status,parsed.data.fileName,parsed.data.source,
+         parsed.data.sourceProvider??null,parsed.data.extractionStatus??null,parsed.data.sourceMessageId??null,
+         parsed.data.sourceEmailLink??null,parsed.data.notes??null,req.userId],
+      );
+      const version=await client.query(
+        `INSERT INTO business_document_versions (id,business_id,document_id,version_number,storage_key,sha256,mime_type,byte_size,file_name,uploaded_by)
+         VALUES ($1,$2,$3,1,$4,$5,$6,$7,$8,$9) RETURNING id`,
+        [versionId,businessId.data,documentId,storageKey,digest,parsed.data.mimeType,req.body.length,parsed.data.fileName,req.userId],
+      );
+      await client.query("UPDATE business_documents SET current_version_id=$1,updated_at=now() WHERE id=$2 AND business_id=$3",[version.rows[0].id,documentId,businessId.data]);
+      await client.query(
+        "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'document.uploaded','business_document',$3,$4)",
+        [businessId.data,req.userId,documentId,JSON.stringify({name:parsed.data.name,file_name:parsed.data.fileName,sha256:digest,byte_size:req.body.length,verification_status:"unverified"})],
+      );
+      return inserted.rows[0];
+    });
+    if(!created){await removeDocumentFile(storageKey);return res.status(404).json({error:"Business not found"});}
+    return res.status(201).json({document:created,sha256:digest});
+  }catch(error){await removeDocumentFile(storageKey);throw error;}
+}));
+
+app.get("/api/businesses/:businessId/documents/:documentId/versions", requireAuth, asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),documentId=z.string().uuid().safeParse(req.params.documentId);
+  if(!businessId.success||!documentId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  const versions=await withTransaction(async client=>{
+    if(!await membershipRole(client,req.userId!,businessId.data))return null;
+    const result=await client.query(
+      `SELECT v.version_number AS version,v.file_name AS "fileName",v.mime_type AS "mimeType",v.byte_size AS "fileSize",
+       v.created_at AS "uploadedAt",u.display_name AS "uploadedBy"
+       FROM business_document_versions v JOIN users u ON u.id=v.uploaded_by
+       WHERE v.business_id=$1 AND v.document_id=$2 ORDER BY v.version_number DESC`,
+      [businessId.data,documentId.data],
+    );
+    return result.rows;
+  });
+  if(!versions)return res.status(404).json({error:"Document not found"});
+  return res.json({versions});
+}));
+
+app.get("/api/businesses/:businessId/documents/:documentId/download", requireAuth, asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),documentId=z.string().uuid().safeParse(req.params.documentId);
+  const versionQuery=z.object({version:z.coerce.number().int().min(1).optional()}).safeParse(req.query);
+  if(!businessId.success||!documentId.success||!versionQuery.success)return res.status(400).json({error:"Invalid document download request"});
+  const file=await withTransaction(async client=>{
+    if(!await membershipRole(client,req.userId!,businessId.data))return null;
+    const result=await client.query(
+      `SELECT v.storage_key,v.mime_type,v.file_name,v.sha256
+       FROM business_documents d JOIN business_document_versions v ON v.business_id=d.business_id AND v.document_id=d.id
+       WHERE d.business_id=$1 AND d.id=$2 AND d.status<>'archived'
+         AND v.version_number=COALESCE($3,(SELECT MAX(v2.version_number) FROM business_document_versions v2 WHERE v2.business_id=$1 AND v2.document_id=$2))`,
+      [businessId.data,documentId.data,versionQuery.data.version??null],
+    );
+    return result.rows[0]??null;
+  });
+  if(!file)return res.status(404).json({error:"Document or version not found"});
+  try{
+    const bytes=await readFile(documentStoragePath(file.storage_key));
+    res.setHeader("Content-Type","application/octet-stream");
+    res.setHeader("Content-Disposition","attachment; filename*=UTF-8''"+encodeURIComponent(file.file_name||"document"));
+    res.setHeader("X-Content-Type-Options","nosniff");
+    res.setHeader("Cache-Control","private, no-store");
+    res.setHeader("ETag",'"'+file.sha256+'"');
+    return res.send(bytes);
+  }catch{return res.status(404).json({error:"Stored document file is unavailable"});}
+}));
+
+app.post("/api/businesses/:businessId/documents/:documentId/versions", requireAuth, express.raw({type:"application/octet-stream",limit:config.DOCUMENT_MAX_FILE_BYTES}), asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),documentId=z.string().uuid().safeParse(req.params.documentId);
+  const parsed=documentVersionSchema.safeParse(req.query);
+  if(!businessId.success||!documentId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  if(!parsed.success)return res.status(400).json({error:"Invalid document version metadata"});
+  if(!Buffer.isBuffer(req.body)||req.body.length===0)return res.status(400).json({error:"A non-empty document file is required"});
+  if(req.body.length>config.DOCUMENT_MAX_FILE_BYTES)return res.status(413).json({error:"Document exceeds the configured upload limit"});
+  if(!validDocumentBytes(req.body,parsed.data.mimeType))return res.status(415).json({error:"File content does not match an allowed document type"});
+  const role=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2",[req.userId,businessId.data]);
+  if(!role.rowCount||!["owner","admin","operator"].includes(role.rows[0].role))return res.status(404).json({error:"Document not found"});
+  const storageKey=businessId.data+"/"+randomUUID(),digest=createHash("sha256").update(req.body).digest("hex");
+  await persistDocumentFile(storageKey,req.body);
+  try{
+    const updated=await withTransaction(async client=>{
+      const access=await membershipRole(client,req.userId!,businessId.data);
+      if(!access||!["owner","admin","operator"].includes(access))return null;
+      const doc=await client.query("SELECT id FROM business_documents WHERE id=$1 AND business_id=$2 AND status<>'archived' FOR UPDATE",[documentId.data,businessId.data]);
+      if(!doc.rowCount)return null;
+      const latest=await client.query("SELECT COALESCE(MAX(version_number),0)+1 AS next_version FROM business_document_versions WHERE business_id=$1 AND document_id=$2",[businessId.data,documentId.data]);
+      const versionNumber=Number(latest.rows[0].next_version);
+      const version=await client.query(
+        `INSERT INTO business_document_versions (business_id,document_id,version_number,storage_key,sha256,mime_type,byte_size,file_name,uploaded_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+        [businessId.data,documentId.data,versionNumber,storageKey,digest,parsed.data.mimeType,req.body.length,parsed.data.fileName,req.userId],
+      );
+      await client.query(
+        `UPDATE business_documents SET storage_key=$1,sha256=$2,mime_type=$3,byte_size=$4,original_file_name=$5,
+         current_version_id=$6,verification_status='unverified',verified_by=NULL,verified_at=NULL,updated_at=now()
+         WHERE id=$7 AND business_id=$8`,
+        [storageKey,digest,parsed.data.mimeType,req.body.length,parsed.data.fileName,version.rows[0].id,documentId.data,businessId.data],
+      );
+      await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'document.version_uploaded','business_document',$3,$4)",[businessId.data,req.userId,documentId.data,JSON.stringify({version:versionNumber,file_name:parsed.data.fileName,sha256:digest,byte_size:req.body.length})]);
+      return {version:versionNumber};
+    });
+    if(!updated){await removeDocumentFile(storageKey);return res.status(404).json({error:"Document not found"});}
+    return res.status(201).json({version:updated.version,sha256:digest});
+  }catch(error){await removeDocumentFile(storageKey);throw error;}
+}));
+
+app.patch("/api/businesses/:businessId/documents/:documentId", requireAuth, asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),documentId=z.string().uuid().safeParse(req.params.documentId);
+  const parsed=documentUpdateSchema.safeParse(req.body);
+  if(!businessId.success||!documentId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  if(!parsed.success)return res.status(400).json({error:"Invalid document metadata",issues:parsed.error.flatten()});
+  const updated=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin","operator"].includes(role))return null;
+    const result=await client.query(
+      `UPDATE business_documents SET name=$1,category=$2,document_type=$3,issue_date=$4,expiry_date=$5,
+       issuing_authority=$6,status=$7,source=$8,source_provider=$9,extraction_status=$10,
+       source_message_id=$11,source_email_link=$12,notes=$13,updated_at=now()
+       WHERE id=$14 AND business_id=$15 RETURNING id,name,status,verification_status,updated_at`,
+      [parsed.data.name,parsed.data.category,parsed.data.documentType,parsed.data.issueDate??null,parsed.data.expiryDate??null,
+       parsed.data.issuingAuthority??null,parsed.data.status,parsed.data.source,parsed.data.sourceProvider??null,
+       parsed.data.extractionStatus??null,parsed.data.sourceMessageId??null,parsed.data.sourceEmailLink??null,
+       parsed.data.notes??null,documentId.data,businessId.data],
+    );
+    if(!result.rowCount)return null;
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'document.metadata_updated','business_document',$3,$4)",[businessId.data,req.userId,documentId.data,JSON.stringify({name:parsed.data.name,status:parsed.data.status})]);
+    return result.rows[0];
+  });
+  if(!updated)return res.status(404).json({error:"Document not found"});
+  return res.json({document:updated});
+}));
+
+app.patch("/api/businesses/:businessId/documents/:documentId/verification", requireAuth, asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),documentId=z.string().uuid().safeParse(req.params.documentId);
+  const parsed=documentVerificationSchema.safeParse(req.body);
+  if(!businessId.success||!documentId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  if(!parsed.success)return res.status(400).json({error:"Invalid verification decision",issues:parsed.error.flatten()});
+  const result=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin","finance"].includes(role))return null;
+    const updated=await client.query(
+      "UPDATE business_documents SET verification_status=$1,verified_by=$2,verified_at=now(),updated_at=now() WHERE id=$3 AND business_id=$4 AND status<>'archived' RETURNING id,verification_status,verified_by,verified_at",
+      [parsed.data.decision,req.userId,documentId.data,businessId.data],
+    );
+    if(!updated.rowCount)return null;
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,$3,'business_document',$4,$5)",[businessId.data,req.userId,"document."+parsed.data.decision,documentId.data,JSON.stringify({note:parsed.data.note})]);
+    return updated.rows[0];
+  });
+  if(!result)return res.status(404).json({error:"Document not found"});
+  return res.json({document:result});
+}));
+
+app.delete("/api/businesses/:businessId/documents/:documentId", requireAuth, asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),documentId=z.string().uuid().safeParse(req.params.documentId);
+  if(!businessId.success||!documentId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  const archived=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin"].includes(role))return false;
+    const result=await client.query("UPDATE business_documents SET status='archived',updated_at=now() WHERE id=$1 AND business_id=$2 AND status<>'archived' RETURNING id",[documentId.data,businessId.data]);
+    if(!result.rowCount)return false;
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'document.archived','business_document',$3,'{}')",[businessId.data,req.userId,documentId.data]);
+    return true;
+  });
+  if(!archived)return res.status(404).json({error:"Document not found"});
+  return res.status(204).end();
+}));
+
+app.get("/api/businesses/:businessId/document-requirements", requireAuth, asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId);
+  if(!businessId.success)return res.status(400).json({error:"Invalid business identifier"});
+  const result=await withTransaction(async client=>{
+    if(!await membershipRole(client,req.userId!,businessId.data))return null;
+    const row=await client.query("SELECT requirements,updated_at FROM business_document_requirements WHERE business_id=$1",[businessId.data]);
+    return row.rows[0]??{requirements:[]};
+  });
+  if(!result)return res.status(404).json({error:"Business not found"});
+  return res.json({requirements:result.requirements,updatedAt:result.updated_at??null});
+}));
+
+app.put("/api/businesses/:businessId/document-requirements", requireAuth, asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),parsed=documentRequirementsSchema.safeParse(req.body);
+  if(!businessId.success)return res.status(400).json({error:"Invalid business identifier"});
+  if(!parsed.success)return res.status(400).json({error:"Invalid document requirements",issues:parsed.error.flatten()});
+  const saved=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin","operator"].includes(role))return null;
+    const result=await client.query(
+      "INSERT INTO business_document_requirements (business_id,requirements,updated_by) VALUES ($1,$2,$3) ON CONFLICT (business_id) DO UPDATE SET requirements=EXCLUDED.requirements,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING requirements,updated_at",
+      [businessId.data,JSON.stringify(parsed.data.requirements),req.userId],
+    );
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'document.requirements_updated','business',$1,$3)",[businessId.data,req.userId,JSON.stringify({count:parsed.data.requirements.length})]);
+    return result.rows[0];
+  });
+  if(!saved)return res.status(404).json({error:"Business not found"});
+  return res.json({requirements:saved.requirements,updatedAt:saved.updated_at});
+}));
+
 app.get("/api/tasks", requireAuth, asyncRoute(async (req,res)=>{
   const result=await pool.query(
     `SELECT t.id,t.business_id,t.workspace,t.title,t.category,t.priority,t.due_date,t.is_done,t.completed_at,t.created_at
