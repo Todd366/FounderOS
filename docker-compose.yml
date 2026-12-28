@@ -4,14 +4,16 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: founderos
-      POSTGRES_USER: founderos
+      POSTGRES_USER: founderos_admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in your environment}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - founderos_pg:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U founderos -d founderos"]
+      test: ["CMD-SHELL", "pg_isready -U founderos_admin -d founderos"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -26,7 +28,8 @@ services:
     environment:
       NODE_ENV: development
       PORT: "4000"
-      DATABASE_URL: postgresql://founderos:${POSTGRES_PASSWORD}@postgres:5432/founderos
+      DATABASE_URL: postgresql://founderos_app:${APP_DB_PASSWORD}@postgres:5432/founderos
+      MIGRATION_DATABASE_URL: postgresql://founderos_admin:${POSTGRES_PASSWORD}@postgres:5432/founderos
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
     depends_on:
       postgres:
