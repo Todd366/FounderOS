@@ -141,7 +141,7 @@ const preferencesSchema = z.object({
   founderName: z.string().trim().max(120).optional(),
   defaultCurrency: z.enum(["BWP","USD"]).optional(),
   exchangeRate: z.number().positive().max(100000).optional(),
-}).strict()
+}).strict();
 const optionalDateQuery = z.preprocess(value => value === "" ? undefined : value, z.string().date().optional());
 const optionalTextQuery = (max: number) => z.preprocess(value => value === "" ? undefined : value, z.string().trim().max(max).optional());
 const documentMetadataSchema = z.object({
@@ -161,6 +161,8 @@ const documentMetadataSchema = z.object({
   fileName: z.string().trim().min(1).max(255),
   mimeType: z.enum(["application/pdf","image/jpeg","image/png","image/webp","text/plain","text/csv"]),
 }).refine(value => !value.issueDate || !value.expiryDate || value.expiryDate >= value.issueDate, { path:["expiryDate"], message:"Expiry date cannot precede issue date" });
+const documentUpdateSchema = documentMetadataSchema.omit({ fileName: true, mimeType: true });
+const documentVersionSchema = z.object({ fileName: z.string().trim().min(1).max(255), mimeType: z.enum(["application/pdf","image/jpeg","image/png","image/webp","text/plain","text/csv"]) });
 const documentVerificationSchema = z.object({
   decision: z.enum(["verified","rejected"]),
   note: z.string().trim().min(5).max(500),
@@ -169,6 +171,28 @@ const documentRequirementsSchema = z.object({
   requirements: z.array(z.string().trim().min(1).max(180)).max(40),
 }).strict();
 ;
+function documentStoragePath(storageKey: string) {
+  const root = resolve(config.DOCUMENT_STORAGE_DIR);
+  const target = resolve(root, storageKey);
+  if (!target.startsWith(root + sep)) throw new Error("Invalid document storage key");
+  return target;
+}
+function validDocumentBytes(buffer: Buffer, mimeType: string) {
+  if (mimeType === "application/pdf") return buffer.subarray(0,5).toString("ascii") === "%PDF-";
+  if (mimeType === "image/png") return buffer.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  if (mimeType === "image/jpeg") return buffer.length >= 3 && buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255;
+  if (mimeType === "image/webp") return buffer.length >= 12 && buffer.subarray(0,4).toString("ascii") === "RIFF" && buffer.subarray(8,12).toString("ascii") === "WEBP";
+  if (mimeType === "text/plain" || mimeType === "text/csv") return !buffer.includes(0) && !buffer.toString("utf8").includes("\uFFFD");
+  return false;
+}
+async function persistDocumentFile(storageKey: string, buffer: Buffer) {
+  const path = documentStoragePath(storageKey);
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  await writeFile(path, buffer, { flag: "wx", mode: 0o600 });
+}
+async function removeDocumentFile(storageKey: string) {
+  await unlink(documentStoragePath(storageKey)).catch(() => undefined);
+}
 async function membershipRole(client: import("pg").PoolClient, userId: string, businessId: string) {
   const result = await client.query(
     "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
