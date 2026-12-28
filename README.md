@@ -6,7 +6,7 @@ FounderOS is a multi-business operating workspace being developed for business a
 
 ## Repository structure
 
-- `index.html` — browser prototype and current GitHub Pages entry point.
+- `index.html` and `founderos-api.js` — authenticated browser interface and API adapter.
 - `server/` — TypeScript/Express API foundation and PostgreSQL schema.
 - `docs/PRODUCTION_READINESS.md` — evidence-based delivery gates and release decision.
 - `docs/SECURITY_MODEL.md` — trust boundaries and security requirements.
@@ -37,8 +37,7 @@ These components are a foundation, not a complete security or compliance certifi
 ## Local setup
 
 1. Copy `.env.example` to `.env`.
-2. Set a unique random `JWT_SECRET` of at least 32 characters.
-3. Set distinct random `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` and `JWT_SECRET` values. Keep the administrator and runtime database passwords different; `DATABASE_URL` must use `founderos_app` and `MIGRATION_DATABASE_URL` must use `founderos_admin`.
+2. Set distinct random `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` and `JWT_SECRET` values. Keep the administrator and runtime database passwords different; `DATABASE_URL` must use `founderos_app` and `MIGRATION_DATABASE_URL` must use `founderos_admin`.
 4. Start local PostgreSQL with `docker compose up -d postgres` (or use an existing PostgreSQL instance).
 5. Install dependencies with `npm install`.
 6. Apply all ordered schema migrations with `npm run db:migrate`.
