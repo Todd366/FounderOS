@@ -236,12 +236,12 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   const taskDone = await request(`/api/tasks/${businessTask.body.task.id}`, "PATCH", ownerToken, { isDone: true });
   assert.equal(taskDone.status, 200);
   assert.equal(taskDone.body.task.is_done, true);
-  const deleteTask = await request(`/api/tasks/${businessTask.body.task.id}`, "DELETE", ownerToken);
-  assert.equal(deleteTask.status, 204, "runtime role retains delete permission for operational tasks");
   const viewerTaskWrite = await request(`/api/tasks/${businessTask.body.task.id}`, "PATCH", otherToken, { isDone: false });
   assert.equal(viewerTaskWrite.status, 404, "viewer cannot mutate shared business tasks");
   const tasks = await request("/api/tasks", "GET", ownerToken);
   assert.ok(tasks.body.tasks.some(task => task.id === businessTask.body.task.id));
+  const deleteTask = await request(`/api/tasks/${businessTask.body.task.id}`, "DELETE", ownerToken);
+  assert.equal(deleteTask.status, 204, "runtime role retains delete permission for operational tasks");
 
   const personalTask = await request("/api/tasks", "POST", ownerToken, {
     workspace: "personal",
