@@ -612,7 +612,16 @@ app.post("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
   return res.status(201).json({ business: created });
 }));
 
+app.use((_req: Request, res: Response) => {
+  return res.status(404).json({ error: "Route not found" });
+});
+
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  const status = typeof error === "object" && error !== null && "status" in error
+    ? Number((error as { status: unknown }).status)
+    : 500;
+  if (status === 400) return res.status(400).json({ error: "Malformed request body" });
+  if (status === 413) return res.status(413).json({ error: "Request body exceeds the 1 MB limit" });
   console.error("Unhandled request error", error);
   return res.status(500).json({ error: "Internal server error" });
 });
