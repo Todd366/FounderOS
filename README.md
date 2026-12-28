@@ -70,6 +70,7 @@ The API and database ports are bound to localhost in the development compose con
 | GET | `/api/businesses` | List businesses where the user is a member |
 | POST | `/api/businesses` | Create a business and owner membership |
 | GET | `/api/businesses/:businessId/members` | List members (owner/admin) |
+| GET | `/api/businesses/:businessId/invitations` | List active pending invitations (owner/admin) |
 | POST | `/api/businesses/:businessId/invitations` | Create a seven-day invitation; token returned once |
 | POST | `/api/invitations/accept` | Accept an invitation using the signed-in account |
 | DELETE | `/api/businesses/:businessId/invitations/:invitationId` | Revoke an unaccepted invitation |
