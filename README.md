@@ -137,5 +137,6 @@ Do not treat a successful local start as production approval. Complete the relea
 - [Data governance and privacy framework](docs/DATA_GOVERNANCE.md)
 - [Financial control policy](docs/FINANCIAL_CONTROL_POLICY.md)
 - [Operations runbook](docs/OPERATIONS_RUNBOOK.md)
+- [Deployment guide](docs/DEPLOYMENT_GUIDE.md)
 - [Production readiness register](docs/PRODUCTION_READINESS.md)
 - [Production go-live checklist](docs/PRODUCTION_GO_LIVE_CHECKLIST.md)
