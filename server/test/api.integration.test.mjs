@@ -120,6 +120,32 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(invoice.status, 201);
   const invoiceId = invoice.body.invoice.id;
+  const duplicateInvoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
+    invoiceNumber: invoice.body.invoice.invoice_number,
+    clientId,
+    currency: "BWP",
+    subtotal: "100.00",
+    taxAmount: "14.00",
+    issuedOn: "2026-12-27",
+  });
+  assert.equal(duplicateInvoice.status, 409, "invoice numbers are unique within a business");
+  const invalidDates = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
+    invoiceNumber: "BAD-DATE-" + suffix.slice(0, 8),
+    currency: "BWP",
+    subtotal: "10.00",
+    issuedOn: "2026-12-27",
+    dueOn: "2026-12-26",
+  });
+  assert.equal(invalidDates.status, 400, "invoice due date cannot precede issue date");
+
+  const zeroTransaction = await request(`/api/businesses/${businessId}/transactions`, "POST", ownerToken, {
+    transactionType: "income",
+    amount: "0.00",
+    currency: "BWP",
+    occurredOn: "2026-12-27",
+    description: "Invalid zero amount",
+  });
+  assert.equal(zeroTransaction.status, 400, "zero-value transactions are rejected");
 
   const transaction = await request(`/api/businesses/${businessId}/transactions`, "POST", ownerToken, {
     transactionType: "income",
@@ -137,6 +163,14 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(review.status, 200);
   assert.equal(review.body.transaction.review_status, "verified");
+
+  const currencyMismatch = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/payments`, "POST", ownerToken, {
+    amount: "1.00",
+    currency: "USD",
+    paidOn: "2026-12-27",
+    evidenceTransactionId: transactionId,
+  });
+  assert.equal(currencyMismatch.status, 400, "invoice payments must use the invoice currency");
 
   const duplicateReview = await request(`/api/businesses/${businessId}/transactions/${transactionId}/review`, "PATCH", ownerToken, {
     decision: "rejected",
