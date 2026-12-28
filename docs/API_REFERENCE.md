@@ -51,6 +51,7 @@ Only business members can read that business. Resource identifiers are always pa
 ### Team membership
 
 - GET /api/businesses/{businessId}/members — owner/admin only.
+- GET /api/businesses/{businessId}/invitations — list active pending invitations; owner/admin only.
 - POST /api/businesses/{businessId}/invitations
   - Body: { "email": "teammate@example.test", "role": "viewer" }
   - Creates a seven-day invitation. The response includes the raw one-time token; only its SHA-256 hash is stored.
