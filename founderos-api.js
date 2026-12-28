@@ -1,0 +1,237 @@
+(() => {
+  "use strict";
+  const API_KEY = "founderos_api_base_v1", TOKEN_KEY = "founderos_session_v1";
+  const $ = (s, r = document) => r.querySelector(s);
+  let token = sessionStorage.getItem(TOKEN_KEY) || "", busy = false;
+  const base = () => (localStorage.getItem(API_KEY) || "").replace(/\/+$/, "");
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function notifyStatus(text, tone) {
+    const el = $("#founderosConnectionStatus");
+    if (el) { el.textContent = text; el.dataset.tone = tone || "neutral"; }
+  }
+  function gate(show, message) {
+    $("#founderosAuthGate").hidden = !show;
+    $("#founderosAppShell").hidden = show;
+    if (message) $("#founderosAuthMessage").textContent = message;
+  }
+  function validateBase(value) {
+    let u;
+    try { u = new URL(value); } catch { throw new Error("Enter the full API address, including https://."); }
+    if (u.protocol !== "https:" && !["localhost","127.0.0.1"].includes(u.hostname)) throw new Error("The API must use HTTPS outside local development.");
+    if (u.username || u.password || u.search || u.hash) throw new Error("The API address cannot contain credentials, query parameters or fragments.");
+    return u.origin + u.pathname.replace(/\/+$/, "");
+  }
+  async function api(path, opts) {
+    opts = opts || {};
+    if (!base()) throw new Error("Set the FounderOS API address before signing in.");
+    const headers = { Accept:"application/json" };
+    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    if (opts.auth !== false && token) headers.Authorization = "Bearer " + token;
+    let response;
+    try {
+      response = await fetch(base() + path, { method:opts.method || "GET", headers, body:opts.body === undefined ? undefined : JSON.stringify(opts.body), cache:"no-store", credentials:"omit" });
+    } catch { throw new Error("FounderOS API is unreachable. Check the API address, deployment and CORS configuration."); }
+    if (response.status === 204) return null;
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 401 && opts.auth !== false) signOut("Your session expired. Sign in again.");
+      throw new Error(data.error || ("Request failed (" + response.status + ")."));
+    }
+    return data;
+  }
+  function signOut(message) {
+    token = ""; sessionStorage.removeItem(TOKEN_KEY);
+    gate(true, message || "You have signed out.");
+    notifyStatus("Signed out", "neutral");
+  }
+  function setMode(mode) {
+    const reg = mode === "register";
+    $("#founderosAuthForm").dataset.mode = mode;
+    $("#founderosAuthTitle").textContent = reg ? "Create your FounderOS account" : "Sign in to FounderOS";
+    $("#founderosDisplayNameField").hidden = !reg;
+    $("#founderosPassword").autocomplete = reg ? "new-password" : "current-password";
+    $("#founderosAuthSubmit").textContent = reg ? "Create account" : "Sign in";
+    $("#founderosModeLogin").classList.toggle("active", !reg);
+    $("#founderosModeRegister").classList.toggle("active", reg);
+    $("#founderosAuthMessage").textContent = "Server-backed records are not merged with browser-only records automatically.";
+  }
+  function installShell() {
+    const css = document.createElement("style");
+    css.textContent = "#founderosAuthGate{position:fixed;inset:0;z-index:1000;background:#F3F6FA;display:grid;place-items:center;padding:20px;overflow:auto}#founderosAuthGate[hidden],#founderosAppShell[hidden]{display:none!important}.fo-auth-card{width:min(100%,470px);background:#fff;border:1px solid #E4EAF1;border-radius:16px;padding:28px;box-shadow:0 16px 55px #0B1F3A18}.fo-auth-brand{font-size:25px;font-weight:850;color:#0B1F3A;margin-bottom:5px}.fo-auth-brand span{color:#2F80ED}.fo-auth-copy{color:#718096;font-size:12px;line-height:1.6;margin-bottom:20px}.fo-auth-tabs{display:flex;gap:8px;margin:16px 0}.fo-auth-tabs button{flex:1;border:1px solid #E4EAF1;background:#F3F6FA;border-radius:8px;padding:10px;color:#172B45}.fo-auth-tabs button.active{background:#EAF2FC;border-color:#2F80ED;color:#2F80ED;font-weight:700}.fo-auth-field{display:flex;flex-direction:column;gap:7px;margin:13px 0}.fo-auth-field label{font-size:11px;font-weight:700;color:#718096}.fo-auth-field input{width:100%;padding:12px;border:1px solid #D9E2EC;border-radius:8px}.fo-auth-submit{width:100%;border:0;border-radius:8px;background:#2F80ED;color:#fff;padding:13px;font-weight:700;margin-top:8px}.fo-auth-message{min-height:35px;color:#53657A;font-size:11px;line-height:1.5;margin:12px 0}.fo-auth-warning{padding:11px;border-radius:8px;background:#FFF4DF;color:#805600;font-size:11px;line-height:1.5;margin-top:14px}#founderosConnectionStatus{font-size:10px;color:#718096;padding:7px 9px;border-radius:7px;background:#F3F6FA}#founderosConnectionStatus[data-tone=success]{color:#08764D;background:#E8F7F0}#founderosConnectionStatus[data-tone=pending]{color:#805600;background:#FFF4DF}#founderosUserLabel{font-size:11px;color:#53657A;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:650px){.fo-auth-card{padding:21px}.top-right #founderosUserLabel{display:none}}";
+    document.head.appendChild(css);
+    const gateEl = document.createElement("section");
+    gateEl.id = "founderosAuthGate";
+    gateEl.innerHTML = '<div class="fo-auth-card"><div class="fo-auth-brand">FOUNDER<span>OS</span></div><div class="fo-auth-copy">Secure, multi-business founder workspace. Sign in to load records from the configured FounderOS API.</div><h2 id="founderosAuthTitle" style="font-size:18px;color:#172B45">Sign in to FounderOS</h2><div class="fo-auth-tabs"><button type="button" id="founderosModeLogin" class="active">Sign in</button><button type="button" id="founderosModeRegister">Create account</button></div><form id="founderosAuthForm" data-mode="login"><div class="fo-auth-field"><label for="founderosApiBase">FounderOS API address</label><input id="founderosApiBase" type="url" placeholder="https://api.example.com" required autocomplete="url"></div><div class="fo-auth-field" id="founderosDisplayNameField" hidden><label for="founderosDisplayName">Display name</label><input id="founderosDisplayName" maxlength="120" autocomplete="name"></div><div class="fo-auth-field"><label for="founderosEmail">Email address</label><input id="founderosEmail" type="email" maxlength="254" required autocomplete="username"></div><div class="fo-auth-field"><label for="founderosPassword">Password</label><input id="founderosPassword" type="password" minlength="12" maxlength="128" required autocomplete="current-password"></div><div class="fo-auth-message" id="founderosAuthMessage" role="status" aria-live="polite">Your records are loaded from the authenticated FounderOS server.</div><button class="fo-auth-submit" id="founderosAuthSubmit" type="submit">Sign in</button></form><div class="fo-auth-warning">Existing browser-only data is not automatically uploaded or merged. Download a browser backup before switching if you need those records. Never use an untrusted API address.</div><button type="button" id="founderosLocalBackup" class="btn secondary" style="width:100%;margin-top:12px">Download existing browser data</button></div>';
+    document.body.appendChild(gateEl);
+    const right = $(".top-right");
+    if (right) {
+      const status = document.createElement("span"); status.id = "founderosConnectionStatus"; status.textContent = "Not connected";
+      const user = document.createElement("span"); user.id = "founderosUserLabel";
+      const out = document.createElement("button"); out.id = "founderosSignOut"; out.className = "btn secondary small"; out.type = "button"; out.textContent = "Sign out";
+      right.prepend(status, user, out);
+    }
+    $("#founderosApiBase").value = base();
+    $("#founderosModeLogin").addEventListener("click", () => setMode("login"));
+    $("#founderosModeRegister").addEventListener("click", () => setMode("register"));
+    $("#founderosSignOut").addEventListener("click", () => signOut());
+    $("#founderosLocalBackup").addEventListener("click", () => {
+      let old = {};
+      try { old = JSON.parse(localStorage.getItem("founderos_multibusiness_v1") || "{}"); } catch {}
+      const url = URL.createObjectURL(new Blob([JSON.stringify(old,null,2)],{type:"application/json"}));
+      const a = document.createElement("a"); a.href = url; a.download = "founderos-browser-local-backup.json"; a.click(); URL.revokeObjectURL(url);
+    });
+    $("#founderosAuthForm").addEventListener("submit", async e => {
+      e.preventDefault(); if (busy) return; busy = true;
+      const button = $("#founderosAuthSubmit"); button.disabled = true; button.textContent = "Connecting…";
+      try {
+        localStorage.setItem(API_KEY, validateBase($("#founderosApiBase").value.trim()));
+        const mode = e.currentTarget.dataset.mode;
+        const body = { email:$("#founderosEmail").value.trim(), password:$("#founderosPassword").value };
+        if (mode === "register") body.displayName = $("#founderosDisplayName").value.trim();
+        const result = await api(mode === "register" ? "/api/auth/register" : "/api/auth/login", {method:"POST",body,auth:false});
+        token = result.token; sessionStorage.setItem(TOKEN_KEY,token);
+        $("#founderosUserLabel").textContent = result.user.display_name || result.user.email;
+        gate(false); await loadWorkspace(); $("#founderosPassword").value = "";
+      } catch (err) {
+        token = ""; sessionStorage.removeItem(TOKEN_KEY);
+        gate(true, err.message); $("#founderosAuthMessage").textContent = err.message;
+      } finally { busy = false; button.disabled = false; button.textContent = e.currentTarget.dataset.mode === "register" ? "Create account" : "Sign in"; }
+    });
+  }
+  const num = (v, fallback) => Number.isFinite(Number(v)) ? Number(v) : (fallback || 0);
+  function mapBusiness(b) {
+    return {id:b.id,name:b.name,type:b.business_type||"Other",legal:b.legal_structure||"Other",legalName:b.legal_name||"",registration:b.registration_number||"",email:b.email||"",phone:b.phone||"",currency:b.currency,vatRegistered:b.vat_registered?"yes":"no",vatRate:num(b.vat_rate,14),taxRate:num(b.income_tax_rate,10),status:({active:"Active",planning:"Planning",paused:"Paused",closed:"Closed"})[b.status]||b.status,role:b.role};
+  }
+  async function loadWorkspace() {
+    notifyStatus("Synchronizing workspace…","pending");
+    const results = await Promise.all([api("/api/auth/me"),api("/api/businesses"),api("/api/tasks"),api("/api/events"),api("/api/preferences")]);
+    const me=results[0].user, businesses=(results[1].businesses||[]).map(mapBusiness);
+    $("#founderosUserLabel").textContent=me.display_name||me.email;
+    const clients=[],projects=[],invoices=[],expenses=[],income=[];
+    for (const b of businesses) {
+      const id=encodeURIComponent(b.id);
+      const r=await Promise.all([api("/api/businesses/"+id+"/clients"),api("/api/businesses/"+id+"/projects"),api("/api/businesses/"+id+"/invoices"),api("/api/businesses/"+id+"/transactions")]);
+      (r[0].clients||[]).forEach(x=>clients.push({id:x.id,businessId:b.id,name:x.name,contact:x.contact_label||x.email||x.phone||"",project:x.relationship||""}));
+      (r[1].projects||[]).forEach(x=>projects.push({id:x.id,businessId:b.id,name:x.name,client:x.client_label||x.client_name||"",deadline:x.due_date?String(x.due_date).slice(0,10):"",status:({planning:"Planning",active:"Active",on_hold:"On Hold",completed:"Completed",cancelled:"Cancelled"})[x.status]||x.status}));
+      (r[2].invoices||[]).forEach(x=>{const paid=num(x.paid_amount,0),sub=num(x.subtotal,0),tax=num(x.tax_amount,0);invoices.push({id:x.id,businessId:b.id,number:x.invoice_number,client:x.client_name||"Client",amount:sub,taxAmount:tax,totalAmount:sub+tax,paidAmount:paid,currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),status:x.status==="paid"?"Paid":x.status==="overdue"?"Overdue":x.status==="partially_paid"?"Partially Paid":"Pending",vat:x.vat_applicable?"yes":"no",description:x.description||""});});
+      (r[3].transactions||[]).forEach(x=>{const item={id:x.id,businessId:b.id,description:x.description,category:x.category||"Other",amount:num(x.amount),currency:x.currency,date:String(x.occurred_on).slice(0,10),vat:x.vat_included?"yes":"no",type:x.transaction_type==="owner_drawing"?"Owner Drawing":"Business Expense",verificationStatus:x.review_status,transactionType:x.transaction_type};if(x.transaction_type==="income")income.push(item);if(["expense","owner_drawing"].includes(x.transaction_type))expenses.push(item);});
+    }
+    const taskRows=results[2].tasks||[],eventRows=results[3].events||[],prefs=results[4].preferences||{};
+    db.businesses=businesses; db.clients=clients; db.projects=projects; db.invoices=invoices; db.expenses=expenses; db.income=income;
+    db.tasks=taskRows.map(x=>({id:x.id,workspace:x.workspace,businessId:x.business_id,title:x.title,category:x.category,priority:x.priority,date:x.due_date?String(x.due_date).slice(0,10):"",done:x.is_done}));
+    db.events=eventRows.map(x=>({id:x.id,businessId:x.business_id,title:x.title,category:x.category,day:x.day_name,start:String(x.starts_at).slice(0,5),end:String(x.ends_at).slice(0,5)}));
+    db.settings={...db.settings,founderName:prefs.founderName||me.display_name||"",defaultCurrency:prefs.defaultCurrency||"BWP",exchangeRate:num(prefs.exchangeRate,13.5)};
+    if(db.selectedBusiness!=="all"&&!businesses.some(x=>x.id===db.selectedBusiness))db.selectedBusiness="all";
+    window.render(); window.loadGlobalSettings();
+    notifyStatus("Connected · "+businesses.length+" business workspace(s)","success");
+  }
+  function values(form){return Object.fromEntries(new FormData(form).entries());}
+  function businessPayload(x){return {name:x.name.trim(),legalName:x.legal||"Other",registrationNumber:x.registration||"",currency:x.currency||"BWP",countryCode:"BW",status:(x.status||"Active").toLowerCase(),businessType:x.type||"Other",legalStructure:x.legal||"Other",email:x.email||"",phone:x.phone||"",vatRegistered:x.vatRegistered==="yes",vatRate:num(x.vatRate,14),incomeTaxRate:num(x.taxRate,10)};}
+  function contactPayload(v){const t=(v||"").trim();return {email:t.includes("@")?t:"",phone:t.includes("@")?"":t,contactLabel:t};}
+  async function saveForm(form) {
+    const x=values(form);
+    if(form.id==="businessForm"){const body=businessPayload(x);await api(x.id?"/api/businesses/"+encodeURIComponent(x.id):"/api/businesses",{method:x.id?"PATCH":"POST",body});}
+    else if(form.id==="clientForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/clients",{method:"POST",body:{name:x.name,...contactPayload(x.contact),relationship:x.project||""}});}
+    else if(form.id==="projectForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/projects",{method:"POST",body:{name:x.name,clientLabel:x.client||"",status:({"Planning":"planning","Active":"active","On Hold":"on_hold","Completed":"completed"})[x.status]||"planning",dueDate:x.deadline||undefined}});}
+    else if(form.id==="invoiceForm"){
+      const b=db.businesses.find(v=>v.id===x.businessId),amount=num(x.amount);
+      if(amount<=0)throw new Error("Invoice amount must be greater than zero.");
+      const vat=x.vat==="yes"&&b&&b.vatRegistered==="yes",tax=vat?(amount*num(b.vatRate)/100).toFixed(2):"0.00";
+      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/invoices",{method:"POST",body:{invoiceNumber:x.number,clientName:x.client,currency:x.currency||"BWP",subtotal:amount.toFixed(2),taxAmount:tax,issuedOn:x.date,description:x.description||"",vatApplicable:vat,status:x.status==="Overdue"?"overdue":"issued"}});
+      if(x.status==="Paid")notify("Invoice issued as unpaid. Record and verify matching income evidence before settlement.");
+    }
+    else if(form.id==="expenseForm"){
+      const kind=x.type==="Owner Drawing"?"owner_drawing":x.type==="Business Income"?"income":"expense";
+      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/transactions",{method:"POST",body:{transactionType:kind,amount:num(x.amount).toFixed(2),currency:x.currency||"BWP",occurredOn:x.date,description:x.description,category:x.category||"Other",vatIncluded:x.vat==="yes"}});
+    }
+    else if(form.id==="taskForm"){await api("/api/tasks",{method:"POST",body:{workspace:x.workspace,businessId:x.workspace==="business"?x.businessId:undefined,title:x.title,category:x.category,priority:x.priority,dueDate:x.date||undefined}});}
+    else if(form.id==="eventForm"){await api("/api/events",{method:"POST",body:{title:x.title,category:x.category,businessId:x.businessId||undefined,day:x.day,start:x.start,end:x.end}});}
+    else throw new Error("This form is not connected to the server.");
+    form.reset();window.closeModals();await loadWorkspace();notify("Saved to FounderOS.");
+  }
+  document.addEventListener("submit",e=>{
+    const form=e.target;
+    if(!(form instanceof HTMLFormElement)||!["businessForm","clientForm","projectForm","invoiceForm","expenseForm","taskForm","eventForm"].includes(form.id))return;
+    e.preventDefault();e.stopImmediatePropagation();if(busy)return;busy=true;
+    const button=form.querySelector("button[type=submit],button:not([type])");
+    if(button){button.disabled=true;button.dataset.old=button.textContent;button.textContent="Saving…";}
+    saveForm(form).catch(err=>notify(err.message||"Unable to save record.")).finally(()=>{busy=false;if(button){button.disabled=false;button.textContent=button.dataset.old||"Save";}});
+  },true);
+
+  window.save=function(){window.render();};
+  window.getBusinessTotals=function(id){
+    const c=window.selectedCurrency(),inv=db.invoices.filter(x=>x.businessId===id),exp=db.expenses.filter(x=>x.businessId===id&&x.verificationStatus==="verified");
+    const revenue=inv.filter(x=>x.status==="Paid").reduce((a,x)=>a+window.convert(x.amount,x.currency||"BWP",c),0);
+    const costs=exp.filter(x=>x.type==="Business Expense").reduce((a,x)=>a+window.convert(x.amount,x.currency||"BWP",c),0);
+    const drawings=exp.filter(x=>x.type==="Owner Drawing").reduce((a,x)=>a+window.convert(x.amount,x.currency||"BWP",c),0);
+    const outstanding=inv.filter(x=>x.status!=="Paid").reduce((a,x)=>a+window.convert((x.totalAmount||x.amount)-(x.paidAmount||0),x.currency||"BWP",c),0);
+    const vat=inv.filter(x=>x.status==="Paid"&&x.vat==="yes").reduce((a,x)=>a+window.convert(x.taxAmount||0,x.currency||"BWP",c),0);
+    const rate=Number(db.businesses.find(x=>x.id===id)?.taxRate||0)/100;
+    return {revenue,costs,drawings,outstanding,vat,incomeReserve:revenue*rate,profit:revenue-costs};
+  };
+  window.renderExpenses=function(){
+    const rows=db.expenses.concat((db.income||[]).map(x=>({...x,type:"Business Income"})));
+    const list=db.selectedBusiness==="all"?rows:rows.filter(x=>x.businessId===db.selectedBusiness),c=window.selectedCurrency();
+    $("#expensesTable").innerHTML=list.map(x=>{
+      const badge=x.verificationStatus==="verified"?"<span class=\"status\">Verified</span>":x.verificationStatus==="rejected"?"<span class=\"status overdue\">Rejected</span>":"<span class=\"status pending\">Needs review</span>";
+      const action=x.verificationStatus==="needs_review"?"<button class=\"btn danger small\" onclick=\"reviewTransaction('"+x.id+"','rejected')\">Reject</button>":"";
+      return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.description)+"</td><td>"+esc(x.category)+"</td><td>"+esc(x.type)+"<br>"+badge+"</td><td>"+window.money(window.convert(x.amount,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+action+"</td></tr>";
+    }).join("")||window.emptyRow(7);
+  };
+  window.renderInvoices=function(){
+    const c=window.selectedCurrency(),list=db.selectedBusiness==="all"?db.invoices:db.invoices.filter(x=>x.businessId===db.selectedBusiness);
+    $("#invoicesTable").innerHTML=list.map(x=>"<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.number)+"</td><td>"+esc(x.client)+"</td><td>"+window.money(window.convert(x.amount,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+window.statusHTML(x.status)+"</td><td><button class=\"btn secondary small\" onclick=\"printInvoice('"+x.id+"')\">Print</button>"+(x.status!=="Paid"?" <button class=\"btn small\" onclick=\"markPaid('"+x.id+"')\">Settle with evidence</button>":"")+"</td></tr>").join("")||window.emptyRow(7);
+  };
+  window.markPaid=async function(id){
+    const inv=db.invoices.find(x=>x.id===id);if(!inv)return;
+    const remaining=Number((inv.totalAmount||inv.amount)-(inv.paidAmount||0));
+    if(remaining<=0)return notify("Invoice has no remaining balance.");
+    const matches=(db.income||[]).filter(x=>x.verificationStatus==="verified"&&x.currency===inv.currency&&Math.abs(Number(x.amount)-remaining)<0.005);
+    if(!matches.length)return notify("No verified income record matches this balance. Record Business Income and verify it first.");
+    let evidence=matches[0];
+    if(matches.length>1){const choices=matches.map((x,i)=>(i+1)+". "+x.date+" · "+x.description+" · "+window.money(x.amount,x.currency)).join("\n");const n=Number(prompt("Choose matching verified income evidence:\n"+choices+"\nEnter the number:"));if(!Number.isInteger(n)||n<1||n>matches.length)return;evidence=matches[n-1];}
+    if(!confirm("Record "+window.money(remaining,inv.currency)+" against invoice "+inv.number+" using verified income evidence?"))return;
+    try{await api("/api/businesses/"+encodeURIComponent(inv.businessId)+"/invoices/"+encodeURIComponent(inv.id)+"/payments",{method:"POST",body:{amount:remaining.toFixed(2),currency:inv.currency,paidOn:new Date().toISOString().slice(0,10),evidenceTransactionId:evidence.id}});await loadWorkspace();notify("Payment recorded against verified income evidence.");}catch(err){notify(err.message);}
+  };
+  window.reviewTransaction=async function(id,decision){
+    const item=db.expenses.concat(db.income||[]).find(x=>x.id===id);if(!item)return;
+    const note=prompt("Review note for the audit record:");if(note===null)return;
+    try{await api("/api/businesses/"+encodeURIComponent(item.businessId)+"/transactions/"+encodeURIComponent(id)+"/review",{method:"PATCH",body:{decision,note:note.trim()||(decision==="verified"?"Reviewed against source evidence.":"Rejected during review.")}});await loadWorkspace();notify("Transaction "+decision+".");}catch(err){notify(err.message);}
+  };
+  window.removeItem=async function(collection,id){
+    if(collection==="invoices")return notify("Invoices are preserved as financial records; use a controlled void workflow.");
+    if(collection==="expenses")return notify("Financial transactions cannot be deleted. Reject a pending record or preserve its review history.");
+    let path="",item;
+    if(collection==="clients"||collection==="projects"){item=db[collection].find(x=>x.id===id);if(!item)return;path="/api/businesses/"+encodeURIComponent(item.businessId)+"/"+collection+"/"+encodeURIComponent(id);}
+    else if(collection==="tasks")path="/api/tasks/"+encodeURIComponent(id);
+    else return notify("This record type is not deletable through the current server API.");
+    if(!confirm("Delete this record?"))return;
+    try{await api(path,{method:"DELETE"});await loadWorkspace();notify("Record deleted.");}catch(err){notify(err.message);}
+  };
+  window.toggleTask=async function(id){
+    const t=db.tasks.find(x=>x.id===id);if(!t)return;
+    try{await api("/api/tasks/"+encodeURIComponent(id),{method:"PATCH",body:{isDone:!t.done}});await loadWorkspace();}catch(err){notify(err.message);}
+  };
+  window.renderCalendar=function(){
+    const days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+    $("#weekGrid").innerHTML=days.map(day=>"<div class=\"day\"><h4>"+day+"</h4>"+db.events.filter(x=>x.day===day&&(!x.businessId||db.selectedBusiness==="all"||x.businessId===db.selectedBusiness)).map(x=>"<div class=\"event\">"+esc(x.title)+"<small>"+esc(x.start)+" – "+esc(x.end)+"</small><small>"+esc(x.businessId?window.businessName(x.businessId):x.category)+"</small><small><button class=\"btn danger small\" onclick=\"deleteFounderEvent('"+x.id+"')\">Remove</button></small></div>").join("")+"</div>").join("");
+  };
+  window.deleteFounderEvent=async function(id){if(!confirm("Remove this calendar event?"))return;try{await api("/api/events/"+encodeURIComponent(id),{method:"DELETE"});await loadWorkspace();}catch(err){notify(err.message);}};
+  window.saveGlobalSettings=async function(){
+    const body={founderName:$("#founderName").value.trim(),defaultCurrency:$("#defaultCurrency").value,exchangeRate:num($("#exchangeRate").value)};
+    if(body.exchangeRate<=0)return notify("Enter a valid exchange rate.");
+    try{await api("/api/preferences",{method:"PUT",body});db.settings=body;notify("Preferences saved to your account.");}catch(err){notify(err.message);}
+  };
+  window.resetData=function(){notify("Remote records are not erased from this screen. Use approved retention and account-administration procedures.");};
+  async function start(){
+    installShell();
+    const form=$("#founderosAuthForm");
+    $("#founderosModeLogin").addEventListener("click",()=>setMode("login"));
+    $("#founderosModeRegister").addEventListener("click",()=>setMode("register"));
+    setMode("login");
+    if(!token){gate(true);return;}
+    try{const me=await api("/api/auth/me");$("#founderosUserLabel").textContent=me.user.display_name||me.user.email;gate(false);await loadWorkspace();}
+    catch(err){token="";sessionStorage.removeItem(TOKEN_KEY);gate(true,err.message);}
+  }
+  start();
+})();
