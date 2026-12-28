@@ -24,10 +24,10 @@ Maintain separate development, staging and production environments. Do not copy 
 Example backup command:
 
 ~~~bash
-pg_dump --format=custom --no-owner "$DATABASE_URL" > "founderos-$(date -u +%Y%m%dT%H%M%SZ).dump"
+pg_dump --format=custom --no-owner "$MIGRATION_DATABASE_URL" > "founderos-$(date -u +%Y%m%dT%H%M%SZ).dump"
 ~~~
 
-Store backups encrypted, access-controlled and outside the production database account. Define retention only after legal, contractual and operational review.
+Use the privileged migration credential only in a controlled backup job; it is deliberately not present in the API runtime container. Store backup artifacts encrypted, access-controlled and outside the production host. Define retention only after legal, contractual and operational review.
 
 CI now performs a PostgreSQL custom-format dump and restores it into a separate database as a repeatable migration/backup smoke test. This does not replace a production restore rehearsal, RPO/RTO measurement or off-site backup validation.
 
@@ -39,6 +39,30 @@ pg_restore --no-owner --dbname="postgresql://USER:PASSWORD@HOST/founderos_restor
 ~~~
 
 After restore, verify migration versions, row counts, representative business isolation, document metadata, audit continuity and financial totals. Record the result and recovery time. Never test restoration over the live production database.
+
+### Private document volume
+
+The Compose deployment stores uploaded files in the named volume `founderos_documents`. The PostgreSQL backup does not include these files. Back up the document volume separately:
+
+~~~bash
+mkdir -p backups
+docker run --rm \
+  -v founderos_documents:/data:ro \
+  -v "$PWD/backups:/backup" \
+  alpine:3 tar -czf "/backup/founderos-documents-$(date -u +%Y%m%dT%H%M%SZ).tar.gz" -C /data .
+~~~
+
+Encrypt and transfer the archive to an independent backup location. For a restore rehearsal, restore into a separate empty volume, never over the live volume:
+
+~~~bash
+docker volume create founderos_documents_restore_test
+docker run --rm \
+  -v founderos_documents_restore_test:/restore \
+  -v "$PWD/backups:/backup:ro" \
+  alpine:3 sh -c 'tar -xzf /backup/CHOOSE_DOCUMENT_BACKUP.tar.gz -C /restore'
+~~~
+
+Compare restored files against the SHA-256 values stored in `business_documents` and `business_document_versions`. The CI restore rehearsal covers PostgreSQL only; document-volume backup, restore, encryption and RPO/RTO are not yet production-verified.
 
 ## 4. Secrets and identity
 
