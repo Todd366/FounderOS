@@ -18,6 +18,21 @@ services:
       timeout: 5s
       retries: 5
 
+  migrate:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://founderos_app:${APP_DB_PASSWORD}@postgres:5432/founderos
+      MIGRATION_DATABASE_URL: postgresql://founderos_admin:${POSTGRES_PASSWORD}@postgres:5432/founderos
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["node", "dist/migrate.js"]
+
   api:
     build:
       context: .
