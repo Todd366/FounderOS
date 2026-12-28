@@ -48,6 +48,19 @@ Only business members can read that business. Resource identifiers are always pa
   - Body: { "name": "Example Ltd", "legalName": "Example Limited", "registrationNumber": "BW...", "currency": "BWP", "countryCode": "BW" }
   - Creates the business, owner membership and audit event atomically.
 
+### Team membership
+
+- GET /api/businesses/{businessId}/members — owner/admin only.
+- POST /api/businesses/{businessId}/invitations
+  - Body: { "email": "teammate@example.test", "role": "viewer" }
+  - Creates a seven-day invitation. The response includes the raw one-time token; only its SHA-256 hash is stored.
+  - Owner/admin may invite; only an owner may grant the admin role.
+  - No email delivery is configured. Deliver the token to the invitee through an approved secure channel.
+- POST /api/invitations/accept
+  - Body: { "token": "<64-character-token>" }
+  - The signed-in account email must match the invitation email.
+- DELETE /api/businesses/{businessId}/invitations/{invitationId} — revoke an unaccepted invitation; owner/admin only.
+
 ### Clients and projects
 
 - GET /api/businesses/{businessId}/clients
