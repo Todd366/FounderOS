@@ -16,8 +16,8 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: founderos
-          POSTGRES_PASSWORD: founderos_test_password
+          POSTGRES_USER: founderos_admin
+          POSTGRES_PASSWORD: founderos_admin_test_password
           POSTGRES_DB: founderos
         ports:
           - 5432:5432
@@ -29,7 +29,9 @@ jobs:
     env:
       NODE_ENV: test
       PORT: 4000
-      DATABASE_URL: postgresql://founderos:founderos_test_password@localhost:5432/founderos
+      DATABASE_URL: postgresql://founderos_app:founderos_app_test_password@localhost:5432/founderos
+      MIGRATION_DATABASE_URL: postgresql://founderos_admin:founderos_admin_test_password@localhost:5432/founderos
+      APP_DB_PASSWORD: founderos_app_test_password
       JWT_SECRET: ci-only-secret-value-that-is-not-used-in-production-123456
       CORS_ORIGIN: http://localhost:5173
       APP_URL: http://localhost:5173
@@ -39,6 +41,7 @@ jobs:
         with:
           node-version: 24
       - run: npm install
+      - run: node server/test/bootstrap-db.mjs
       - run: npm audit --json > /tmp/founderos-audit.json || true
       - run: node -e "const a=require('/tmp/founderos-audit.json'); console.log(JSON.stringify(a.vulnerabilities || {}, null, 2))"
       - run: npm audit --audit-level=high
