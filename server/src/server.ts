@@ -834,7 +834,7 @@ app.get("/api/businesses/:businessId/documents", requireAuth, asyncRoute(async (
        d.extraction_status,d.source_message_id,d.source_email_link,d.notes,d.scan_status,d.scanned_at,d.scan_engine,d.created_at,d.updated_at,
        COALESCE((SELECT MAX(v.version_number) FROM business_document_versions v WHERE v.business_id=d.business_id AND v.document_id=d.id),1) AS current_version,
        COALESCE((SELECT json_agg(json_build_object('version',v.version_number,'fileName',v.file_name,'mimeType',v.mime_type,
-         'fileSize',v.byte_size,'uploadedAt',v.created_at,'uploadedBy',u.display_name) ORDER BY v.version_number)
+         'fileSize',v.byte_size,'scanStatus',v.scan_status,'scannedAt',v.scanned_at,'uploadedAt',v.created_at,'uploadedBy',u.display_name) ORDER BY v.version_number)
          FROM business_document_versions v LEFT JOIN users u ON u.id=v.uploaded_by
          WHERE v.business_id=d.business_id AND v.document_id=d.id),'[]'::json) AS versions
        FROM business_documents d WHERE d.business_id=$1 ORDER BY d.updated_at DESC,d.created_at DESC`,
@@ -901,7 +901,7 @@ app.get("/api/businesses/:businessId/documents/:documentId/versions", requireAut
     if(!await membershipRole(client,req.userId!,businessId.data))return null;
     const result=await client.query(
       `SELECT v.version_number AS version,v.file_name AS "fileName",v.mime_type AS "mimeType",v.byte_size AS "fileSize",
-       v.created_at AS "uploadedAt",u.display_name AS "uploadedBy"
+       v.created_at AS "uploadedAt",v.scan_status AS "scanStatus",v.scanned_at AS "scannedAt",u.display_name AS "uploadedBy"
        FROM business_document_versions v JOIN users u ON u.id=v.uploaded_by
        WHERE v.business_id=$1 AND v.document_id=$2 ORDER BY v.version_number DESC`,
       [businessId.data,documentId.data],
@@ -1013,16 +1013,20 @@ app.patch("/api/businesses/:businessId/documents/:documentId/verification", requ
   const result=await withTransaction(async client=>{
     const role=await membershipRole(client,req.userId!,businessId.data);
     if(!role||!["owner","admin","finance"].includes(role))return null;
+    const existing=await client.query("SELECT scan_status FROM business_documents WHERE id=$1 AND business_id=$2 AND status<>'archived' FOR UPDATE",[documentId.data,businessId.data]);
+    if(!existing.rowCount)return null;
+    if(config.DOCUMENT_SCAN_REQUIRED&&existing.rows[0].scan_status!=="clean")return {scanRequired:true as const};
     const updated=await client.query(
-      "UPDATE business_documents SET verification_status=$1,verified_by=$2,verified_at=now(),updated_at=now() WHERE id=$3 AND business_id=$4 AND status<>'archived' RETURNING id,verification_status,verified_by,verified_at",
+      "UPDATE business_documents SET verification_status=$1,verified_by=$2,verified_at=now(),updated_at=now() WHERE id=$3 AND business_id=$4 RETURNING id,verification_status,verified_by,verified_at",
       [parsed.data.decision,req.userId,documentId.data,businessId.data],
     );
     if(!updated.rowCount)return null;
     await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,$3,'business_document',$4,$5)",[businessId.data,req.userId,"document."+parsed.data.decision,documentId.data,JSON.stringify({note:parsed.data.note})]);
-    return updated.rows[0];
+    return {document:updated.rows[0]};
   });
   if(!result)return res.status(404).json({error:"Document not found"});
-  return res.json({document:result});
+  if("scanRequired" in result)return res.status(409).json({error:"Document must pass required malware scanning before verification"});
+  return res.json({document:result.document});
 }));
 
 app.delete("/api/businesses/:businessId/documents/:documentId", requireAuth, asyncRoute(async (req,res)=>{
