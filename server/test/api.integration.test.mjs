@@ -234,6 +234,12 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(invoices.status, 200);
   assert.equal(invoices.body.invoices[0].status, "paid");
 
+  const auditEvents = await request(`/api/businesses/${businessId}/audit-events`, "GET", ownerToken);
+  assert.equal(auditEvents.status, 200);
+  assert.ok(auditEvents.body.events.some(event => event.event_type === "business.created"));
+  const viewerAudit = await request(`/api/businesses/${businessId}/audit-events`, "GET", otherToken);
+  assert.equal(viewerAudit.status, 404, "only owner/admin can read the audit register");
+
   const invitedTransactions = await request(`/api/businesses/${businessId}/transactions`, "GET", otherToken);
   assert.equal(invitedTransactions.status, 200, "accepted viewer can read financial registers");
   const viewerTransactionWrite = await request(`/api/businesses/${businessId}/transactions`, "POST", otherToken, {
