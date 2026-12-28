@@ -363,6 +363,59 @@
     $("#weekGrid").innerHTML=days.map(day=>"<div class=\"day\"><h4>"+day+"</h4>"+db.events.filter(x=>x.day===day&&(!x.businessId||db.selectedBusiness==="all"||x.businessId===db.selectedBusiness)).map(x=>"<div class=\"event\">"+esc(x.title)+"<small>"+esc(x.start)+" – "+esc(x.end)+"</small><small>"+esc(x.businessId?window.businessName(x.businessId):x.category)+"</small><small><button class=\"btn danger small\" onclick=\"deleteFounderEvent('"+x.id+"')\">Remove</button></small></div>").join("")+"</div>").join("");
   };
   window.deleteFounderEvent=async function(id){if(!confirm("Remove this calendar event?"))return;try{await api("/api/events/"+encodeURIComponent(id),{method:"DELETE"});await loadWorkspace();}catch(err){notify(err.message);}};
+  let latestTeamInviteToken="",latestTeamInviteBusiness="";
+  window.renderTeam=function(){
+    const select=$("#teamBusinessSelect");if(!select)return;
+    const previous=select.value;
+    select.innerHTML=db.businesses.map(b=>'<option value="'+escapeHTML(b.id)+'">'+escapeHTML(b.name)+'</option>').join("");
+    if(!db.businesses.length){
+      $("#teamAccessNotice").hidden=false;$("#teamAccessNotice").textContent="Create or join a business workspace before managing its team.";
+      $("#teamInvitePanel").hidden=true;$("#teamMembersList").innerHTML="";$("#teamInvitationsList").innerHTML="";
+      $("#teamInviteTokenPanel").hidden=true;return;
+    }
+    const chosen=db.businesses.some(b=>b.id===previous)?previous:(db.businesses.some(b=>b.id===db.selectedBusiness)?db.selectedBusiness:db.businesses[0].id);
+    select.value=chosen;
+    const business=db.businesses.find(b=>b.id===chosen),authorized=["owner","admin"].includes(business.role);
+    $("#teamAccessNotice").hidden=authorized;
+    $("#teamAccessNotice").textContent=authorized?"":"Only business owners and administrators can view membership and manage invitations.";
+    $("#teamInvitePanel").hidden=!authorized;
+    const members=(db.members||{})[chosen]||[],invitations=(db.invitations||{})[chosen]||[];
+    $("#teamMembersList").innerHTML=members.length?'<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead><tbody>'+members.map(m=>'<tr><td>'+escapeHTML(m.display_name||"—")+'</td><td>'+escapeHTML(m.email)+'</td><td>'+escapeHTML(m.role)+'</td><td>'+escapeHTML(m.joined_at?new Date(m.joined_at).toLocaleDateString():"—")+'</td></tr>').join("")+'</tbody></table>':'<p class="doc-meta">No member records are available or you do not have permission to view them.</p>';
+    $("#teamInvitationsList").innerHTML=invitations.length?'<table><thead><tr><th>Email</th><th>Role</th><th>Expires</th><th></th></tr></thead><tbody>'+invitations.map(v=>'<tr><td>'+escapeHTML(v.email)+'</td><td>'+escapeHTML(v.role)+'</td><td>'+escapeHTML(new Date(v.expires_at).toLocaleDateString())+'</td><td><button class="btn danger small" onclick="revokeTeamInvitation(\''+escapeHTML(v.id)+'\')">Revoke</button></td></tr>').join("")+'</tbody></table>':'<p class="doc-meta">No active invitations.</p>';
+    $("#teamInviteRole").querySelector('option[value="admin"]').disabled=business.role!=="owner";
+    const tokenPanel=$("#teamInviteTokenPanel");
+    tokenPanel.hidden=!(latestTeamInviteToken&&latestTeamInviteBusiness===chosen);
+    if(!tokenPanel.hidden)$("#teamInviteTokenDisplay").textContent=latestTeamInviteToken;
+  };
+  window.createTeamInvitation=async function(){
+    const businessId=$("#teamBusinessSelect").value,email=$("#teamInviteEmail").value.trim(),role=$("#teamInviteRole").value;
+    const business=db.businesses.find(b=>b.id===businessId);
+    if(!business||!["owner","admin"].includes(business.role))return notify("You do not have permission to invite members.");
+    if(role==="admin"&&business.role!=="owner")return notify("Only the business owner can invite another administrator.");
+    if(!email)return notify("Enter the recipient's account email.");
+    try{
+      const result=await api("/api/businesses/"+encodeURIComponent(businessId)+"/invitations",{method:"POST",body:{email,role}});
+      latestTeamInviteToken=result.inviteToken;latestTeamInviteBusiness=businessId;
+      $("#teamInviteEmail").value="";await loadWorkspace();
+      notify("Invitation created. Deliver the one-time token securely to "+email+".");
+    }catch(error){notify(error.message);}
+  };
+  window.copyTeamInvitationToken=async function(){
+    if(!latestTeamInviteToken)return;
+    try{await navigator.clipboard.writeText(latestTeamInviteToken);notify("Invitation token copied.");}
+    catch{prompt("Copy this one-time invitation token:",latestTeamInviteToken);}
+  };
+  window.revokeTeamInvitation=async function(invitationId){
+    const businessId=$("#teamBusinessSelect").value;
+    if(!confirm("Revoke this pending invitation? The token will stop working."))return;
+    try{await api("/api/businesses/"+encodeURIComponent(businessId)+"/invitations/"+encodeURIComponent(invitationId),{method:"DELETE"});await loadWorkspace();notify("Invitation revoked.");}
+    catch(error){notify(error.message);}
+  };
+  window.acceptTeamInvitation=async function(){
+    const token=$("#teamAcceptToken").value.trim();if(!token)return notify("Paste an invitation token.");
+    try{await api("/api/invitations/accept",{method:"POST",body:{token}});$("#teamAcceptToken").value="";await loadWorkspace();notify("Business invitation accepted. The workspace is now available in your account.");}
+    catch(error){notify(error.message);}
+  };
   window.saveGlobalSettings=async function(){
     const raw=$("#exchangeRate").value.trim();
     const body={founderName:$("#founderName").value.trim(),defaultCurrency:$("#defaultCurrency").value,exchangeRate:null};
