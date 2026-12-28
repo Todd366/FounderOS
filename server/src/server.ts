@@ -65,6 +65,41 @@ const reviewSchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 
+const clientSchema = z.object({
+  name: z.string().trim().min(2).max(180),
+  email: z.string().email().max(254).optional(),
+  phone: z.string().trim().max(50).optional(),
+});
+const projectSchema = z.object({
+  name: z.string().trim().min(2).max(180),
+  clientId: z.string().uuid().optional(),
+  status: z.enum(["planning", "active", "on_hold", "completed", "cancelled"]).default("planning"),
+  dueDate: z.string().date().optional(),
+});
+const invoiceSchema = z.object({
+  invoiceNumber: z.string().trim().min(1).max(80),
+  clientId: z.string().uuid().optional(),
+  currency: z.enum(["BWP", "USD"]),
+  subtotal: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/),
+  taxAmount: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/).default("0"),
+  issuedOn: z.string().date(),
+  dueOn: z.string().date().optional(),
+});
+const paymentSchema = z.object({
+  amount: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Payment must be greater than zero"),
+  currency: z.enum(["BWP", "USD"]),
+  paidOn: z.string().date(),
+  paymentReference: z.string().trim().max(255).optional(),
+  evidenceTransactionId: z.string().uuid().optional(),
+});
+async function membershipRole(client: import("pg").PoolClient, userId: string, businessId: string) {
+  const result = await client.query(
+    "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
+    [userId, businessId],
+  );
+  return result.rows[0]?.role as string | undefined;
+}
+
 
 function issueToken(userId: string) {
   return jwt.sign({}, config.JWT_SECRET, { subject: userId, expiresIn: "8h", issuer: "founderos", audience: "founderos-api" });
@@ -120,6 +155,187 @@ app.get("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
   return res.json({ businesses: result.rows });
 }));
 
+
+
+app.get("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  const clients = await withTransaction(async client => {
+    if (!await membershipRole(client, req.userId!, businessId.data)) return null;
+    const result = await client.query(
+      "SELECT id,name,email,phone,created_at FROM clients WHERE business_id=$1 ORDER BY name",
+      [businessId.data],
+    );
+    return result.rows;
+  });
+  if (!clients) return res.status(404).json({ error: "Business not found" });
+  return res.json({ clients });
+}));
+
+app.post("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const parsed = clientSchema.safeParse(req.body);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid client details", issues: parsed.error.flatten() });
+  const created = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin", "operator"].includes(role)) return null;
+    const result = await client.query(
+      "INSERT INTO clients (business_id,name,email,phone) VALUES ($1,$2,$3,$4) RETURNING id,name,email,phone,created_at",
+      [businessId.data, parsed.data.name, parsed.data.email ?? null, parsed.data.phone ?? null],
+    );
+    const record = result.rows[0];
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'client.created','client',$3,$4)",
+      [businessId.data, req.userId, record.id, JSON.stringify({ name: record.name })],
+    );
+    return record;
+  });
+  if (!created) return res.status(404).json({ error: "Business not found" });
+  return res.status(201).json({ client: created });
+}));
+
+app.get("/api/businesses/:businessId/projects", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  const projects = await withTransaction(async client => {
+    if (!await membershipRole(client, req.userId!, businessId.data)) return null;
+    const result = await client.query(
+      `SELECT p.id,p.name,p.status,p.due_date,p.created_at,c.id AS client_id,c.name AS client_name
+       FROM projects p LEFT JOIN clients c ON c.id=p.client_id AND c.business_id=p.business_id
+       WHERE p.business_id=$1 ORDER BY p.created_at DESC`,
+      [businessId.data],
+    );
+    return result.rows;
+  });
+  if (!projects) return res.status(404).json({ error: "Business not found" });
+  return res.json({ projects });
+}));
+
+app.post("/api/businesses/:businessId/projects", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const parsed = projectSchema.safeParse(req.body);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid project details", issues: parsed.error.flatten() });
+  const created = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin", "operator"].includes(role)) return null;
+    const result = await client.query(
+      `INSERT INTO projects (business_id,client_id,name,status,due_date)
+       VALUES ($1,$2,$3,$4,$5) RETURNING id,name,status,due_date,created_at`,
+      [businessId.data, parsed.data.clientId ?? null, parsed.data.name, parsed.data.status, parsed.data.dueDate ?? null],
+    );
+    const record = result.rows[0];
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'project.created','project',$3,$4)",
+      [businessId.data, req.userId, record.id, JSON.stringify({ name: record.name })],
+    );
+    return record;
+  });
+  if (!created) return res.status(404).json({ error: "Business or client not found" });
+  return res.status(201).json({ project: created });
+}));
+
+app.get("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  const invoices = await withTransaction(async client => {
+    if (!await membershipRole(client, req.userId!, businessId.data)) return null;
+    const result = await client.query(
+      `SELECT i.id,i.invoice_number,i.currency,i.subtotal,i.tax_amount,i.status,i.issued_on,i.due_on,i.created_at,
+              c.name AS client_name
+       FROM invoices i LEFT JOIN clients c ON c.id=i.client_id AND c.business_id=i.business_id
+       WHERE i.business_id=$1 ORDER BY i.created_at DESC`,
+      [businessId.data],
+    );
+    return result.rows;
+  });
+  if (!invoices) return res.status(404).json({ error: "Business not found" });
+  return res.json({ invoices });
+}));
+
+app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const parsed = invoiceSchema.safeParse(req.body);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid invoice details", issues: parsed.error.flatten() });
+  const created = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin", "finance"].includes(role)) return null;
+    const result = await client.query(
+      `INSERT INTO invoices (business_id,client_id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,'issued',$7,$8,$9)
+       RETURNING id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_at`,
+      [businessId.data, parsed.data.clientId ?? null, parsed.data.invoiceNumber, parsed.data.currency, parsed.data.subtotal, parsed.data.taxAmount, parsed.data.issuedOn, parsed.data.dueOn ?? null, req.userId],
+    );
+    const record = result.rows[0];
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'invoice.issued','invoice',$3,$4)",
+      [businessId.data, req.userId, record.id, JSON.stringify({ invoice_number: record.invoice_number, currency: record.currency, subtotal: record.subtotal, tax_amount: record.tax_amount })],
+    );
+    return record;
+  });
+  if (!created) return res.status(404).json({ error: "Business or client not found" });
+  return res.status(201).json({ invoice: created });
+}));
+
+app.post("/api/businesses/:businessId/invoices/:invoiceId/payments", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const invoiceId = z.string().uuid().safeParse(req.params.invoiceId);
+  const parsed = paymentSchema.safeParse(req.body);
+  if (!businessId.success || !invoiceId.success) return res.status(400).json({ error: "Invalid resource identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid payment details", issues: parsed.error.flatten() });
+  const outcome = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin", "finance"].includes(role)) return { kind: "not_allowed" as const };
+    const invoice = await client.query(
+      "SELECT id,currency,subtotal,tax_amount,status FROM invoices WHERE id=$1 AND business_id=$2 FOR UPDATE",
+      [invoiceId.data, businessId.data],
+    );
+    if (!invoice.rowCount) return { kind: "not_found" as const };
+    const current = invoice.rows[0];
+    if (!["issued", "partially_paid", "overdue"].includes(current.status)) return { kind: "not_payable" as const };
+    if (current.currency !== parsed.data.currency) return { kind: "currency_mismatch" as const };
+    if (parsed.data.evidenceTransactionId) {
+      const evidence = await client.query(
+        "SELECT 1 FROM financial_transactions WHERE id=$1 AND business_id=$2 AND review_status='verified'",
+        [parsed.data.evidenceTransactionId, businessId.data],
+      );
+      if (!evidence.rowCount) return { kind: "invalid_evidence" as const };
+    }
+    const capacity = await client.query(
+      `SELECT (COALESCE((SELECT SUM(amount) FROM invoice_payments WHERE business_id=$1 AND invoice_id=$2),0) + $3::numeric)
+             <= (subtotal + tax_amount) AS within_limit
+       FROM invoices WHERE id=$2 AND business_id=$1`,
+      [businessId.data, invoiceId.data, parsed.data.amount],
+    );
+    if (!capacity.rows[0]?.within_limit) return { kind: "overpayment" as const };
+    const payment = await client.query(
+      `INSERT INTO invoice_payments (business_id,invoice_id,amount,currency,paid_on,payment_reference,evidence_transaction_id,recorded_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id,amount,currency,paid_on,payment_reference,evidence_transaction_id,created_at`,
+      [businessId.data, invoiceId.data, parsed.data.amount, parsed.data.currency, parsed.data.paidOn, parsed.data.paymentReference ?? null, parsed.data.evidenceTransactionId ?? null, req.userId],
+    );
+    const updated = await client.query(
+      `UPDATE invoices SET status=CASE
+         WHEN (SELECT COALESCE(SUM(amount),0) FROM invoice_payments WHERE business_id=$1 AND invoice_id=$2) >= subtotal + tax_amount THEN 'paid'
+         ELSE 'partially_paid' END
+       WHERE id=$2 AND business_id=$1 RETURNING status`,
+      [businessId.data, invoiceId.data],
+    );
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'invoice.payment_recorded','invoice',$3,$4)",
+      [businessId.data, req.userId, invoiceId.data, JSON.stringify({ payment_id: payment.rows[0].id, amount: payment.rows[0].amount, currency: payment.rows[0].currency, status: updated.rows[0].status })],
+    );
+    return { kind: "ok" as const, payment: payment.rows[0], invoiceStatus: updated.rows[0].status };
+  });
+  if (outcome.kind === "not_allowed" || outcome.kind === "not_found") return res.status(404).json({ error: "Business or invoice not found" });
+  if (outcome.kind === "not_payable") return res.status(409).json({ error: "Invoice is not in a payable state" });
+  if (outcome.kind === "currency_mismatch") return res.status(400).json({ error: "Payment currency must match invoice currency" });
+  if (outcome.kind === "invalid_evidence") return res.status(400).json({ error: "Evidence transaction must be verified and belong to this business" });
+  if (outcome.kind === "overpayment") return res.status(409).json({ error: "Payment would exceed the invoice balance" });
+  return res.status(201).json({ payment: outcome.payment, invoiceStatus: outcome.invoiceStatus });
+}));
 
 app.get("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(async (req, res) => {
   const businessId = z.string().uuid().safeParse(req.params.businessId);
