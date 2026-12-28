@@ -29,7 +29,7 @@ These components are a foundation, not a complete security or compliance certifi
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 24 LTS or newer
 - npm 10 or compatible
 - PostgreSQL 14 or newer
 
