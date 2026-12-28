@@ -12,6 +12,27 @@ permissions:
 jobs:
   server:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: founderos
+          POSTGRES_PASSWORD: founderos_test_password
+          POSTGRES_DB: founderos
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U founderos -d founderos"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      PORT: 4000
+      DATABASE_URL: postgresql://founderos:founderos_test_password@localhost:5432/founderos
+      JWT_SECRET: ci-only-secret-value-that-is-not-used-in-production-123456
+      CORS_ORIGIN: http://localhost:5173
+      APP_URL: http://localhost:5173
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,3 +41,4 @@ jobs:
       - run: npm install
       - run: npm run build
       - run: npm test -w server
+      - run: npm run db:migrate
