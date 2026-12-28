@@ -5,7 +5,7 @@
 - Browser: untrusted client. The current adapter stores short-lived bearer tokens in sessionStorage, which remains accessible to same-origin JavaScript; this is not an XSS boundary. Never store provider refresh tokens, signing secrets, or privileged credentials here.
 - API: validates input, authenticates users, checks business membership, and owns authorization decisions.
 - PostgreSQL: durable system of record. Business-owned data carries a business identifier and is accessed only through authorized membership.
-- Object storage: private by default; access through short-lived authorized download links only.
+- Document volume: private Docker-managed persistent storage outside the public web root; downloads are streamed only after business-membership authorization.
 - Mail providers: external sources. Treat message bodies, attachments, sender labels and URLs as untrusted input.
 
 ## Initial controls in the API foundation
@@ -20,6 +20,8 @@
 - Transactional creation of a business, owner membership and audit event.
 - Invitation tokens use 256-bit random values; only SHA-256 hashes are persisted, with seven-day expiry, signed-in email matching and role restrictions.
 - Zod 4.6.7 is used to address the high-severity constrained-collection validation advisory found during dependency audit; CI now fails on high/critical npm audit findings.
+- Document uploads use a MIME allowlist, content-signature checks, size limits, server-generated opaque storage keys, SHA-256 checksums and immutable version records.
+- Docker Compose requires ClamAV scanning and fails closed if the scanner is unavailable or reports an infection; document verification is blocked until a required scan is clean.
 
 ## Required before production
 
@@ -29,7 +31,8 @@
 - Add database row-level security as defense in depth and ensure connection-pool context cannot leak between requests.
 - Encrypt OAuth credentials with envelope encryption/KMS, document key rotation, and never log secrets.
 - Before production, choose and document a hardened session model. Prefer secure, HttpOnly, SameSite cookies with CSRF protection where the deployment topology supports them; otherwise enforce a strict CSP, output encoding, dependency controls and XSS testing for bearer-token sessions.
-- Add upload size/type allowlists, malware scanning, content-disarm/reconstruction where appropriate, and private object storage.
+- Move document files to managed private object storage with KMS-backed encryption, lifecycle controls, off-site backups and tested disaster recovery.
+- Add content-disarm/reconstruction where appropriate, scanner signature update monitoring, quarantine/incident workflows and file-volume restore tests.
 - Add immutable audit retention, tamper-evidence, security monitoring, dependency scanning and incident procedures.
 - Add CSP and browser security headers to the static frontend; the current HTML contains inline scripts and event handlers, so CSP must be introduced with a deliberate migration rather than an unsafe blanket policy.
 - Conduct independent security review and restore tests.
