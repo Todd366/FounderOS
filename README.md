@@ -42,7 +42,7 @@ These components are a foundation, not a complete security or compliance certifi
 ## Local setup
 
 1. Copy `.env.example` to `.env`.
-2. Set distinct random `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` and `JWT_SECRET` values. Keep the administrator and runtime database passwords different; `DATABASE_URL` must use `founderos_app` and `MIGRATION_DATABASE_URL` must use `founderos_admin`.
+2. Generate separate URL-safe hexadecimal secrets for `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` and `JWT_SECRET` (for example, `openssl rand -hex 32`). Keep administrator and runtime passwords different; `DATABASE_URL` must use `founderos_app` and `MIGRATION_DATABASE_URL` must use `founderos_admin`.
 3. Set `CORS_ORIGIN` to the exact origin serving the browser interface.
 4. Start local PostgreSQL with `docker compose up -d postgres` (or use an existing PostgreSQL instance).
 5. Install dependencies with `npm install`.
