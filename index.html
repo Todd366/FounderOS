@@ -1267,7 +1267,7 @@ function renderDocuments(){
  document.getElementById('documentsTable').innerHTML=filteredDocs.map(d=>{
   const exp=documentExpiryState(d);
   return `<tr>
-   <td><div class="doc-name">${escapeHTML(d.name)}</div><div class="doc-meta">${escapeHTML(d.fileName||'No file')} · ${Math.max(1,(d.versions||[]).length)} version(s)</div></td>
+   <td><div class="doc-name">${escapeHTML(d.name)}</div><div class="doc-meta">${escapeHTML(d.fileName||'No file')} · ${Math.max(1,(d.versions||[]).length)} version(s) · Scan: ${escapeHTML(d.scanStatus||'not_scanned')}</div></td>
    <td>${escapeHTML(d.category)}<div class="doc-meta">${escapeHTML(d.type)}</div></td>
    <td>${escapeHTML(d.issueDate||'—')}<div class="doc-meta">${escapeHTML(d.expiryDate||'No expiry')} ${d.expiryDate?'· '+exp:''}</div></td>
    <td>v${Number(d.currentVersion||1)}</td>
@@ -1278,7 +1278,7 @@ function renderDocuments(){
     <button class="btn secondary small" onclick="editDocument('${d.id}')">Edit</button>
     <button class="btn secondary small" onclick="viewDocumentVersions('${d.id}')">Versions</button>
     <button class="btn secondary small" onclick="promptDocumentVersion('${d.id}')">New version</button>
-    ${d.verificationStatus==='Unverified'?'<button class="btn small" onclick="verifyDocument(\''+d.id+'\',\'verified\')">Verify</button><button class="btn danger small" onclick="verifyDocument(\''+d.id+'\',\'rejected\')">Reject</button>':''}
+    ${d.verificationStatus==='Unverified'&&d.canVerify?'<button class="btn small" onclick="verifyDocument(\''+d.id+'\',\'verified\')">Verify</button><button class="btn danger small" onclick="verifyDocument(\''+d.id+'\',\'rejected\')">Reject</button>':''}
     <button class="btn secondary small" onclick="removeDocument('${d.id}')">Archive</button>
    </div></td></tr>`;
  }).join('')||emptyRow(7);
