@@ -53,6 +53,8 @@ The API defaults to `http://localhost:4000`.
 | GET | `/api/auth/me` | Read authenticated account |
 | GET | `/api/businesses` | List businesses where the user is a member |
 | POST | `/api/businesses` | Create a business and owner membership |
+| GET | `/api/businesses/:businessId/transactions` | List transactions for a member business |
+| POST | `/api/businesses/:businessId/transactions` | Record a finance-role transaction with audit event |
 
 Send authenticated requests with `Authorization: Bearer <token>`.
 
