@@ -1,5 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from "express";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { dirname, resolve, sep } from "node:path";
 import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
@@ -139,7 +141,34 @@ const preferencesSchema = z.object({
   founderName: z.string().trim().max(120).optional(),
   defaultCurrency: z.enum(["BWP","USD"]).optional(),
   exchangeRate: z.number().positive().max(100000).optional(),
+}).strict()
+const optionalDateQuery = z.preprocess(value => value === "" ? undefined : value, z.string().date().optional());
+const optionalTextQuery = (max: number) => z.preprocess(value => value === "" ? undefined : value, z.string().trim().max(max).optional());
+const documentMetadataSchema = z.object({
+  name: z.string().trim().min(1).max(240),
+  category: z.enum(["Corporate & Legal","Financial Records","Operations","Human Resources","Sales & Marketing","Compliance & Governance","Assets & Intellectual Property","Email Financial Evidence"]),
+  documentType: z.string().trim().min(1).max(120),
+  issueDate: optionalDateQuery,
+  expiryDate: optionalDateQuery,
+  issuingAuthority: optionalTextQuery(180),
+  status: z.enum(["active","draft","archived"]).default("active"),
+  source: z.enum(["uploaded_file","email_evidence","generated_report","other"]).default("uploaded_file"),
+  sourceProvider: z.enum(["gmail","outlook","other"]).optional(),
+  extractionStatus: z.enum(["pending_review","extracted","verified","rejected","failed"]).optional(),
+  sourceMessageId: optionalTextQuery(255),
+  sourceEmailLink: z.preprocess(value => value === "" ? undefined : value, z.string().url().optional()),
+  notes: optionalTextQuery(2000),
+  fileName: z.string().trim().min(1).max(255),
+  mimeType: z.enum(["application/pdf","image/jpeg","image/png","image/webp","text/plain","text/csv"]),
+}).refine(value => !value.issueDate || !value.expiryDate || value.expiryDate >= value.issueDate, { path:["expiryDate"], message:"Expiry date cannot precede issue date" });
+const documentVerificationSchema = z.object({
+  decision: z.enum(["verified","rejected"]),
+  note: z.string().trim().min(5).max(500),
+});
+const documentRequirementsSchema = z.object({
+  requirements: z.array(z.string().trim().min(1).max(180)).max(40),
 }).strict();
+;
 async function membershipRole(client: import("pg").PoolClient, userId: string, businessId: string) {
   const result = await client.query(
     "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
