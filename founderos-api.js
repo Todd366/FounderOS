@@ -80,11 +80,11 @@
       if (busy) return;
       busy = true;
       const button = $("#founderosAuthSubmit");
+      const mode = event.currentTarget.dataset.mode;
       button.disabled = true;
       button.textContent = "Connecting…";
       try {
         localStorage.setItem(API_KEY, validateBase($("#founderosApiBase").value.trim()));
-        const mode = event.currentTarget.dataset.mode;
         const body = { email: $("#founderosEmail").value.trim(), password: $("#founderosPassword").value };
         if (mode === "register") body.displayName = $("#founderosDisplayName").value.trim();
         const result = await api(mode === "register" ? "/api/auth/register" : "/api/auth/login", { method: "POST", body, auth: false });
