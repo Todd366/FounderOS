@@ -161,10 +161,10 @@
     const results = await Promise.all([api("/api/auth/me"),api("/api/businesses"),api("/api/tasks"),api("/api/events"),api("/api/preferences")]);
     const me=results[0].user, businesses=(results[1].businesses||[]).map(mapBusiness);
     $("#founderosUserLabel").textContent=me.display_name||me.email;
-    const clients=[],projects=[],invoices=[],expenses=[],income=[],documents=[],documentAudit=[],documentRequirements={};
+    const clients=[],projects=[],invoices=[],expenses=[],income=[],documents=[],documentAudit=[],documentRequirements={},members={},invitations={};
     for (const b of businesses) {
       const id=encodeURIComponent(b.id);
-      const r=await Promise.all([api("/api/businesses/"+id+"/clients"),api("/api/businesses/"+id+"/projects"),api("/api/businesses/"+id+"/invoices"),api("/api/businesses/"+id+"/transactions"),api("/api/businesses/"+id+"/documents"),api("/api/businesses/"+id+"/document-requirements"),api("/api/businesses/"+id+"/audit-events").catch(()=>({events:[]}))]);
+      const r=await Promise.all([api("/api/businesses/"+id+"/clients"),api("/api/businesses/"+id+"/projects"),api("/api/businesses/"+id+"/invoices"),api("/api/businesses/"+id+"/transactions"),api("/api/businesses/"+id+"/documents"),api("/api/businesses/"+id+"/document-requirements"),api("/api/businesses/"+id+"/audit-events").catch(()=>({events:[]})),api("/api/businesses/"+id+"/members").catch(()=>({members:[]})),api("/api/businesses/"+id+"/invitations").catch(()=>({invitations:[]}))]);
       (r[0].clients||[]).forEach(x=>clients.push({id:x.id,businessId:b.id,name:x.name,contact:x.contact_label||x.email||x.phone||"",project:x.relationship||""}));
       (r[1].projects||[]).forEach(x=>projects.push({id:x.id,businessId:b.id,name:x.name,client:x.client_label||x.client_name||"",deadline:x.due_date?String(x.due_date).slice(0,10):"",status:({planning:"Planning",active:"Active",on_hold:"On Hold",completed:"Completed",cancelled:"Cancelled"})[x.status]||x.status}));
       (r[2].invoices||[]).forEach(x=>{const paid=num(x.paid_amount,0),sub=num(x.subtotal,0),tax=num(x.tax_amount,0),subText=String(x.subtotal||"0.00"),taxText=String(x.tax_amount||"0.00"),paidText=String(x.paid_amount||"0.00"),remaining=decimalOfCents(centsOf(subText)+centsOf(taxText)-centsOf(paidText));invoices.push({id:x.id,businessId:b.id,number:x.invoice_number,client:x.client_name||"Client",amount:sub,taxAmount:tax,totalAmount:sub+tax,paidAmount:paid,amountDecimal:subText,taxAmountDecimal:taxText,paidAmountDecimal:paidText,remainingAmount:remaining,currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),status:x.status==="paid"?"Paid":x.status==="overdue"?"Overdue":x.status==="partially_paid"?"Partially Paid":"Pending",vat:x.vat_applicable?"yes":"no",description:x.description||"",evidenceTransactionIds:x.evidence_transaction_ids||[]});});
@@ -182,6 +182,8 @@
         currentVersion:num(x.current_version,1),versions:x.versions||[],scanStatus:x.scan_status||"not_scanned",scannedAt:x.scanned_at||null,scanEngine:x.scan_engine||null,canVerify:x.can_verify===true,createdAt:x.created_at,updatedAt:x.updated_at
       }));
       documentRequirements[b.id]=r[5].requirements||[];
+      members[b.id]=r[7].members||[];
+      invitations[b.id]=r[8].invitations||[];
       (r[6].events||[]).filter(x=>x.entity_type==="business_document"||String(x.event_type).startsWith("document.")).forEach(x=>documentAudit.push({
         id:x.id,businessId:b.id,documentId:x.entity_id,documentName:x.metadata?.name||x.metadata?.file_name||"",
         action:x.event_type,actor:x.actor_name||x.actor_email||"Authorized user",details:JSON.stringify(x.metadata||{}),at:x.occurred_at
@@ -189,7 +191,7 @@
 
     }
     const taskRows=results[2].tasks||[],eventRows=results[3].events||[],prefs=results[4].preferences||{};
-    db.businesses=businesses; db.clients=clients; db.projects=projects; db.invoices=invoices; db.expenses=expenses; db.income=income; db.documents=documents; db.documentAudit=documentAudit; db.documentRequirements=documentRequirements;
+    db.businesses=businesses; db.clients=clients; db.projects=projects; db.invoices=invoices; db.expenses=expenses; db.income=income; db.documents=documents; db.documentAudit=documentAudit; db.documentRequirements=documentRequirements; db.members=members; db.invitations=invitations;
     db.tasks=taskRows.map(x=>({id:x.id,workspace:x.workspace,businessId:x.business_id,title:x.title,category:x.category,priority:x.priority,date:x.due_date?String(x.due_date).slice(0,10):"",done:x.is_done}));
     db.events=eventRows.map(x=>({id:x.id,businessId:x.business_id,title:x.title,category:x.category,day:x.day_name,start:String(x.starts_at).slice(0,5),end:String(x.ends_at).slice(0,5)}));
     db.settings={...db.settings,founderName:prefs.founderName||me.display_name||"",defaultCurrency:prefs.defaultCurrency||"BWP",exchangeRate:num(prefs.exchangeRate,0)};
