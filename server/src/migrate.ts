@@ -12,7 +12,7 @@ async function main() {
       version text PRIMARY KEY,
       applied_at timestamptz NOT NULL DEFAULT now()
     )`);
-    const files = (await readdir(directory)).filter(name => /^\\d+.*\\.sql$/.test(name)).sort();
+    const files = (await readdir(directory)).filter(name => /^\d+.*\.sql$/.test(name)).sort();
     for (const file of files) {
       const exists = await client.query("SELECT 1 FROM schema_migrations WHERE version=$1", [file]);
       if (exists.rowCount) continue;
