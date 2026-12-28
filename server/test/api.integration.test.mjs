@@ -76,6 +76,23 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   const businessId = business.body.business.id;
   assert.equal(business.body.business.business_type, "Software & Technology");
   assert.equal(business.body.business.vat_registered, true);
+  const businessUpdate = await request(`/api/businesses/${businessId}`, "PATCH", ownerToken, {
+    name: "Updated Integration Business",
+    legalName: "Updated Integration Business",
+    registrationNumber: "BW-TEST-001",
+    currency: "BWP",
+    countryCode: "BW",
+    status: "active",
+    businessType: "Software & Technology",
+    legalStructure: "Private Limited Company",
+    email: "owner-business@example.test",
+    phone: "+26771111111",
+    vatRegistered: true,
+    vatRate: 14,
+    incomeTaxRate: 10,
+  });
+  assert.equal(businessUpdate.status, 200);
+  assert.equal(businessUpdate.body.business.phone, "+26771111111");
 
   const otherBusiness = await request("/api/businesses", "POST", otherToken, {
     name: "Isolated Business " + suffix,
@@ -159,6 +176,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   const taskDone = await request(`/api/tasks/${businessTask.body.task.id}`, "PATCH", ownerToken, { isDone: true });
   assert.equal(taskDone.status, 200);
   assert.equal(taskDone.body.task.is_done, true);
+  const viewerTaskWrite = await request(`/api/tasks/${businessTask.body.task.id}`, "PATCH", otherToken, { isDone: false });
+  assert.equal(viewerTaskWrite.status, 404, "viewer cannot mutate shared business tasks");
   const tasks = await request("/api/tasks", "GET", ownerToken);
   assert.ok(tasks.body.tasks.some(task => task.id === businessTask.body.task.id));
 
@@ -179,6 +198,10 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(events.body.event.title, "Weekly planning");
   const savedEvent = await request("/api/events", "GET", ownerToken);
   assert.ok(savedEvent.body.events.some(event => event.id === events.body.event.id));
+  const invalidEvent = await request("/api/events", "POST", ownerToken, {
+    title: "Invalid time block", day: "Monday", start: "10:00", end: "09:00",
+  });
+  assert.equal(invalidEvent.status, 400, "calendar event end must follow its start");
 
   const preferences = await request("/api/preferences", "PUT", ownerToken, {
     founderName: "Test Owner",
@@ -187,6 +210,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(preferences.status, 200);
   assert.equal(preferences.body.preferences.founderName, "Test Owner");
+  const readPreferences = await request("/api/preferences", "GET", ownerToken);
+  assert.equal(readPreferences.body.preferences.defaultCurrency, "BWP");
 
   const invoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
     invoiceNumber: "INV-" + suffix.slice(0, 8),
@@ -199,6 +224,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(invoice.status, 201);
   const invoiceId = invoice.body.invoice.id;
+  const protectedClientDelete = await request(`/api/businesses/${businessId}/clients/${clientId}`, "DELETE", ownerToken);
+  assert.equal(protectedClientDelete.status, 409, "clients referenced by invoices cannot be deleted");
   const duplicateInvoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
     invoiceNumber: invoice.body.invoice.invoice_number,
     clientId,
