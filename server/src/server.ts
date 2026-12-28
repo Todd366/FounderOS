@@ -217,6 +217,10 @@ app.post("/api/businesses/:businessId/invitations", requireAuth, asyncRoute(asyn
     const role = await membershipRole(client, req.userId!, businessId.data);
     if (!role || !["owner", "admin"].includes(role) || (parsed.data.role === "admin" && role !== "owner")) return { kind: "not_allowed" as const };
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [businessId.data + ":" + parsed.data.email]);
+    await client.query(
+      "UPDATE business_invitations SET revoked_at=now() WHERE business_id=$1 AND email=$2 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at<=now()",
+      [businessId.data, parsed.data.email],
+    );
     const existingMember = await client.query(
       "SELECT 1 FROM business_memberships m JOIN users u ON u.id=m.user_id WHERE m.business_id=$1 AND lower(u.email)=$2",
       [businessId.data, parsed.data.email],
