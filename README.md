@@ -26,6 +26,7 @@ The main HTML interface now loads businesses, clients, projects, invoices, finan
 - Private document upload, historical versioning, SHA-256 checksums, membership-authorized downloads, archive retention and ClamAV fail-closed scanning in Docker Compose.
 - Financial transaction review, exact-decimal invoice settlement, verified income evidence and one-time payment-evidence allocation.
 - Twelve ordered PostgreSQL migrations, restricted runtime database privileges, column-scoped session revocation and append-only audit controls.
+- Owner/admin Audit Trail workspace showing the latest 100 append-only server-side events with actor, entity, timestamp and metadata.
 - PostgreSQL schema for businesses, memberships, audit events, documents, clients, projects, invoices, financial transactions, mailbox connections, imported messages and extraction candidates.
 - Health and readiness endpoints.
 - HTTP security headers, explicit CORS, input validation and request rate limits.

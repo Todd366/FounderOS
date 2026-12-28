@@ -97,3 +97,8 @@ test("the Audit Trail refresh control invokes the exposed workspace refresh func
   assert.match(html, /onclick="window\.loadWorkspace\(\)"/);
   assert.match(adapter, /window\.loadWorkspace=loadWorkspace/);
 });
+
+test("financial and tax planning screens distinguish management estimates from statutory reporting", () => {
+  assert.match(html, /not statutory financial statements, audited accounts or tax filings/);
+  assert.match(html, /not official tax-authority assessments or tax-return calculations/);
+});

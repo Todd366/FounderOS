@@ -520,9 +520,10 @@ th{font-size:10px;color:var(--muted)}
 <!-- FINANCE -->
 <section class="page" id="finance">
   <div class="heading">
-    <div><h1>Financial Reports</h1><p class="subtitle">Individual or consolidated financial performance.</p></div>
+    <div><h1>Financial Reports</h1><p class="subtitle">Internal management summaries based on records entered in FounderOS.</p></div>
     <button class="btn secondary" onclick="window.print()">Print Report</button>
   </div>
+  <div class="doc-alert" style="margin-bottom:16px">Management reporting only. Reconcile totals against source records before external use. These summaries are not statutory financial statements, audited accounts or tax filings.</div>
   <div class="grid metrics">
     <div class="card"><div class="metric-label">Revenue</div><div class="metric-value" id="fRevenue">P0</div></div>
     <div class="card"><div class="metric-label">Expenses</div><div class="metric-value" id="fExpenses">P0</div></div>
@@ -549,7 +550,7 @@ th{font-size:10px;color:var(--muted)}
       <thead><tr><th>Business</th><th>VAT estimate</th><th>Income reserve</th><th>Total reserve</th></tr></thead>
       <tbody id="taxTable"></tbody>
     </table></div>
-    <p class="subtitle" style="margin-top:15px">Planning estimates only. They are not official BURS assessments or tax-return calculations.</p>
+    <p class="subtitle" style="margin-top:15px">Planning estimates only. They are not official tax-authority assessments or tax-return calculations. Confirm current rates, thresholds, VAT treatment and filing obligations with a qualified local tax professional.</p>
   </div>
 </section>
 
