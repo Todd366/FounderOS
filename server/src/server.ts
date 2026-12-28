@@ -1,0 +1,128 @@
+import express, { type NextFunction, type Request, type Response } from "express";
+import helmet from "helmet";
+import cors from "cors";
+import rateLimit from "express-rate-limit";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { z } from "zod";
+import { config } from "./config.js";
+import { pool, withTransaction } from "./db.js";
+
+const app = express();
+app.disable("x-powered-by");
+app.use(helmet());
+app.use(cors({ origin: config.CORS_ORIGIN, credentials: false, methods: ["GET", "POST", "PATCH", "DELETE"] }));
+app.use(express.json({ limit: "1mb", strict: true }));
+app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false }));
+
+type AuthRequest = Request & { userId?: string };
+function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
+  const token = req.header("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+  if (!token) return res.status(401).json({ error: "Authentication required" });
+  try {
+    const payload = jwt.verify(token, config.JWT_SECRET) as jwt.JwtPayload;
+    if (typeof payload.sub !== "string") return res.status(401).json({ error: "Invalid session" });
+    req.userId = payload.sub;
+    next();
+  } catch {
+    return res.status(401).json({ error: "Invalid or expired session" });
+  }
+}
+function asyncRoute(fn: (req: AuthRequest, res: Response) => Promise<unknown>) {
+  return (req: AuthRequest, res: Response, next: NextFunction) => { void fn(req, res).catch(next); };
+}
+const registerSchema = z.object({
+  email: z.string().email().max(254).transform(v => v.trim().toLowerCase()),
+  password: z.string().min(12).max(128),
+  displayName: z.string().trim().min(1).max(120),
+});
+const loginSchema = z.object({ email: z.string().email().max(254).transform(v => v.trim().toLowerCase()), password: z.string().min(1).max(128) });
+const businessSchema = z.object({
+  name: z.string().trim().min(2).max(180),
+  legalName: z.string().trim().max(180).optional(),
+  registrationNumber: z.string().trim().max(100).optional(),
+  currency: z.enum(["BWP", "USD"]).default("BWP"),
+  countryCode: z.string().length(2).default("BW"),
+});
+
+function issueToken(userId: string) {
+  return jwt.sign({}, config.JWT_SECRET, { subject: userId, expiresIn: "8h", issuer: "founderos", audience: "founderos-api" });
+}
+
+app.get("/health/live", (_req, res) => res.json({ status: "ok" }));
+app.get("/health/ready", asyncRoute(async (_req, res) => {
+  await pool.query("SELECT 1");
+  res.json({ status: "ready", database: "connected" });
+}));
+
+app.post("/api/auth/register", rateLimit({ windowMs: 60_000, limit: 5 }), asyncRoute(async (req, res) => {
+  const parsed = registerSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid registration details", issues: parsed.error.flatten() });
+  const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+  try {
+    const result = await pool.query(
+      "INSERT INTO users (email, display_name, password_hash) VALUES ($1,$2,$3) RETURNING id,email,display_name,created_at",
+      [parsed.data.email, parsed.data.displayName, passwordHash],
+    );
+    const user = result.rows[0];
+    return res.status(201).json({ user, token: issueToken(user.id) });
+  } catch (error: unknown) {
+    if ((error as { code?: string }).code === "23505") return res.status(409).json({ error: "An account with that email already exists" });
+    throw error;
+  }
+}));
+
+app.post("/api/auth/login", rateLimit({ windowMs: 60_000, limit: 10 }), asyncRoute(async (req, res) => {
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid login details" });
+  const result = await pool.query("SELECT id,email,display_name,password_hash,disabled_at FROM users WHERE email=$1", [parsed.data.email]);
+  const user = result.rows[0];
+  if (!user || user.disabled_at || !(await bcrypt.compare(parsed.data.password, user.password_hash))) {
+    return res.status(401).json({ error: "Email or password is incorrect" });
+  }
+  return res.json({ user: { id: user.id, email: user.email, display_name: user.display_name }, token: issueToken(user.id) });
+}));
+
+app.get("/api/auth/me", requireAuth, asyncRoute(async (req, res) => {
+  const result = await pool.query("SELECT id,email,display_name,created_at FROM users WHERE id=$1 AND disabled_at IS NULL", [req.userId]);
+  if (!result.rowCount) return res.status(401).json({ error: "Account unavailable" });
+  return res.json({ user: result.rows[0] });
+}));
+
+app.get("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
+  const result = await pool.query(
+    `SELECT b.id,b.name,b.legal_name,b.registration_number,b.currency,b.country_code,b.status,m.role,m.created_at
+     FROM businesses b JOIN business_memberships m ON m.business_id=b.id
+     WHERE m.user_id=$1 ORDER BY b.created_at DESC`,
+    [req.userId],
+  );
+  return res.json({ businesses: result.rows });
+}));
+
+app.post("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
+  const parsed = businessSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid business details", issues: parsed.error.flatten() });
+  const created = await withTransaction(async client => {
+    const result = await client.query(
+      "INSERT INTO businesses (name,legal_name,registration_number,currency,country_code,created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *",
+      [parsed.data.name, parsed.data.legalName ?? null, parsed.data.registrationNumber ?? null, parsed.data.currency, parsed.data.countryCode, req.userId],
+    );
+    const business = result.rows[0];
+    await client.query("INSERT INTO business_memberships (business_id,user_id,role) VALUES ($1,$2,'owner')", [business.id, req.userId]);
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'business.created','business',$1,$3)",
+      [business.id, req.userId, JSON.stringify({ name: business.name })],
+    );
+    return business;
+  });
+  return res.status(201).json({ business: created });
+}));
+
+app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  console.error("Unhandled request error", error);
+  return res.status(500).json({ error: "Internal server error" });
+});
+
+app.listen(config.PORT, () => {
+  console.log(`FounderOS API listening on port ${config.PORT}`);
+});
