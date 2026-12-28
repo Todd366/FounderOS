@@ -259,7 +259,7 @@ th{font-size:10px;color:var(--muted)}
 </head>
 
 <body>
-<div class="app">
+<div class="app" id="founderosAppShell" hidden>
 
 <!-- SIDEBAR -->
 <aside class="sidebar">
@@ -275,7 +275,7 @@ th{font-size:10px;color:var(--muted)}
     <button data-page="clients"><span class="nav-icon">♙</span><span>Clients</span></button>
     <button data-page="projects"><span class="nav-icon">▣</span><span>Projects</span></button>
     <button data-page="invoices"><span class="nav-icon">▤</span><span>Invoices</span></button>
-    <button data-page="expenses"><span class="nav-icon">↘</span><span>Expenses & Drawings</span></button>
+    <button data-page="expenses"><span class="nav-icon">↘</span><span>Financial Transactions</span></button>
     <button data-page="finance"><span class="nav-icon">▥</span><span>Financial Reports</span></button>
     <button data-page="tax"><span class="nav-icon">⚖</span><span>Tax & Savings</span></button>
 
@@ -320,7 +320,7 @@ th{font-size:10px;color:var(--muted)}
     <button class="btn" onclick="showModal('businessModal')">+ Add Business</button>
   </div>
   <div class="doc-alert" role="status" aria-live="polite">
-    Development prototype: records are stored in this browser only. The PostgreSQL API is a separate foundation and is not connected to this interface. Do not enter live confidential or financial records here.
+    Authenticated workspace: business, client, project, invoice, transaction, task and calendar records are loaded from the configured FounderOS API. Browser-only legacy records are not automatically merged.
   </div>
 
   <div class="grid metrics">
@@ -423,7 +423,7 @@ th{font-size:10px;color:var(--muted)}
 <!-- EXPENSES -->
 <section class="page" id="expenses">
   <div class="heading">
-    <div><h1>Expenses & Owner Drawings</h1><p class="subtitle">Keep operating costs and founder withdrawals separate.</p></div>
+    <div><h1>Financial Transactions</h1><p class="subtitle">Record income, operating costs and founder withdrawals separately. New entries require review before they affect verified expense totals.</p></div>
     <button class="btn" onclick="showModal('expenseModal')">+ Record Transaction</button>
   </div>
   <div class="card"><div class="table-wrap"><table>
@@ -764,7 +764,7 @@ th{font-size:10px;color:var(--muted)}
 <div class="field"><label>Description</label><input name="description" required></div>
 <div class="form-grid">
 <div class="field"><label>Category</label><select name="category"><option>Software</option><option>Transport</option><option>Equipment</option><option>Marketing</option><option>Utilities</option><option>Office</option><option>Other</option></select></div>
-<div class="field"><label>Transaction Type</label><select name="type"><option>Business Expense</option><option>Owner Drawing</option></select></div>
+<div class="field"><label>Transaction Type</label><select name="type"><option>Business Expense</option><option>Owner Drawing</option><option>Business Income</option></select></div>
 <div class="field"><label>Amount</label><input name="amount" type="number" min="0" step=".01" required></div>
 <div class="field"><label>Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
 <div class="field"><label>Date</label><input name="date" type="date" required></div>
@@ -1601,5 +1601,6 @@ function resetData(){
 loadGlobalSettings();
 render();
 </script>
+<script src="./founderos-api.js" defer></script>
 </body>
 </html>
