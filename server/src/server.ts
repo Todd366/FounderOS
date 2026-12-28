@@ -45,6 +45,24 @@ const businessSchema = z.object({
   countryCode: z.string().length(2).default("BW"),
 });
 
+const transactionSchema = z.object({
+  transactionType: z.enum(["income", "expense", "owner_drawing", "refund", "transfer"]),
+  amount: z.coerce.number().finite().positive().max(9999999999999999),
+  currency: z.enum(["BWP", "USD"]),
+  occurredOn: z.string().date(),
+  description: z.string().trim().min(2).max(500),
+  sourceReference: z.string().trim().max(255).optional(),
+});
+
+async function hasBusinessAccess(userId: string, businessId: string, roles?: string[]) {
+  const result = await pool.query(
+    "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2",
+    [userId, businessId],
+  );
+  const role = result.rows[0]?.role as string | undefined;
+  return !!role && (!roles || roles.includes(role));
+}
+
 function issueToken(userId: string) {
   return jwt.sign({}, config.JWT_SECRET, { subject: userId, expiresIn: "8h", issuer: "founderos", audience: "founderos-api" });
 }
@@ -97,6 +115,49 @@ app.get("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
     [req.userId],
   );
   return res.json({ businesses: result.rows });
+}));
+
+
+app.get("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  const allowed = await hasBusinessAccess(req.userId!, businessId.data);
+  if (!allowed) return res.status(404).json({ error: "Business not found" });
+  const result = await pool.query(
+    `SELECT id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,created_at
+     FROM financial_transactions WHERE business_id=$1 ORDER BY occurred_on DESC,created_at DESC LIMIT 250`,
+    [businessId.data],
+  );
+  return res.json({ transactions: result.rows });
+}));
+
+app.post("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const parsed = transactionSchema.safeParse(req.body);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid transaction details", issues: parsed.error.flatten() });
+  const created = await withTransaction(async client => {
+    const membership = await client.query(
+      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
+      [req.userId, businessId.data],
+    );
+    if (!membership.rowCount) return null;
+    const result = await client.query(
+      `INSERT INTO financial_transactions
+       (business_id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,'manual',$7,'needs_review',$8)
+       RETURNING id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,created_at`,
+      [businessId.data, parsed.data.transactionType, parsed.data.amount, parsed.data.currency, parsed.data.occurredOn, parsed.data.description, parsed.data.sourceReference ?? null, req.userId],
+    );
+    const transaction = result.rows[0];
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'transaction.created','financial_transaction',$3,$4)",
+      [businessId.data, req.userId, transaction.id, JSON.stringify({ amount: transaction.amount, currency: transaction.currency, review_status: transaction.review_status })],
+    );
+    return transaction;
+  });
+  if (!created) return res.status(404).json({ error: "Business not found" });
+  return res.status(201).json({ transaction: created });
 }));
 
 app.post("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
