@@ -4,9 +4,16 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: founderos
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    ports: ["5432:5432"]
-    volumes: [founderos_pg:/var/lib/postgresql/data]
+      POSTGRES_USER: founderos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - founderos_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U founderos -d founderos"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 volumes:
   founderos_pg:
