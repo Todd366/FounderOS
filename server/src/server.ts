@@ -187,6 +187,25 @@ app.get("/api/businesses/:businessId/members", requireAuth, asyncRoute(async (re
   return res.json({ members });
 }));
 
+app.get("/api/businesses/:businessId/invitations", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  const invitations = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin"].includes(role)) return null;
+    const result = await client.query(
+      `SELECT id,email,role,expires_at,created_at
+       FROM business_invitations
+       WHERE business_id=$1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>now()
+       ORDER BY created_at DESC`,
+      [businessId.data],
+    );
+    return result.rows;
+  });
+  if (!invitations) return res.status(404).json({ error: "Business not found" });
+  return res.json({ invitations });
+}));
+
 app.post("/api/businesses/:businessId/invitations", requireAuth, asyncRoute(async (req, res) => {
   const businessId = z.string().uuid().safeParse(req.params.businessId);
   const parsed = invitationSchema.safeParse(req.body);
