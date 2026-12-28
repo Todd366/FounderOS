@@ -47,3 +47,9 @@ test("document workflows use private API upload, version, download and verificat
   assert.match(adapter, /verification/);
   assert.match(html, /accept="\.pdf,\.png,\.jpg,\.jpeg,\.webp,\.txt,\.csv"/);
 });
+
+test("cross-currency reporting has no implicit fallback exchange rate", () => {
+  assert.match(adapter, /if\(!Number\.isFinite\(rate\)\|\|rate<=0\)return null/);
+  assert.match(adapter, /exchangeRate:num\(prefs\.exchangeRate,0\)/);
+  assert.doesNotMatch(html, /exchangeRate:13\.5/);
+});
