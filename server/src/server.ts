@@ -221,7 +221,7 @@ async function scanDocumentBytes(buffer: Buffer): Promise<"clean"|"not_scanned">
       else if(response.includes("ERROR"))finish(Object.assign(new Error("Malware scanner could not inspect the document"),{status:503}));
     });
     socket.on("connect",()=>{
-      socket.write(Buffer.from("zINSTREAM\\0","binary"));
+      socket.write(Buffer.from("zINSTREAM\0","binary"));
       const chunkSize=64*1024;
       for(let offset=0;offset<buffer.length;offset+=chunkSize){
         const chunk=buffer.subarray(offset,Math.min(offset+chunkSize,buffer.length));
@@ -831,7 +831,7 @@ app.get("/api/businesses/:businessId/documents", requireAuth, asyncRoute(async (
     const result=await client.query(
       `SELECT d.id,d.business_id,d.name,d.category,d.document_type,d.issue_date,d.expiry_date,d.issuing_authority,
        d.verification_status,d.verified_by,d.verified_at,d.status,d.original_file_name,d.source,d.source_provider,
-       d.extraction_status,d.source_message_id,d.source_email_link,d.notes,d.created_at,d.updated_at,
+       d.extraction_status,d.source_message_id,d.source_email_link,d.notes,d.scan_status,d.scanned_at,d.scan_engine,d.created_at,d.updated_at,
        COALESCE((SELECT MAX(v.version_number) FROM business_document_versions v WHERE v.business_id=d.business_id AND v.document_id=d.id),1) AS current_version,
        COALESCE((SELECT json_agg(json_build_object('version',v.version_number,'fileName',v.file_name,'mimeType',v.mime_type,
          'fileSize',v.byte_size,'uploadedAt',v.created_at,'uploadedBy',u.display_name) ORDER BY v.version_number)
@@ -856,6 +856,7 @@ app.post("/api/businesses/:businessId/documents", requireAuth, express.raw({type
   if(!validDocumentBytes(req.body,parsed.data.mimeType))return res.status(415).json({error:"File content does not match an allowed document type"});
   const allowed=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2",[req.userId,businessId.data]);
   if(!allowed.rowCount||!["owner","admin","operator"].includes(allowed.rows[0].role))return res.status(404).json({error:"Business not found"});
+  const scanStatus=await scanDocumentBytes(req.body);
   const documentId=randomUUID(),versionId=randomUUID(),storageKey=businessId.data+"/"+randomUUID();
   const digest=createHash("sha256").update(req.body).digest("hex");
   await persistDocumentFile(storageKey,req.body);
@@ -948,6 +949,7 @@ app.post("/api/businesses/:businessId/documents/:documentId/versions", requireAu
   if(!validDocumentBytes(req.body,parsed.data.mimeType))return res.status(415).json({error:"File content does not match an allowed document type"});
   const role=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2",[req.userId,businessId.data]);
   if(!role.rowCount||!["owner","admin","operator"].includes(role.rows[0].role))return res.status(404).json({error:"Document not found"});
+  const scanStatus=await scanDocumentBytes(req.body);
   const storageKey=businessId.data+"/"+randomUUID(),digest=createHash("sha256").update(req.body).digest("hex");
   await persistDocumentFile(storageKey,req.body);
   try{
