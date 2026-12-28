@@ -72,9 +72,27 @@ test("tenant-scoped business operations, transaction review and invoice settleme
     countryCode: "BW",
   });
   assert.equal(otherBusiness.status, 201);
+  const otherBusinessId = otherBusiness.body.business.id;
+  const foreignClient = await request(`/api/businesses/${otherBusinessId}/clients`, "POST", otherToken, {
+    name: "Foreign Tenant Client",
+  });
+  assert.equal(foreignClient.status, 201);
 
   const denied = await request(`/api/businesses/${businessId}/clients`, "GET", otherToken);
   assert.equal(denied.status, 404, "another account cannot read this business");
+  const foreignProject = await request(`/api/businesses/${businessId}/projects`, "POST", ownerToken, {
+    name: "Must not cross tenants",
+    clientId: foreignClient.body.client.id,
+  });
+  assert.equal(foreignProject.status, 404, "a project cannot attach another business's client");
+  const foreignInvoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
+    invoiceNumber: "FOREIGN-" + suffix.slice(0, 8),
+    clientId: foreignClient.body.client.id,
+    currency: "BWP",
+    subtotal: "10.00",
+    issuedOn: "2026-12-27",
+  });
+  assert.equal(foreignInvoice.status, 404, "an invoice cannot attach another business's client");
 
   const client = await request(`/api/businesses/${businessId}/clients`, "POST", ownerToken, {
     name: "Example Client",
