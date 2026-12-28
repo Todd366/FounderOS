@@ -230,7 +230,18 @@ function issueToken(userId: string, sessionVersion: number) {
 app.get("/health/live", (_req, res) => res.json({ status: "ok" }));
 app.get("/health/ready", asyncRoute(async (_req, res) => {
   await pool.query("SELECT 1");
-  res.json({ status: "ready", database: "connected" });
+  if (config.DOCUMENT_SCAN_REQUIRED) {
+    try {
+      await scanDocumentBytes(Buffer.alloc(0), config.CLAMAV_HOST, config.CLAMAV_PORT, 3000);
+    } catch {
+      return res.status(503).json({ status: "not_ready", database: "connected", documentScanner: "unavailable" });
+    }
+  }
+  return res.json({
+    status: "ready",
+    database: "connected",
+    documentScanner: config.DOCUMENT_SCAN_REQUIRED ? "connected" : "not_required",
+  });
 }));
 
 app.post("/api/auth/register", rateLimit({ windowMs: 60_000, limit: 5 }), asyncRoute(async (req, res) => {

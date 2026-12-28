@@ -31,7 +31,7 @@ Only business members can read that business. Resource identifiers are always pa
 ### Health
 
 - GET /health/live — process liveness.
-- GET /health/ready — database connectivity readiness.
+- GET /health/ready — database readiness and, when DOCUMENT_SCAN_REQUIRED is enabled, ClamAV scanner availability; returns HTTP 503 when a required dependency is unavailable.
 
 ### Identity
 

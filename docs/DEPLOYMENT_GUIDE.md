@@ -42,7 +42,7 @@ docker compose logs --tail=200 clamav
 
 The API waits for PostgreSQL and a healthy ClamAV service. DOCUMENT_SCAN_REQUIRED is forced on in the Compose API service. Uploads fail closed when ClamAV is unavailable or reports an infection.
 
-Verify /health/live and /health/ready through the approved HTTPS API origin. Confirm that the API reports database readiness and that the browser can sign in from the exact configured CORS origin.
+Verify /health/live and /health/ready through the approved HTTPS API origin. Confirm that readiness reports PostgreSQL and required ClamAV availability, and that the browser can sign in from the exact configured CORS origin.
 
 ## 4. Frontend connection
 

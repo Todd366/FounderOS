@@ -478,3 +478,38 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal((await request("/api/auth/login", "POST", undefined, { email: first.body.user.email, password: "correct-horse-battery-staple-2026" })).status, 200);
   assert.equal((await request("/api/auth/logout", "POST")).status, 401);
 });
+
+
+test("readiness fails closed when required malware scanning is unavailable", async () => {
+  const probePort = 4102;
+  const probeBase = "http://127.0.0.1:" + probePort;
+  const probe = spawn(process.execPath, ["dist/server.js"], {
+    env: {
+      ...process.env,
+      PORT: String(probePort),
+      MIGRATION_DATABASE_URL: "",
+      DOCUMENT_SCAN_REQUIRED: "true",
+      CLAMAV_HOST: "127.0.0.1",
+      CLAMAV_PORT: "1",
+    },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    let live = false;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      if (probe.exitCode !== null) throw new Error("Scanner readiness probe API exited before startup");
+      try {
+        const response = await fetch(probeBase + "/health/live");
+        if (response.ok) { live = true; break; }
+      } catch {}
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    assert.ok(live, "scanner readiness probe API starts");
+    const response = await fetch(probeBase + "/health/ready");
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.equal(body.documentScanner, "unavailable");
+  } finally {
+    if (probe && probe.exitCode === null) probe.kill("SIGTERM");
+  }
+});

@@ -127,3 +127,10 @@ COMMIT;
 ~~~
 
 Verify the affected account identifier through an approved identity process, record the incident/change reference, and confirm that old tokens receive HTTP 401. Do not use the runtime application credential for privileged account administration. Session revocation does not replace password reset, provider-grant revocation, malware containment or incident investigation.
+
+
+## Liveness and readiness
+
+- `GET /health/live` confirms only that the API process is running.
+- `GET /health/ready` confirms PostgreSQL connectivity and, when `DOCUMENT_SCAN_REQUIRED=true`, ClamAV scanner availability using a harmless empty-stream protocol check.
+- A readiness response of HTTP 503 with `documentScanner: unavailable` means the API must not receive production traffic for workflows requiring document scanning. Restore the scanner dependency; do not disable the scan requirement to make the check pass.
