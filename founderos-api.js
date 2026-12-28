@@ -24,7 +24,7 @@
   async function api(path, opts) {
     opts = opts || {};
     if (!base()) throw new Error("Set the FounderOS API address before signing in.");
-    const headers = { Accept:"application/json" };
+    const headers = { Accept:"application/json", ...(opts.headers||{}) };
     if (opts.body !== undefined) headers["Content-Type"] = opts.raw ? "application/octet-stream" : "application/json";
     if (opts.auth !== false && token) headers.Authorization = "Bearer " + token;
     let response;
@@ -225,16 +225,10 @@
     if(name.endsWith(".txt"))return "text/plain";
     return "application/octet-stream";
   }
-  function documentQuery(payload,file) {
-    const values={...payload,fileName:file.name,mimeType:fileMime(file)};
-    const params=new URLSearchParams();
-    Object.entries(values).forEach(([key,value])=>{if(value!==undefined&&value!==null&&value!=="")params.set(key,String(value));});
-    return params.toString();
-  }
   async function uploadDocumentVersion(businessId,documentId,file) {
     const mimeType=fileMime(file);
-    const params=new URLSearchParams({fileName:file.name,mimeType});
-    return api("/api/businesses/"+encodeURIComponent(businessId)+"/documents/"+encodeURIComponent(documentId)+"/versions?"+params.toString(),{method:"POST",body:file,raw:true});
+    const metadata={fileName:file.name,mimeType};
+    return api("/api/businesses/"+encodeURIComponent(businessId)+"/documents/"+encodeURIComponent(documentId)+"/versions",{method:"POST",body:file,raw:true,headers:{"X-Document-Metadata":JSON.stringify(metadata)}});
   }
   async function saveDocumentForm(form) {
     const x=values(form),file=form.elements.file.files[0],payload=documentPayload(x);
@@ -244,8 +238,7 @@
       if(file)await uploadDocumentVersion(x.businessId,x.id,file);
     } else {
       if(!file)throw new Error("Select the original document file.");
-      const query=documentQuery(payload,file);
-      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/documents?"+query,{method:"POST",body:file,raw:true});
+      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/documents",{method:"POST",body:file,raw:true,headers:{"X-Document-Metadata":JSON.stringify({...payload,fileName:file.name,mimeType:fileMime(file)})}});
     }
     form.reset();form.elements.file.required=true;window.closeModals();
     $("#documentModal h3").textContent="Register Business Document";
