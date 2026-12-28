@@ -22,9 +22,13 @@ The main HTML interface now loads businesses, clients, projects, invoices, finan
 - Authenticated main interface with explicit API endpoint configuration and session-only token storage.
 - Business profile creation and update, membership-scoped listing, role-gated member invitations and acceptance.
 - Persistent personal and business tasks, calendar events and founder preferences.
+- Private document upload, historical versioning, SHA-256 checksums, membership-authorized downloads, archive retention and ClamAV fail-closed scanning in Docker Compose.
+- Financial transaction review, exact-decimal invoice settlement, verified income evidence and one-time payment-evidence allocation.
+- Ten ordered PostgreSQL migrations, restricted runtime database privileges and append-only audit controls.
 - PostgreSQL schema for businesses, memberships, audit events, documents, clients, projects, invoices, financial transactions, mailbox connections, imported messages and extraction candidates.
 - Health and readiness endpoints.
 - HTTP security headers, explicit CORS, input validation and request rate limits.
+- CI checks frontend syntax, TypeScript, dependency audit, PostgreSQL integration, document scanner protocol, backup/restore and Docker build/configuration.
 
 These components are a foundation, not a complete security or compliance certification. See the readiness register for what remains.
 
