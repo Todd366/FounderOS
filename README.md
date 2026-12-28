@@ -115,6 +115,7 @@ Send authenticated requests with `Authorization: Bearer <token>`. Transaction en
 - The schema stores encrypted-token bytes but no production key-management or OAuth flow is implemented.
 - New document uploads use a private Docker volume, server-generated storage keys, SHA-256 checksums, immutable versions, membership-authorized downloads and ClamAV fail-closed scanning in Compose. Managed object storage, off-site backups, retention automation and a production file-volume restore rehearsal remain pending.
 - Financial extraction candidates require human review. An email notification is not independent proof that funds settled.
+- Cross-currency reporting requires a manually configured rate. Without one, the UI does not apply an illustrative or stale fallback.
 - The application is not a certified accounting, tax, legal, or compliance system.
 - Never use the sample values in `.env.example` as production secrets.
 - Do not place real confidential or financial records into a deployment until the production release gates are completed; the current hosted API has not been provisioned or independently security-tested.
