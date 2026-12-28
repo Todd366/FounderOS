@@ -468,7 +468,7 @@ th{font-size:10px;color:var(--muted)}
     <button class="btn" onclick="showModal('invoiceModal')">+ Create Invoice</button>
   </div>
   <div class="card"><div class="table-wrap"><table>
-    <thead><tr><th>Business</th><th>Invoice</th><th>Client</th><th>Amount</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Business</th><th>Invoice</th><th>Client</th><th>Total (incl. tax)</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody id="invoicesTable"></tbody>
   </table></div></div>
 </section>
@@ -1593,7 +1593,8 @@ function printInvoice(id){
  const x=db.invoices.find(i=>i.id===id);
  if(!x)return;
  const b=getBusiness(x.businessId);
- const vat=x.vat==='yes'&&b?.vatRegistered==='yes'?Number(x.amount)*Number(b.vatRate)/100:0;
+ const vat=Number(x.taxAmount??(x.vat==='yes'&&b?.vatRegistered==='yes'?Number(x.amount)*Number(b.vatRate)/100:0));
+ const total=Number(x.totalAmount??(Number(x.amount)+vat));
  const w=window.open('','_blank');
  if(!w){notify('Allow popups to print.');return;}
  w.document.write(`
@@ -1609,7 +1610,7 @@ function printInvoice(id){
  <tr><td>Description</td><td>Amount</td></tr>
  <tr><td>${escapeHTML(x.description||'Services / Products')}</td><td>${money(x.amount,x.currency)}</td></tr>
  <tr><td>VAT</td><td>${money(vat,x.currency)}</td></tr>
- <tr><td><strong>Total</strong></td><td><strong>${money(Number(x.amount)+vat,x.currency)}</strong></td></tr>
+ <tr><td><strong>Total</strong></td><td><strong>${money(total,x.currency)}</strong></td></tr>
  </table>
  <p style="margin-top:35px">Status: ${escapeHTML(x.status)}</p>
  </body></html>`);

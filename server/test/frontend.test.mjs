@@ -69,3 +69,18 @@ test("authentication binds once and sign-out revokes server sessions", () => {
   assert.equal(submitBindings.length, 1, "the authentication form must not submit twice");
   assert.match(adapter, /\/api\/auth\/logout/);
 });
+
+test("invoice UI shows tax-inclusive totals and supports same-business partial evidence allocation", () => {
+  assert.match(adapter, /const total=x\.totalAmount\?\?x\.amount/);
+  assert.match(adapter, /x\.businessId===inv\.businessId/);
+  assert.match(adapter, /x\.paymentCents<=remainingCents/);
+  assert.match(adapter, /Partial payment recorded/);
+  assert.match(html, /Total \(incl\. tax\)/);
+  assert.match(html, /x\.taxAmount\?\?/);
+});
+
+test("financial review and payment controls respect business roles", () => {
+  assert.match(adapter, /\["owner","admin","finance"\]\.includes\(db\.businesses\.find/);
+  assert.match(adapter, /Your business role cannot review financial evidence/);
+  assert.match(adapter, /Your business role cannot record invoice payments/);
+});

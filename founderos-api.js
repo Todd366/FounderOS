@@ -311,28 +311,51 @@
     const list=db.selectedBusiness==="all"?rows:rows.filter(x=>x.businessId===db.selectedBusiness),c=window.selectedCurrency();
     $("#expensesTable").innerHTML=list.map(x=>{
       const badge=x.verificationStatus==="verified"?"<span class=\"status\">Verified</span>":x.verificationStatus==="rejected"?"<span class=\"status overdue\">Rejected</span>":"<span class=\"status pending\">Needs review</span>";
-      const action=x.verificationStatus==="needs_review"?"<button class=\"btn small\" onclick=\"reviewTransaction('"+x.id+"','verified')\">Verify</button> <button class=\"btn danger small\" onclick=\"reviewTransaction('"+x.id+"','rejected')\">Reject</button>":"";
+      const canReview=["owner","admin","finance"].includes(db.businesses.find(b=>b.id===x.businessId)?.role);
+      const action=x.verificationStatus==="needs_review"&&canReview?"<button class=\"btn small\" onclick=\"reviewTransaction('"+x.id+"','verified')\">Verify</button> <button class=\"btn danger small\" onclick=\"reviewTransaction('"+x.id+"','rejected')\">Reject</button>":"";
       return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.description)+"</td><td>"+esc(x.category)+"</td><td>"+esc(x.type)+"<br>"+badge+"</td><td>"+window.money(window.convert(x.amount,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+action+"</td></tr>";
     }).join("")||window.emptyRow(7);
   };
   window.renderInvoices=function(){
     const c=window.selectedCurrency(),list=db.selectedBusiness==="all"?db.invoices:db.invoices.filter(x=>x.businessId===db.selectedBusiness);
-    $("#invoicesTable").innerHTML=list.map(x=>"<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.number)+"</td><td>"+esc(x.client)+"</td><td>"+window.money(window.convert(x.amount,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+window.statusHTML(x.status)+"</td><td><button class=\"btn secondary small\" onclick=\"printInvoice('"+x.id+"')\">Print</button>"+(x.status!=="Paid"?" <button class=\"btn small\" onclick=\"markPaid('"+x.id+"')\">Settle with evidence</button>":"")+"</td></tr>").join("")||window.emptyRow(7);
+    $("#invoicesTable").innerHTML=list.map(x=>{
+      const total=x.totalAmount??x.amount;
+      const canSettle=["owner","admin","finance"].includes(db.businesses.find(b=>b.id===x.businessId)?.role);
+      const settle=x.status!=="Paid"&&canSettle?" <button class=\"btn small\" onclick=\"markPaid('"+x.id+"')\">Record payment</button>":"";
+      return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.number)+"</td><td>"+esc(x.client)+"</td><td>"+window.money(window.convert(total,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+window.statusHTML(x.status)+"</td><td><button class=\"btn secondary small\" onclick=\"printInvoice('"+x.id+"')\">Print</button>"+settle+"</td></tr>";
+    }).join("")||window.emptyRow(7);
   };
   window.markPaid=async function(id){
     const inv=db.invoices.find(x=>x.id===id);if(!inv)return;
+    const role=db.businesses.find(b=>b.id===inv.businessId)?.role;
+    if(!["owner","admin","finance"].includes(role))return notify("Your business role cannot record invoice payments.");
     const remainingCents=centsOf(inv.remainingAmount||"0.00");
     if(remainingCents<=0n)return notify("Invoice has no remaining balance.");
-    const remaining=decimalOfCents(remainingCents);
-    const matches=(db.income||[]).filter(x=>x.verificationStatus==="verified"&&x.currency===inv.currency&&centsOf(x.amountDecimal||x.amount)===remainingCents);
-    if(!matches.length)return notify("No verified income record matches this balance. Record Business Income and verify it first.");
+    const matches=(db.income||[])
+      .filter(x=>x.businessId===inv.businessId&&x.verificationStatus==="verified"&&x.currency===inv.currency)
+      .map(x=>({...x,paymentCents:centsOf(x.amountDecimal||x.amount)}))
+      .filter(x=>x.paymentCents>0n&&x.paymentCents<=remainingCents);
+    if(!matches.length)return notify("No same-business verified income record can be allocated to this remaining balance.");
     let evidence=matches[0];
-    if(matches.length>1){const choices=matches.map((x,i)=>(i+1)+". "+x.date+" · "+x.description+" · "+window.money(x.amount,x.currency)).join("\n");const n=Number(prompt("Choose matching verified income evidence:\n"+choices+"\nEnter the number:"));if(!Number.isInteger(n)||n<1||n>matches.length)return;evidence=matches[n-1];}
-    if(!confirm("Record "+window.money(remaining,inv.currency)+" against invoice "+inv.number+" using verified income evidence?"))return;
-    try{await api("/api/businesses/"+encodeURIComponent(inv.businessId)+"/invoices/"+encodeURIComponent(inv.id)+"/payments",{method:"POST",body:{amount:remaining,currency:inv.currency,paidOn:new Date().toISOString().slice(0,10),evidenceTransactionId:evidence.id}});await loadWorkspace();notify("Payment recorded against verified income evidence.");}catch(err){notify(err.message);}
+    if(matches.length>1){
+      const choices=matches.map((x,i)=>(i+1)+". "+x.date+" · "+x.description+" · "+decimalOfCents(x.paymentCents)+" "+x.currency).join("\n");
+      const n=Number(prompt("Choose verified income evidence to allocate:\n"+choices+"\nEnter the number:"));
+      if(!Number.isInteger(n)||n<1||n>matches.length)return;
+      evidence=matches[n-1];
+    }
+    const paymentAmount=decimalOfCents(evidence.paymentCents);
+    const remainingAfter=decimalOfCents(remainingCents-evidence.paymentCents);
+    if(!confirm("Record "+paymentAmount+" "+inv.currency+" against invoice "+inv.number+"? Remaining after payment: "+remainingAfter+" "+inv.currency+"."))return;
+    try{
+      await api("/api/businesses/"+encodeURIComponent(inv.businessId)+"/invoices/"+encodeURIComponent(inv.id)+"/payments",{method:"POST",body:{amount:paymentAmount,currency:inv.currency,paidOn:new Date().toISOString().slice(0,10),evidenceTransactionId:evidence.id}});
+      await loadWorkspace();
+      notify(remainingAfter==="0.00"?"Invoice fully settled.":"Partial payment recorded. Remaining balance: "+remainingAfter+" "+inv.currency+".");
+    }catch(err){notify(err.message);}
   };
   window.reviewTransaction=async function(id,decision){
     const item=db.expenses.concat(db.income||[]).find(x=>x.id===id);if(!item)return;
+    const role=db.businesses.find(b=>b.id===item.businessId)?.role;
+    if(!["owner","admin","finance"].includes(role))return notify("Your business role cannot review financial evidence.");
     const note=prompt("Review note for the audit record:");if(note===null)return;
     try{await api("/api/businesses/"+encodeURIComponent(item.businessId)+"/transactions/"+encodeURIComponent(id)+"/review",{method:"PATCH",body:{decision,note:note.trim()||(decision==="verified"?"Reviewed against source evidence.":"Rejected during review.")}});await loadWorkspace();notify("Transaction "+decision+".");}catch(err){notify(err.message);}
   };
