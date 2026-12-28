@@ -9,6 +9,8 @@ const invitations = await readFile(new URL("../migrations/004_business_invitatio
 const invitationUniqueness = await readFile(new URL("../migrations/005_unique_open_invitations.sql", import.meta.url), "utf8");
 const auditPermissions = await readFile(new URL("../migrations/006_restrict_audit_mutations.sql", import.meta.url), "utf8");
 const workspace = await readFile(new URL("../migrations/007_workspace_persistence.sql", import.meta.url), "utf8");
+const documentStorage = await readFile(new URL("../migrations/008_document_storage_and_requirements.sql", import.meta.url), "utf8");
+const malwareScan = await readFile(new URL("../migrations/009_document_malware_scan.sql", import.meta.url), "utf8");
 
 test("business-owned tables carry a business identifier", () => {
   for (const table of ["business_documents", "clients", "projects", "invoices", "financial_transactions", "email_connections", "imported_email_messages", "extracted_transaction_candidates"]) {
@@ -91,4 +93,18 @@ test("founder workspace tasks and calendar events persist with owner and busines
 test("invoice settlement evidence cannot be reused", () => {
   assert.ok(workspace.includes("invoice_payments_one_evidence_use"));
   assert.ok(workspace.includes("ON invoice_payments(evidence_transaction_id)"));
+});
+
+test("document metadata and requirements have persistent governance fields", () => {
+  assert.ok(documentStorage.includes("original_file_name"));
+  assert.ok(documentStorage.includes("source_message_id"));
+  assert.ok(documentStorage.includes("business_document_requirements"));
+  assert.ok(documentStorage.includes("CHECK (jsonb_typeof(requirements)='array')"));
+});
+
+test("each document version records malware scan status", () => {
+  assert.ok(malwareScan.includes("scan_status"));
+  assert.ok(malwareScan.includes("scanned_at"));
+  assert.ok(malwareScan.includes("business_document_versions"));
+  assert.ok(malwareScan.includes("'clean'"));
 });
