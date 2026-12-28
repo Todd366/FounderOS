@@ -50,8 +50,9 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(first.status, 201);
   const ownerToken = first.body.token;
 
+  const otherEmail = `other-${suffix}@example.test`;
   const second = await request("/api/auth/register", "POST", undefined, {
-    email: `other-${suffix}@example.test`,
+    email: otherEmail,
     password: "correct-horse-battery-staple-2026",
     displayName: "Other Owner",
   });
@@ -80,6 +81,30 @@ test("tenant-scoped business operations, transaction review and invoice settleme
 
   const denied = await request(`/api/businesses/${businessId}/clients`, "GET", otherToken);
   assert.equal(denied.status, 404, "another account cannot read this business");
+
+  const invitation = await request(`/api/businesses/${businessId}/invitations`, "POST", ownerToken, {
+    email: otherEmail,
+    role: "viewer",
+  });
+  assert.equal(invitation.status, 201);
+  assert.equal(typeof invitation.body.inviteToken, "string");
+  const duplicateInvitation = await request(`/api/businesses/${businessId}/invitations`, "POST", ownerToken, {
+    email: otherEmail,
+    role: "viewer",
+  });
+  assert.equal(duplicateInvitation.status, 409);
+  const accepted = await request("/api/invitations/accept", "POST", otherToken, {
+    token: invitation.body.inviteToken,
+  });
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.body.membership.role, "viewer");
+  const invitedRead = await request(`/api/businesses/${businessId}/clients`, "GET", otherToken);
+  assert.equal(invitedRead.status, 200, "accepted viewer can read their business");
+  const viewerWrite = await request(`/api/businesses/${businessId}/clients`, "POST", otherToken, {
+    name: "Viewer Must Not Create",
+  });
+  assert.equal(viewerWrite.status, 404, "viewer cannot create business records");
+
   const foreignProject = await request(`/api/businesses/${businessId}/projects`, "POST", ownerToken, {
     name: "Must not cross tenants",
     clientId: foreignClient.body.client.id,
