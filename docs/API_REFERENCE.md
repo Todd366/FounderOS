@@ -48,6 +48,11 @@ Only business members can read that business. Resource identifiers are always pa
   - Body: { "name": "Example Ltd", "legalName": "Example Limited", "registrationNumber": "BW...", "currency": "BWP", "countryCode": "BW" }
   - Creates the business, owner membership and audit event atomically.
 
+### Audit register
+
+- GET /api/businesses/{businessId}/audit-events — read the latest 1–100 audit events; owner/admin only.
+- Audit events are append-only and include event type, entity, actor, timestamp and metadata.
+
 ### Team membership
 
 - GET /api/businesses/{businessId}/members — owner/admin only.
