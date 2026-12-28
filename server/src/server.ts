@@ -462,6 +462,22 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   return res.status(500).json({ error: "Internal server error" });
 });
 
-app.listen(config.PORT, () => {
+const httpServer = app.listen(config.PORT, () => {
   console.log(`FounderOS API listening on port ${config.PORT}`);
 });
+
+async function shutdown(signal: string) {
+  console.log(`Received ${signal}; shutting down FounderOS API`);
+  httpServer.close(async error => {
+    if (error) console.error("HTTP server shutdown error", error);
+    try {
+      await pool.end();
+      process.exitCode = error ? 1 : 0;
+    } catch (poolError) {
+      console.error("Database pool shutdown error", poolError);
+      process.exitCode = 1;
+    }
+  });
+}
+process.once("SIGTERM", () => { void shutdown("SIGTERM"); });
+process.once("SIGINT", () => { void shutdown("SIGINT"); });
