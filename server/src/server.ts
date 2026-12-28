@@ -169,6 +169,27 @@ app.get("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
 
 
 
+app.get("/api/businesses/:businessId/audit-events", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const query = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50) }).safeParse(req.query);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  if (!query.success) return res.status(400).json({ error: "Invalid audit query" });
+  const events = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin"].includes(role)) return null;
+    const result = await client.query(
+      `SELECT e.id,e.event_type,e.entity_type,e.entity_id,e.actor_user_id,e.metadata,e.occurred_at,
+              u.email AS actor_email,u.display_name AS actor_name
+       FROM audit_events e LEFT JOIN users u ON u.id=e.actor_user_id
+       WHERE e.business_id=$1 ORDER BY e.occurred_at DESC,e.id DESC LIMIT $2`,
+      [businessId.data, query.data.limit],
+    );
+    return result.rows;
+  });
+  if (!events) return res.status(404).json({ error: "Business not found" });
+  return res.json({ events });
+}));
+
 app.get("/api/businesses/:businessId/members", requireAuth, asyncRoute(async (req, res) => {
   const businessId = z.string().uuid().safeParse(req.params.businessId);
   if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
