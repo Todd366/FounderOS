@@ -186,6 +186,10 @@ const documentRequirementsSchema = z.object({
   requirements: z.array(z.string().trim().min(1).max(180)).max(40),
 }).strict();
 ;
+function parseDocumentMetadataHeader(value: string | undefined) {
+  if (!value) return null;
+  try { return JSON.parse(value) as unknown; } catch { return null; }
+}
 function documentStoragePath(storageKey: string) {
   const root = resolve(config.DOCUMENT_STORAGE_DIR);
   const target = resolve(root, storageKey);
@@ -816,7 +820,7 @@ app.get("/api/businesses/:businessId/documents", requireAuth, asyncRoute(async (
 
 app.post("/api/businesses/:businessId/documents", requireAuth, express.raw({type:"application/octet-stream",limit:config.DOCUMENT_MAX_FILE_BYTES}), asyncRoute(async (req,res)=>{
   const businessId=z.string().uuid().safeParse(req.params.businessId);
-  const parsed=documentMetadataSchema.safeParse(req.query);
+  const parsed=documentMetadataSchema.safeParse(parseDocumentMetadataHeader(req.get("x-document-metadata")));
   if(!businessId.success)return res.status(400).json({error:"Invalid business identifier"});
   if(!parsed.success)return res.status(400).json({error:"Invalid document metadata",issues:parsed.error.flatten()});
   if(!Buffer.isBuffer(req.body)||req.body.length===0)return res.status(400).json({error:"A non-empty document file is required"});
@@ -909,7 +913,7 @@ app.get("/api/businesses/:businessId/documents/:documentId/download", requireAut
 
 app.post("/api/businesses/:businessId/documents/:documentId/versions", requireAuth, express.raw({type:"application/octet-stream",limit:config.DOCUMENT_MAX_FILE_BYTES}), asyncRoute(async (req,res)=>{
   const businessId=z.string().uuid().safeParse(req.params.businessId),documentId=z.string().uuid().safeParse(req.params.documentId);
-  const parsed=documentVersionSchema.safeParse(req.query);
+  const parsed=documentVersionSchema.safeParse(parseDocumentMetadataHeader(req.get("x-document-metadata")));
   if(!businessId.success||!documentId.success)return res.status(400).json({error:"Invalid resource identifier"});
   if(!parsed.success)return res.status(400).json({error:"Invalid document version metadata"});
   if(!Buffer.isBuffer(req.body)||req.body.length===0)return res.status(400).json({error:"A non-empty document file is required"});
