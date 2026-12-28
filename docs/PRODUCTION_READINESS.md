@@ -9,7 +9,7 @@
 - The current public browser application is a single HTML document using localStorage for business metadata and IndexedDB for uploaded document blobs.
 - The browser prototype has no server-side identity, access-control enforcement, persistent multi-user database, cloud document storage, or running email synchronization service.
 - The root package now declares the actual `server` workspace; the broken reference to a nonexistent `web` workspace has been removed.
-- The API now includes account registration/login, active-account checks, business membership creation/listing, and membership-scoped financial transaction read/write routes. Transaction writes require owner/admin/finance membership and are audited.
+- The API now includes account registration/login, active-account checks, business membership creation/listing, and membership-scoped financial transaction read/write/review routes. Transaction writes and review decisions require owner/admin/finance membership and are audited.
 - Gmail and Outlook connection screens/flows are not yet implemented by the server. No OAuth credentials are included.
 - A browser-local audit log is not an institutional audit trail. A server audit table is introduced for the authenticated API.
 - GitHub Actions has passed TypeScript compilation and schema-invariant tests for the API and migration code. No live PostgreSQL migration, browser, provider integration, penetration, backup-restore, or production deployment tests have been executed as part of this change.
@@ -24,10 +24,10 @@
 | Persistence | PostgreSQL migrations, constraints, backup and restore rehearsal | Two ordered migrations, same-business foreign keys, invoice payment/line-item tables and document versions added; restore not tested |
 | Documents | Private object storage, malware scanning, checksums, retention and version lifecycle | Schema foundation only; browser prototype remains local |
 | Email | Gmail/Graph OAuth, least-privilege scopes, encrypted refresh tokens, sync cursor, deduplication, retry/dead-letter handling | Schema foundation only; provider integrations pending |
-| Finance | Immutable source evidence, review workflow, reconciliation, multi-currency controls | Transaction API and append-only audit trigger added; invoice payment schema added; reconciliation and reporting workflows pending |
+| Finance | Immutable source evidence, review workflow, reconciliation, multi-currency controls | Transaction creation and verify/reject review API, exact decimal input, append-only audit trigger and invoice payment schema added; reconciliation and reporting workflows pending |
 | Operations | Structured logs, metrics, alerts, rate limits, incident response | Basic HTTP hardening and health endpoints; operational monitoring pending |
 | Compliance | Privacy notices, retention schedule, access requests, legal review, tax/accounting review | Pending |
-| Release | CI, automated tests, staging, production secrets, rollback and release approval | GitHub Actions build/schema tests passed for API and migration code at commit 546c99f; later documentation/environment edits are awaiting their own run |
+| Release | CI, automated tests, staging, production secrets, rollback and release approval | GitHub Actions TypeScript build and schema tests passed; CI is being extended to apply all migrations against a real PostgreSQL 16 service |
 
 ## Non-negotiable financial evidence rules
 
