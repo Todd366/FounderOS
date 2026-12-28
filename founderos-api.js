@@ -85,6 +85,7 @@
       try {
         localStorage.setItem(API_KEY, validateBase($("#founderosApiBase").value.trim()));
         const mode = event.currentTarget.dataset.mode;
+        const mode = event.currentTarget.dataset.mode;
         const body = { email: $("#founderosEmail").value.trim(), password: $("#founderosPassword").value };
         if (mode === "register") body.displayName = $("#founderosDisplayName").value.trim();
         const result = await api(mode === "register" ? "/api/auth/register" : "/api/auth/login", { method: "POST", body, auth: false });
@@ -102,7 +103,7 @@
       } finally {
         busy = false;
         button.disabled = false;
-        button.textContent = event.currentTarget.dataset.mode === "register" ? "Create account" : "Sign in";
+        button.textContent = mode === "register" ? "Create account" : "Sign in";
       }
     });
     $("#founderosLocalBackup").addEventListener("click", () => {
@@ -157,8 +158,8 @@
     notifyStatus("Connected · "+businesses.length+" business workspace(s)","success");
   }
   function values(form){return Object.fromEntries(new FormData(form).entries());}
-  function businessPayload(x){return {name:x.name.trim(),legalName:x.legal||"Other",registrationNumber:x.registration||"",currency:x.currency||"BWP",countryCode:"BW",status:(x.status||"Active").toLowerCase(),businessType:x.type||"Other",legalStructure:x.legal||"Other",email:x.email||"",phone:x.phone||"",vatRegistered:x.vatRegistered==="yes",vatRate:num(x.vatRate,14),incomeTaxRate:num(x.taxRate,10)};}
-  function contactPayload(v){const t=(v||"").trim();return {email:t.includes("@")?t:"",phone:t.includes("@")?"":t,contactLabel:t};}
+  function businessPayload(x){return {name:x.name.trim(),legalName:x.name,registrationNumber:x.registration||"",currency:x.currency||"BWP",countryCode:"BW",status:(x.status||"Active").toLowerCase(),businessType:x.type||"Other",legalStructure:x.legal||"Other",email:x.email||"",phone:x.phone||"",vatRegistered:x.vatRegistered==="yes",vatRate:num(x.vatRate,14),incomeTaxRate:num(x.taxRate,10)};}
+  function contactPayload(v){const t=(v||"").trim();return {email:t.includes("@")?t:undefined,phone:t&&!t.includes("@")?t:undefined,contactLabel:t};}
   async function saveForm(form) {
     const x=values(form);
     if(form.id==="businessForm"){const body=businessPayload(x);await api(x.id?"/api/businesses/"+encodeURIComponent(x.id):"/api/businesses",{method:x.id?"PATCH":"POST",body});}
@@ -192,7 +193,10 @@
   window.save=function(){window.render();};
   window.getBusinessTotals=function(id){
     const c=window.selectedCurrency(),inv=db.invoices.filter(x=>x.businessId===id),exp=db.expenses.filter(x=>x.businessId===id&&x.verificationStatus==="verified");
-    const revenue=inv.filter(x=>x.status==="Paid").reduce((a,x)=>a+window.convert(x.amount,x.currency||"BWP",c),0);
+    const linked=new Set(inv.flatMap(x=>x.evidenceTransactionIds||[]));
+    const invoiceReceipts=inv.reduce((a,x)=>a+window.convert(x.paidAmount||0,x.currency||"BWP",c),0);
+    const otherIncome=(db.income||[]).filter(x=>x.businessId===id&&x.verificationStatus==="verified"&&!linked.has(x.id)).reduce((a,x)=>a+window.convert(x.amount,x.currency||"BWP",c),0);
+    const revenue=invoiceReceipts+otherIncome;
     const costs=exp.filter(x=>x.type==="Business Expense").reduce((a,x)=>a+window.convert(x.amount,x.currency||"BWP",c),0);
     const drawings=exp.filter(x=>x.type==="Owner Drawing").reduce((a,x)=>a+window.convert(x.amount,x.currency||"BWP",c),0);
     const outstanding=inv.filter(x=>x.status!=="Paid").reduce((a,x)=>a+window.convert((x.totalAmount||x.amount)-(x.paidAmount||0),x.currency||"BWP",c),0);
@@ -254,6 +258,20 @@
     try{await api("/api/preferences",{method:"PUT",body});db.settings=body;notify("Preferences saved to your account.");}catch(err){notify(err.message);}
   };
   window.resetData=function(){notify("Remote records are not erased from this screen. Use approved retention and account-administration procedures.");};
+  document.addEventListener("submit",event=>{
+    const form=event.target;
+    if(!(form instanceof HTMLFormElement)||!["businessForm","clientForm","projectForm","invoiceForm","expenseForm","taskForm","eventForm"].includes(form.id))return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if(busy)return;
+    busy=true;
+    const button=form.querySelector("button[type=submit],button:not([type])");
+    if(button){button.disabled=true;button.dataset.old=button.textContent;button.textContent="Saving…";}
+    saveForm(form).catch(error=>notify(error.message||"Unable to save record.")).finally(()=>{
+      busy=false;
+      if(button){button.disabled=false;button.textContent=button.dataset.old||"Save";}
+    });
+  },true);
   async function start(){
     installShell();
     const form=$("#founderosAuthForm");
