@@ -16,16 +16,23 @@ app.use(express.json({ limit: "1mb", strict: true }));
 app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false }));
 
 type AuthRequest = Request & { userId?: string };
-function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
+async function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
   const token = req.header("authorization")?.match(/^Bearer (.+)$/i)?.[1];
   if (!token) return res.status(401).json({ error: "Authentication required" });
+  let payload: jwt.JwtPayload;
   try {
-    const payload = jwt.verify(token, config.JWT_SECRET, { issuer: "founderos", audience: "founderos-api" }) as jwt.JwtPayload;
-    if (typeof payload.sub !== "string") return res.status(401).json({ error: "Invalid session" });
-    req.userId = payload.sub;
-    next();
+    payload = jwt.verify(token, config.JWT_SECRET, { issuer: "founderos", audience: "founderos-api" }) as jwt.JwtPayload;
   } catch {
     return res.status(401).json({ error: "Invalid or expired session" });
+  }
+  if (typeof payload.sub !== "string") return res.status(401).json({ error: "Invalid session" });
+  try {
+    const active = await pool.query("SELECT 1 FROM users WHERE id=$1 AND disabled_at IS NULL", [payload.sub]);
+    if (!active.rowCount) return res.status(401).json({ error: "Account unavailable" });
+    req.userId = payload.sub;
+    return next();
+  } catch (error) {
+    return next(error);
   }
 }
 function asyncRoute(fn: (req: AuthRequest, res: Response) => Promise<unknown>) {
@@ -140,7 +147,7 @@ app.post("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(asy
       "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
       [req.userId, businessId.data],
     );
-    if (!membership.rowCount) return null;
+    if (!membership.rowCount || !["owner", "admin", "finance"].includes(membership.rows[0].role)) return null;
     const result = await client.query(
       `INSERT INTO financial_transactions
        (business_id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,created_by)
