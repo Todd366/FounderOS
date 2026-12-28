@@ -688,9 +688,9 @@ th{font-size:10px;color:var(--muted)}
     <div class="field"><label>Expiry date</label><input name="expiryDate" type="date"></div>
     <div class="field"><label>Issuing authority</label><input name="issuingAuthority" placeholder="e.g. CIPA, BURS"></div>
     <div class="field"><label>Status</label><select name="status"><option>Active</option><option>Draft</option><option>Archived</option></select></div>
-    <div class="field"><label>Verification status</label><select name="verificationStatus"><option>Unverified</option><option>Verified</option><option>Rejected</option></select></div>
+    <div class="field"><label>Verification status</label><select name="verificationStatus" disabled><option>Unverified</option><option>Verified</option><option>Rejected</option></select><p class="doc-meta">Verification is a separate audited decision requiring an authorized reviewer and a recorded basis.</p></div>
     <div class="field"><label>Evidence source</label><select name="source"><option>Uploaded file</option><option>Email evidence</option><option>Generated report</option><option>Other</option></select></div>
-    <div class="field full"><label>Original file attachment</label><input name="file" type="file"></div>
+    <div class="field full"><label>Original file attachment</label><input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv"></div>
     <div class="field"><label>Email provider (if applicable)</label><select name="sourceProvider"><option value="">Not email-derived</option><option>Gmail</option><option>Outlook</option><option>Other</option></select></div>
     <div class="field"><label>Email extraction status</label><select name="extractionStatus"><option value="">Not applicable</option><option>Pending review</option><option>Extracted</option><option>Verified</option><option>Rejected</option><option>Failed</option></select></div>
     <div class="field full"><label>Original email message ID / reference</label><input name="sourceMessageId" placeholder="Provider message ID or reference"></div>
@@ -1278,7 +1278,8 @@ function renderDocuments(){
     <button class="btn secondary small" onclick="editDocument('${d.id}')">Edit</button>
     <button class="btn secondary small" onclick="viewDocumentVersions('${d.id}')">Versions</button>
     <button class="btn secondary small" onclick="promptDocumentVersion('${d.id}')">New version</button>
-    <button class="btn danger small" onclick="removeDocument('${d.id}')">Delete</button>
+    ${d.verificationStatus==='Unverified'?'<button class="btn small" onclick="verifyDocument(\''+d.id+'\',\'verified\')">Verify</button><button class="btn danger small" onclick="verifyDocument(\''+d.id+'\',\'rejected\')">Reject</button>':''}
+    <button class="btn secondary small" onclick="removeDocument('${d.id}')">Archive</button>
    </div></td></tr>`;
  }).join('')||emptyRow(7);
  const alertItems=[...expired,...expiring].sort((a,b)=>(a.expiryDate||'').localeCompare(b.expiryDate||''));
