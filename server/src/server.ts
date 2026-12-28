@@ -650,6 +650,186 @@ app.post("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(asy
   return res.status(201).json({ transaction: created });
 }));
 
+
+app.patch("/api/businesses/:businessId", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const parsed = businessSchema.safeParse(req.body);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid business details", issues: parsed.error.flatten() });
+  const updated = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner","admin"].includes(role)) return null;
+    const result = await client.query(
+      `UPDATE businesses SET name=$1,legal_name=$2,registration_number=$3,currency=$4,country_code=$5,
+       business_type=$6,legal_structure=$7,email=$8,phone=$9,vat_registered=$10,vat_rate=$11,
+       income_tax_rate=$12,updated_at=now()
+       WHERE id=$13 RETURNING id,name,legal_name,registration_number,currency,country_code,status,
+       business_type,legal_structure,email,phone,vat_registered,vat_rate,income_tax_rate`,
+      [parsed.data.name,parsed.data.legalName ?? null,parsed.data.registrationNumber ?? null,parsed.data.currency,
+       parsed.data.countryCode,parsed.data.businessType,parsed.data.legalStructure,parsed.data.email || null,
+       parsed.data.phone ?? null,parsed.data.vatRegistered,parsed.data.vatRate,parsed.data.incomeTaxRate,businessId.data],
+    );
+    if (!result.rowCount) return null;
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'business.updated','business',$1,$3)",
+      [businessId.data,req.userId,JSON.stringify({name:parsed.data.name})],
+    );
+    return result.rows[0];
+  });
+  if (!updated) return res.status(404).json({ error: "Business not found" });
+  return res.json({ business: updated });
+}));
+
+app.delete("/api/businesses/:businessId/clients/:clientId", requireAuth, asyncRoute(async (req, res) => {
+  const businessId=z.string().uuid().safeParse(req.params.businessId);
+  const clientId=z.string().uuid().safeParse(req.params.clientId);
+  if(!businessId.success||!clientId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  const outcome=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin","operator"].includes(role))return "not_allowed";
+    const used=await client.query("SELECT EXISTS(SELECT 1 FROM projects WHERE business_id=$1 AND client_id=$2) OR EXISTS(SELECT 1 FROM invoices WHERE business_id=$1 AND client_id=$2) AS used",[businessId.data,clientId.data]);
+    if(used.rows[0].used)return "in_use";
+    const deleted=await client.query("DELETE FROM clients WHERE business_id=$1 AND id=$2 RETURNING id",[businessId.data,clientId.data]);
+    if(!deleted.rowCount)return "not_found";
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'client.deleted','client',$3,'{}')",[businessId.data,req.userId,clientId.data]);
+    return "deleted";
+  });
+  if(outcome==="not_allowed"||outcome==="not_found")return res.status(404).json({error:"Client not found"});
+  if(outcome==="in_use")return res.status(409).json({error:"Client is linked to a project or invoice and cannot be deleted"});
+  return res.status(204).end();
+}));
+
+app.delete("/api/businesses/:businessId/projects/:projectId", requireAuth, asyncRoute(async (req, res) => {
+  const businessId=z.string().uuid().safeParse(req.params.businessId);
+  const projectId=z.string().uuid().safeParse(req.params.projectId);
+  if(!businessId.success||!projectId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  const deleted=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin","operator"].includes(role))return false;
+    const result=await client.query("DELETE FROM projects WHERE business_id=$1 AND id=$2 RETURNING id",[businessId.data,projectId.data]);
+    if(!result.rowCount)return false;
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'project.deleted','project',$3,'{}')",[businessId.data,req.userId,projectId.data]);
+    return true;
+  });
+  if(!deleted)return res.status(404).json({error:"Project not found"});
+  return res.status(204).end();
+}));
+
+app.get("/api/tasks", requireAuth, asyncRoute(async (req,res)=>{
+  const result=await pool.query(
+    `SELECT t.id,t.business_id,t.workspace,t.title,t.category,t.priority,t.due_date,t.is_done,t.completed_at,t.created_at
+     FROM founder_tasks t
+     WHERE t.owner_user_id=$1 OR (t.business_id IS NOT NULL AND EXISTS(
+       SELECT 1 FROM business_memberships m WHERE m.business_id=t.business_id AND m.user_id=$1))
+     ORDER BY t.is_done,t.due_date NULLS LAST,t.created_at DESC LIMIT 500`,
+    [req.userId],
+  );
+  return res.json({tasks:result.rows});
+}));
+
+app.post("/api/tasks", requireAuth, asyncRoute(async (req,res)=>{
+  const parsed=taskSchema.safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:"Invalid task details",issues:parsed.error.flatten()});
+  const created=await withTransaction(async client=>{
+    if(parsed.data.workspace==="business"){
+      const role=await membershipRole(client,req.userId!,parsed.data.businessId!);
+      if(!role||!["owner","admin","operator"].includes(role))return null;
+    }
+    const result=await client.query(
+      "INSERT INTO founder_tasks (owner_user_id,business_id,workspace,title,category,priority,due_date) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id,business_id,workspace,title,category,priority,due_date,is_done,completed_at,created_at",
+      [req.userId,parsed.data.businessId??null,parsed.data.workspace,parsed.data.title,parsed.data.category,parsed.data.priority,parsed.data.dueDate??null],
+    );
+    if(parsed.data.businessId)await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'task.created','task',$3,$4)",[parsed.data.businessId,req.userId,result.rows[0].id,JSON.stringify({title:parsed.data.title})]);
+    return result.rows[0];
+  });
+  if(!created)return res.status(404).json({error:"Business not found or task permission denied"});
+  return res.status(201).json({task:created});
+}));
+
+app.patch("/api/tasks/:taskId", requireAuth, asyncRoute(async (req,res)=>{
+  const taskId=z.string().uuid().safeParse(req.params.taskId);
+  const parsed=taskUpdateSchema.safeParse(req.body);
+  if(!taskId.success||!parsed.success)return res.status(400).json({error:"Invalid task update"});
+  const updated=await withTransaction(async client=>{
+    const current=await client.query("SELECT id,business_id,workspace,owner_user_id FROM founder_tasks WHERE id=$1 FOR UPDATE",[taskId.data]);
+    if(!current.rowCount)return null;
+    const task=current.rows[0];
+    if(task.workspace==="personal"&&task.owner_user_id!==req.userId)return null;
+    if(task.workspace==="business"&&!await membershipRole(client,req.userId!,task.business_id))return null;
+    const result=await client.query("UPDATE founder_tasks SET is_done=$1,completed_at=CASE WHEN $1 THEN now() ELSE NULL END,updated_at=now() WHERE id=$2 RETURNING id,business_id,workspace,title,category,priority,due_date,is_done,completed_at,created_at",[parsed.data.isDone,taskId.data]);
+    if(task.business_id)await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,$3,'task',$4,$5)",[task.business_id,req.userId,parsed.data.isDone?"task.completed":"task.reopened",taskId.data,JSON.stringify({is_done:parsed.data.isDone})]);
+    return result.rows[0];
+  });
+  if(!updated)return res.status(404).json({error:"Task not found"});
+  return res.json({task:updated});
+}));
+
+app.delete("/api/tasks/:taskId", requireAuth, asyncRoute(async (req,res)=>{
+  const taskId=z.string().uuid().safeParse(req.params.taskId);
+  if(!taskId.success)return res.status(400).json({error:"Invalid task identifier"});
+  const deleted=await withTransaction(async client=>{
+    const current=await client.query("SELECT id,business_id,workspace,owner_user_id FROM founder_tasks WHERE id=$1 FOR UPDATE",[taskId.data]);
+    if(!current.rowCount)return false;
+    const task=current.rows[0];
+    if(task.workspace==="personal"&&task.owner_user_id!==req.userId)return false;
+    if(task.workspace==="business"&&!await membershipRole(client,req.userId!,task.business_id))return false;
+    await client.query("DELETE FROM founder_tasks WHERE id=$1",[taskId.data]);
+    if(task.business_id)await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'task.deleted','task',$3,'{}')",[task.business_id,req.userId,taskId.data]);
+    return true;
+  });
+  if(!deleted)return res.status(404).json({error:"Task not found"});
+  return res.status(204).end();
+}));
+
+app.get("/api/events", requireAuth, asyncRoute(async (req,res)=>{
+  const result=await pool.query(
+    `SELECT e.id,e.business_id,e.title,e.category,e.day_name,e.starts_at,e.ends_at,e.created_at
+     FROM founder_events e
+     WHERE e.owner_user_id=$1 OR (e.business_id IS NOT NULL AND EXISTS(
+       SELECT 1 FROM business_memberships m WHERE m.business_id=e.business_id AND m.user_id=$1))
+     ORDER BY e.day_name,e.starts_at LIMIT 500`,
+    [req.userId],
+  );
+  return res.json({events:result.rows});
+}));
+
+app.post("/api/events", requireAuth, asyncRoute(async (req,res)=>{
+  const parsed=eventSchema.safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:"Invalid calendar event",issues:parsed.error.flatten()});
+  if(parsed.data.businessId){
+    const role=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2",[req.userId,parsed.data.businessId]);
+    if(!role.rowCount||!["owner","admin","operator"].includes(role.rows[0].role))return res.status(404).json({error:"Business not found"});
+  }
+  const result=await pool.query(
+    "INSERT INTO founder_events (owner_user_id,business_id,title,category,day_name,starts_at,ends_at) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id,business_id,title,category,day_name,starts_at,ends_at,created_at",
+    [req.userId,parsed.data.businessId??null,parsed.data.title,parsed.data.category,parsed.data.day,parsed.data.start,parsed.data.end],
+  );
+  return res.status(201).json({event:result.rows[0]});
+}));
+
+app.delete("/api/events/:eventId", requireAuth, asyncRoute(async (req,res)=>{
+  const eventId=z.string().uuid().safeParse(req.params.eventId);
+  if(!eventId.success)return res.status(400).json({error:"Invalid event identifier"});
+  const result=await pool.query("DELETE FROM founder_events WHERE id=$1 AND owner_user_id=$2 RETURNING id",[eventId.data,req.userId]);
+  if(!result.rowCount)return res.status(404).json({error:"Event not found"});
+  return res.status(204).end();
+}));
+
+app.get("/api/preferences", requireAuth, asyncRoute(async (_req,res)=>{
+  const result=await pool.query("SELECT preferences FROM user_preferences WHERE user_id=$1",[(_req as AuthRequest).userId]);
+  return res.json({preferences:result.rows[0]?.preferences??{}});
+}));
+
+app.put("/api/preferences", requireAuth, asyncRoute(async (req,res)=>{
+  const parsed=preferencesSchema.safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:"Invalid preferences",issues:parsed.error.flatten()});
+  const result=await pool.query(
+    "INSERT INTO user_preferences (user_id,preferences) VALUES ($1,$2) ON CONFLICT (user_id) DO UPDATE SET preferences=user_preferences.preferences || EXCLUDED.preferences,updated_at=now() RETURNING preferences",
+    [req.userId,JSON.stringify(parsed.data)],
+  );
+  return res.json({preferences:result.rows[0].preferences});
+}));
+
 app.post("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
   const parsed = businessSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid business details", issues: parsed.error.flatten() });
