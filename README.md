@@ -20,7 +20,7 @@ The original HTML prototype stores business metadata in browser localStorage and
 
 - Account registration and login with bcrypt password hashing.
 - Eight-hour signed bearer sessions.
-- Business creation and membership-scoped business listing.
+- Business creation, membership-scoped listing, role-gated member invitations and acceptance.
 - PostgreSQL schema for businesses, memberships, audit events, documents, clients, projects, invoices, financial transactions, mailbox connections, imported messages and extraction candidates.
 - Health and readiness endpoints.
 - HTTP security headers, explicit CORS, input validation and request rate limits.
@@ -69,6 +69,10 @@ The API and database ports are bound to localhost in the development compose con
 | GET | `/api/auth/me` | Read authenticated account |
 | GET | `/api/businesses` | List businesses where the user is a member |
 | POST | `/api/businesses` | Create a business and owner membership |
+| GET | `/api/businesses/:businessId/members` | List members (owner/admin) |
+| POST | `/api/businesses/:businessId/invitations` | Create a seven-day invitation; token returned once |
+| POST | `/api/invitations/accept` | Accept an invitation using the signed-in account |
+| DELETE | `/api/businesses/:businessId/invitations/:invitationId` | Revoke an unaccepted invitation |
 | GET | `/api/businesses/:businessId/clients` | List business clients |
 | POST | `/api/businesses/:businessId/clients` | Create a client (owner/admin/operator) |
 | GET | `/api/businesses/:businessId/projects` | List business projects |
@@ -86,6 +90,7 @@ Send authenticated requests with `Authorization: Bearer <token>`. Transaction en
 
 - The browser prototype and API do not yet share a common persistence layer.
 - Gmail and Outlook OAuth, mailbox synchronization, attachment ingestion and automatic extraction are not yet implemented in the API.
+- Invitation tokens are hashed at rest; email delivery is not configured and must be handled through an approved secure channel.
 - The schema stores encrypted-token bytes but no production key-management or OAuth flow is implemented.
 - Document metadata schema exists; private object storage, malware scanning and download authorization are pending.
 - Financial extraction candidates require human review. An email notification is not independent proof that funds settled.
