@@ -55,6 +55,13 @@ The API defaults to `http://localhost:4000`.
 | GET | `/api/auth/me` | Read authenticated account |
 | GET | `/api/businesses` | List businesses where the user is a member |
 | POST | `/api/businesses` | Create a business and owner membership |
+| GET | `/api/businesses/:businessId/clients` | List business clients |
+| POST | `/api/businesses/:businessId/clients` | Create a client (owner/admin/operator) |
+| GET | `/api/businesses/:businessId/projects` | List business projects |
+| POST | `/api/businesses/:businessId/projects` | Create a project (owner/admin/operator) |
+| GET | `/api/businesses/:businessId/invoices` | List business invoices |
+| POST | `/api/businesses/:businessId/invoices` | Issue an invoice (owner/admin/finance) |
+| POST | `/api/businesses/:businessId/invoices/:invoiceId/payments` | Record a matching-currency payment; prevent overpayment |
 | GET | `/api/businesses/:businessId/transactions` | List transactions for a member business |
 | POST | `/api/businesses/:businessId/transactions` | Record a finance-role transaction with audit event |
 | PATCH | `/api/businesses/:businessId/transactions/:transactionId/review` | Verify or reject a pending transaction with an audit event |
