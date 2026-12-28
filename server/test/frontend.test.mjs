@@ -39,7 +39,8 @@ test("invoice settlement requires a verified income record", () => {
 });
 
 test("document workflows use private API upload, version, download and verification routes", () => {
-  assert.match(adapter, /documents\?\+query/);
+  assert.match(adapter, /documentQuery/);
+  assert.match(adapter, /raw:true/);
   assert.match(adapter, /documents\/[\s\S]*?versions/);
   assert.match(adapter, /downloadDocumentFile/);
   assert.match(adapter, /document-requirements/);
