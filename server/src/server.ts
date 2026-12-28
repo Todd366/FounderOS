@@ -161,7 +161,21 @@ const documentMetadataSchema = z.object({
   fileName: z.string().trim().min(1).max(255),
   mimeType: z.enum(["application/pdf","image/jpeg","image/png","image/webp","text/plain","text/csv"]),
 }).refine(value => !value.issueDate || !value.expiryDate || value.expiryDate >= value.issueDate, { path:["expiryDate"], message:"Expiry date cannot precede issue date" });
-const documentUpdateSchema = documentMetadataSchema.omit({ fileName: true, mimeType: true });
+const documentUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(240),
+  category: z.enum(["Corporate & Legal","Financial Records","Operations","Human Resources","Sales & Marketing","Compliance & Governance","Assets & Intellectual Property","Email Financial Evidence"]),
+  documentType: z.string().trim().min(1).max(120),
+  issueDate: optionalDateQuery,
+  expiryDate: optionalDateQuery,
+  issuingAuthority: optionalTextQuery(180),
+  status: z.enum(["active","draft","archived"]).default("active"),
+  source: z.enum(["uploaded_file","email_evidence","generated_report","other"]).default("uploaded_file"),
+  sourceProvider: z.preprocess(value => value === "" ? undefined : value, z.enum(["gmail","outlook","other"]).optional()),
+  extractionStatus: z.preprocess(value => value === "" ? undefined : value, z.enum(["pending_review","extracted","verified","rejected","failed"]).optional()),
+  sourceMessageId: optionalTextQuery(255),
+  sourceEmailLink: z.preprocess(value => value === "" ? undefined : value, z.string().url().optional()),
+  notes: optionalTextQuery(2000),
+}).refine(value => !value.issueDate || !value.expiryDate || value.expiryDate >= value.issueDate, { path:["expiryDate"], message:"Expiry date cannot precede issue date" });
 const documentVersionSchema = z.object({ fileName: z.string().trim().min(1).max(255), mimeType: z.enum(["application/pdf","image/jpeg","image/png","image/webp","text/plain","text/csv"]) });
 const documentVerificationSchema = z.object({
   decision: z.enum(["verified","rejected"]),
