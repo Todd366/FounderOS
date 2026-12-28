@@ -270,6 +270,12 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(preferences.body.preferences.founderName, "Test Owner");
   const readPreferences = await request("/api/preferences", "GET", ownerToken);
   assert.equal(readPreferences.body.preferences.defaultCurrency, "BWP");
+  const clearExchangeRate = await request("/api/preferences", "PUT", ownerToken, {
+    defaultCurrency: "BWP",
+    exchangeRate: null,
+  });
+  assert.equal(clearExchangeRate.status, 200);
+  assert.equal(clearExchangeRate.body.preferences.exchangeRate, null);
 
   const invoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
     invoiceNumber: "INV-" + suffix.slice(0, 8),
