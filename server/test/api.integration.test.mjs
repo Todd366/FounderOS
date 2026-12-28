@@ -230,6 +230,14 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(invoices.status, 200);
   assert.equal(invoices.body.invoices[0].status, "paid");
 
-  const foreignTransaction = await request(`/api/businesses/${businessId}/transactions`, "GET", otherToken);
-  assert.equal(foreignTransaction.status, 404);
+  const invitedTransactions = await request(`/api/businesses/${businessId}/transactions`, "GET", otherToken);
+  assert.equal(invitedTransactions.status, 200, "accepted viewer can read financial registers");
+  const viewerTransactionWrite = await request(`/api/businesses/${businessId}/transactions`, "POST", otherToken, {
+    transactionType: "expense",
+    amount: "1.00",
+    currency: "BWP",
+    occurredOn: "2026-12-27",
+    description: "Viewer write must be denied",
+  });
+  assert.equal(viewerTransactionWrite.status, 404, "viewer cannot write financial records");
 });
