@@ -41,7 +41,8 @@ These components are a foundation, not a complete security or compliance certifi
 4. Start local PostgreSQL with `docker compose up -d postgres` (or use an existing PostgreSQL instance).
 5. Install dependencies with `npm install`.
 6. Apply all ordered schema migrations with `npm run db:migrate`.
-7. Start the API with `npm run dev`.
+7. Run tests with `npm test`.
+8. Start the API with `npm run dev`.
 
 The API defaults to `http://localhost:4000`. The API runtime uses the restricted database account; run migrations through the separate migration credential.
 
