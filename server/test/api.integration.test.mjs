@@ -41,10 +41,10 @@ async function request(path, method = "GET", token, body) {
   return { status: response.status, body: response.status === 204 ? null : await response.json() };
 }
 
-async function uploadDocument(path, token, bytes) {
+async function uploadDocument(path, token, bytes, metadata) {
   const response = await fetch(base + path, {
     method: "POST",
-    headers: { authorization: "Bearer " + token, "content-type": "application/octet-stream" },
+    headers: { authorization: "Bearer " + token, "content-type": "application/octet-stream", "x-document-metadata": JSON.stringify(metadata) },
     body: bytes,
   });
   return { status: response.status, body: response.status === 204 ? null : await response.json() };
@@ -110,7 +110,7 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(savedRequirements.body.requirements.length, 2);
 
   const pdf = Buffer.from("%PDF-1.4\\nFounderOS integration document\\n%%EOF", "utf8");
-  const uploadQuery = new URLSearchParams({
+  const uploadMetadata = {
     name: "Integration Certificate",
     category: "Corporate & Legal",
     documentType: "Certificate",
@@ -118,10 +118,10 @@ test("tenant-scoped business operations, transaction review and invoice settleme
     source: "uploaded_file",
     fileName: "certificate.pdf",
     mimeType: "application/pdf",
-  });
-  const deniedDocumentUpload = await uploadDocument(`/api/businesses/${businessId}/documents?${uploadQuery}`, otherToken, pdf);
+  };
+  const deniedDocumentUpload = await uploadDocument(`/api/businesses/${businessId}/documents`, otherToken, pdf, uploadMetadata);
   assert.equal(deniedDocumentUpload.status, 404, "viewer cannot upload business documents");
-  const documentUpload = await uploadDocument(`/api/businesses/${businessId}/documents?${uploadQuery}`, ownerToken, pdf);
+  const documentUpload = await uploadDocument(`/api/businesses/${businessId}/documents`, ownerToken, pdf, uploadMetadata);
   assert.equal(documentUpload.status, 201);
   const documentId = documentUpload.body.document.id;
   const documents = await request(`/api/businesses/${businessId}/documents`, "GET", ownerToken);
@@ -139,7 +139,7 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(documentVerified.status, 200);
   const nextPdf = Buffer.from("%PDF-1.4\\nUpdated certificate version\\n%%EOF", "utf8");
-  const newVersion = await uploadDocument(`/api/businesses/${businessId}/documents/${documentId}/versions?${new URLSearchParams({fileName:"certificate-v2.pdf",mimeType:"application/pdf"})}`, ownerToken, nextPdf);
+  const newVersion = await uploadDocument(`/api/businesses/${businessId}/documents/${documentId}/versions`, ownerToken, nextPdf, {fileName:"certificate-v2.pdf",mimeType:"application/pdf"});
   assert.equal(newVersion.status, 201);
   const versionList = await request(`/api/businesses/${businessId}/documents/${documentId}/versions`, "GET", ownerToken);
   assert.equal(versionList.body.versions.length, 2);
