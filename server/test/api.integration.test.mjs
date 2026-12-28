@@ -9,7 +9,7 @@ let server;
 
 before(async () => {
   server = spawn(process.execPath, ["dist/server.js"], {
-    env: { ...process.env, PORT: String(port) },
+    env: { ...process.env, PORT: String(port), MIGRATION_DATABASE_URL: "" },
     stdio: ["ignore", "ignore", "inherit"],
   });
   let ready = false;
