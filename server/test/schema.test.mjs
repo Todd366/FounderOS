@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const sql = await readFile(new URL("../migrations/001_initial.sql", import.meta.url), "utf8");
 const controls = await readFile(new URL("../migrations/002_document_versions_and_finance_controls.sql", import.meta.url), "utf8");
+const review = await readFile(new URL("../migrations/003_transaction_review_workflow.sql", import.meta.url), "utf8");
 
 test("business-owned tables carry a business identifier", () => {
   for (const table of ["business_documents", "clients", "projects", "invoices", "financial_transactions", "email_connections", "imported_email_messages", "extracted_transaction_candidates"]) {
@@ -49,4 +50,10 @@ test("audit history rejects update and delete operations", () => {
 test("invoices support line items and separately recorded payments", () => {
   assert.ok(controls.includes("CREATE TABLE IF NOT EXISTS invoice_line_items"));
   assert.ok(controls.includes("CREATE TABLE IF NOT EXISTS invoice_payments"));
+});
+
+test("financial review records require a decision actor and timestamp", () => {
+  assert.ok(review.includes("reviewed_by uuid REFERENCES users(id)"));
+  assert.ok(review.includes("reviewed_at timestamptz"));
+  assert.ok(review.includes("financial_transactions_review_queue_idx"));
 });
