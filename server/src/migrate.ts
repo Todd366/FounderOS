@@ -1,11 +1,11 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pool } from "./db.js";
+import { migrationPool } from "./db.js";
 
 async function main() {
   const directory = fileURLToPath(new URL("../migrations/", import.meta.url));
-  const client = await pool.connect();
+  const client = await migrationPool.connect();
   try {
     await client.query("SELECT pg_advisory_lock($1)", [741902761]);
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -32,7 +32,7 @@ async function main() {
   } finally {
     await client.query("SELECT pg_advisory_unlock($1)", [741902761]).catch(() => undefined);
     client.release();
-    await pool.end();
+    if (migrationPool !== undefined) await migrationPool.end();
   }
 }
 main().catch(error => {
