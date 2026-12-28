@@ -917,7 +917,7 @@ app.post("/api/businesses/:businessId/documents/:documentId/versions", requireAu
   if(!validDocumentBytes(req.body,parsed.data.mimeType))return res.status(415).json({error:"File content does not match an allowed document type"});
   const role=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2",[req.userId,businessId.data]);
   if(!role.rowCount||!["owner","admin","operator"].includes(role.rows[0].role))return res.status(404).json({error:"Document not found"});
-  const scanStatus=await scanDocumentBytes(req.body);
+  const scanStatus=config.DOCUMENT_SCAN_REQUIRED?await scanDocumentBytes(req.body,config.CLAMAV_HOST,config.CLAMAV_PORT):"not_scanned";
   const storageKey=businessId.data+"/"+randomUUID(),digest=createHash("sha256").update(req.body).digest("hex");
   await persistDocumentFile(storageKey,req.body);
   try{
