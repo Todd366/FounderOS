@@ -84,3 +84,11 @@ test("financial review and payment controls respect business roles", () => {
   assert.match(adapter, /Your business role cannot review financial evidence/);
   assert.match(adapter, /Your business role cannot record invoice payments/);
 });
+
+test("Audit Trail workspace shows recent immutable server events to authorized roles", () => {
+  assert.match(html, /data-page="audit"/);
+  assert.match(html, /id="auditEventRows"/);
+  assert.match(adapter, /audit-events\?limit=100/);
+  assert.match(adapter, /window\.renderAuditTrail/);
+  assert.match(adapter, /filter\(b=>\["owner","admin"\]\.includes\(b\.role\)\)/);
+});

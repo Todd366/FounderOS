@@ -271,6 +271,8 @@ th{font-size:10px;color:var(--muted)}
     <button class="active" data-page="dashboard"><span class="nav-icon">◫</span><span>Group Dashboard</span></button>
     <button data-page="businesses"><span class="nav-icon">▦</span><span>My Businesses</span></button>
     <button data-page="team"><span class="nav-icon">♧</span><span>Team & Access</span></button>
+    <div class="nav-label">Governance</div>
+    <button data-page="audit"><span class="nav-icon">≡</span><span>Audit Trail</span></button>
 
     <div class="nav-label">Business Operations</div>
     <button data-page="clients"><span class="nav-icon">♙</span><span>Clients</span></button>
@@ -435,6 +437,36 @@ th{font-size:10px;color:var(--muted)}
     <p class="doc-meta">Sign in with the exact email address the invitation was issued to. The server validates the token, expiry and account email.</p>
     <div class="form-group"><label for="teamAcceptToken">Invitation token</label><input id="teamAcceptToken" autocomplete="off" maxlength="128" placeholder="Paste the invitation token"></div>
     <button class="btn secondary" onclick="acceptTeamInvitation()">Accept invitation</button>
+  </div>
+</section>
+
+<section class="page" id="audit">
+  <div class="heading">
+    <div>
+      <h1>Audit Trail</h1>
+      <p class="subtitle">Append-only server records of business activity, review decisions and administrative changes.</p>
+    </div>
+    <button class="btn secondary" onclick="loadWorkspace()">Refresh records</button>
+  </div>
+  <div class="card">
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="auditBusinessSelect">Business workspace</label>
+        <select id="auditBusinessSelect" onchange="renderAuditTrail()"></select>
+      </div>
+      <div class="form-group">
+        <label>Record coverage</label>
+        <div class="doc-meta">Latest 100 events, newest first. This screen does not edit or delete audit evidence.</div>
+      </div>
+    </div>
+    <div id="auditAccessNotice" class="doc-alert" hidden></div>
+    <div id="auditEventCount" class="doc-meta" style="margin:12px 0"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date / time</th><th>Actor</th><th>Event</th><th>Entity</th><th>Record ID</th><th>Metadata</th></tr></thead>
+        <tbody id="auditEventRows"></tbody>
+      </table>
+    </div>
   </div>
 </section>
 

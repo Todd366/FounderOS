@@ -80,7 +80,7 @@ The API and database ports are bound to localhost in the development compose con
 | GET | `/api/businesses` | List businesses where the user is a member |
 | PATCH | `/api/businesses/:businessId` | Update business profile (owner/admin) |
 | POST | `/api/businesses` | Create a business and owner membership |
-| GET | `/api/businesses/:businessId/audit-events` | Read append-only audit history (owner/admin) |
+| GET | `/api/businesses/:businessId/audit-events` | Read latest 100 append-only audit events (owner/admin; shown in Audit Trail) |
 | GET | `/api/businesses/:businessId/members` | List members (owner/admin) |
 | GET | `/api/businesses/:businessId/invitations` | List active pending invitations (owner/admin) |
 | POST | `/api/businesses/:businessId/invitations` | Create a seven-day invitation; token returned once |

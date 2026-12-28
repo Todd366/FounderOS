@@ -18,7 +18,7 @@
 
 | Gate | Required evidence | Current status |
 |---|---|---|
-| Product UI | Navigation, forms, responsive behavior, accessible controls, error states | Authenticated API adapter connected to core business and founder workspace screens; browser automation, accessibility audit, mobile acceptance and legacy browser-file migration pending |
+| Product UI | Navigation, forms, responsive behavior, accessible controls, error states | Authenticated API adapter connected to core business, founder, team and audit-trail screens; browser automation, accessibility audit, mobile acceptance and legacy browser-file migration pending |
 | Identity | Secure registration/login, session expiry, account disablement | Registration/login, bcrypt password hashing, eight-hour bearer sessions, server-side account-wide session revocation and sessionStorage token handling implemented and integration-tested; MFA, email verification, password recovery and rate-limit hardening pending |
 | Tenant isolation | Membership authorization on every business-scoped operation; adversarial cross-tenant tests | Membership checks cover business, invitation, audit, document, client, project, invoice, payment, transaction, task and event routes; PostgreSQL integration test verifies cross-account denial and viewer write restrictions; full RLS and broader IDOR testing pending |
 | Persistence | PostgreSQL migrations, constraints, backup and restore rehearsal | Twelve ordered migrations; tenant-scoped records, document metadata/version constraints, task/event/preferences, payment evidence uniqueness, restricted runtime identity updates and protected financial/document deletion; CI PostgreSQL dump/restore smoke test passed; production database and file-volume restore rehearsals pending |

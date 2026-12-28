@@ -51,7 +51,7 @@ Only business members can read that business. Resource identifiers are always pa
 
 ### Audit register
 
-- GET /api/businesses/{businessId}/audit-events — read the latest 1–100 audit events; owner/admin only.
+- GET /api/businesses/{businessId}/audit-events — read the latest 1–100 audit events; owner/admin only. The Audit Trail workspace displays the latest 100 events and their actor, entity, timestamp and metadata.
 - Audit events are append-only and include event type, entity, actor, timestamp and metadata.
 
 ### Team membership
