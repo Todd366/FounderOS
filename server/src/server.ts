@@ -670,7 +670,7 @@ app.patch("/api/businesses/:businessId", requireAuth, asyncRoute(async (req, res
       `UPDATE businesses SET name=$1,legal_name=$2,registration_number=$3,currency=$4,country_code=$5,status=$6,
        business_type=$7,legal_structure=$8,email=$9,phone=$10,vat_registered=$11,vat_rate=$12,
        income_tax_rate=$13,updated_at=now()
-       WHERE id=$13 RETURNING id,name,legal_name,registration_number,currency,country_code,status,
+       WHERE id=$14 RETURNING id,name,legal_name,registration_number,currency,country_code,status,
        business_type,legal_structure,email,phone,vat_registered,vat_rate,income_tax_rate`,
       [parsed.data.name,parsed.data.legalName ?? null,parsed.data.registrationNumber ?? null,parsed.data.currency,
        parsed.data.countryCode,parsed.data.status,parsed.data.businessType,parsed.data.legalStructure,parsed.data.email || null,
