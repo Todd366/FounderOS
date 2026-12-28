@@ -192,7 +192,7 @@
     db.businesses=businesses; db.clients=clients; db.projects=projects; db.invoices=invoices; db.expenses=expenses; db.income=income; db.documents=documents; db.documentAudit=documentAudit; db.documentRequirements=documentRequirements;
     db.tasks=taskRows.map(x=>({id:x.id,workspace:x.workspace,businessId:x.business_id,title:x.title,category:x.category,priority:x.priority,date:x.due_date?String(x.due_date).slice(0,10):"",done:x.is_done}));
     db.events=eventRows.map(x=>({id:x.id,businessId:x.business_id,title:x.title,category:x.category,day:x.day_name,start:String(x.starts_at).slice(0,5),end:String(x.ends_at).slice(0,5)}));
-    db.settings={...db.settings,founderName:prefs.founderName||me.display_name||"",defaultCurrency:prefs.defaultCurrency||"BWP",exchangeRate:num(prefs.exchangeRate,13.5)};
+    db.settings={...db.settings,founderName:prefs.founderName||me.display_name||"",defaultCurrency:prefs.defaultCurrency||"BWP",exchangeRate:num(prefs.exchangeRate,0)};
     if(db.selectedBusiness!=="all"&&!businesses.some(x=>x.id===db.selectedBusiness))db.selectedBusiness="all";
     window.render(); window.loadGlobalSettings();
     notifyStatus("Connected · "+businesses.length+" business workspace(s)","success");
@@ -305,18 +305,30 @@
     }
     window.render();
   };
+  window.convert=function(amount,from,to){
+    if(from===to)return Number(amount)||0;
+    const rate=Number(db.settings.exchangeRate);
+    if(!Number.isFinite(rate)||rate<=0)return null;
+    return from==="BWP"?Number(amount)/rate:Number(amount)*rate;
+  };
+  window.money=function(amount,currency){
+    if(amount===null||amount===undefined||!Number.isFinite(Number(amount)))return "FX rate required";
+    const symbol=currency==="USD"?"$":"P";
+    return symbol+Number(amount||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  };
   window.getBusinessTotals=function(id){
     const c=window.selectedCurrency(),inv=db.invoices.filter(x=>x.businessId===id),exp=db.expenses.filter(x=>x.businessId===id&&x.verificationStatus==="verified");
     const linked=new Set(inv.flatMap(x=>x.evidenceTransactionIds||[]));
-    const invoiceReceipts=inv.reduce((a,x)=>a+window.convert(x.paidAmount||0,x.currency||"BWP",c),0);
-    const otherIncome=(db.income||[]).filter(x=>x.businessId===id&&x.verificationStatus==="verified"&&!linked.has(x.id)).reduce((a,x)=>a+window.convert(x.amount,x.currency||"BWP",c),0);
-    const revenue=invoiceReceipts+otherIncome;
-    const costs=exp.filter(x=>x.type==="Business Expense").reduce((a,x)=>a+window.convert(x.amount,x.currency||"BWP",c),0);
-    const drawings=exp.filter(x=>x.type==="Owner Drawing").reduce((a,x)=>a+window.convert(x.amount,x.currency||"BWP",c),0);
-    const outstanding=inv.filter(x=>x.status!=="Paid").reduce((a,x)=>a+window.convert((x.totalAmount||x.amount)-(x.paidAmount||0),x.currency||"BWP",c),0);
-    const vat=inv.filter(x=>x.status==="Paid"&&x.vat==="yes").reduce((a,x)=>a+window.convert(x.taxAmount||0,x.currency||"BWP",c),0);
-    const rate=Number(db.businesses.find(x=>x.id===id)?.taxRate||0)/100;
-    return {revenue,costs,drawings,outstanding,vat,incomeReserve:revenue*rate,profit:revenue-costs};
+    const sumConverted=(rows,amountOf)=>{let total=0,missing=false;for(const row of rows){const value=window.convert(amountOf(row),row.currency||"BWP",c);if(value===null)missing=true;else total+=value;}return missing?null:total;};
+    const invoiceReceipts=sumConverted(inv,x=>x.paidAmount||0);
+    const otherIncome=sumConverted((db.income||[]).filter(x=>x.businessId===id&&x.verificationStatus==="verified"&&!linked.has(x.id)),x=>x.amount);
+    const revenue=invoiceReceipts===null||otherIncome===null?null:invoiceReceipts+otherIncome;
+    const costs=sumConverted(exp.filter(x=>x.type==="Business Expense"),x=>x.amount);
+    const drawings=sumConverted(exp.filter(x=>x.type==="Owner Drawing"),x=>x.amount);
+    const outstanding=sumConverted(inv.filter(x=>x.status!=="Paid"),x=>(x.totalAmount||x.amount)-(x.paidAmount||0));
+    const vat=sumConverted(inv.filter(x=>x.status==="Paid"&&x.vat==="yes"),x=>x.taxAmount||0);
+    const taxRate=Number(db.businesses.find(x=>x.id===id)?.taxRate||0)/100;
+    return {revenue,costs,drawings,outstanding,vat,incomeReserve:revenue===null?null:revenue*taxRate,profit:revenue===null||costs===null?null:revenue-costs};
   };
   window.renderExpenses=function(){
     const rows=db.expenses.concat((db.income||[]).map(x=>({...x,type:"Business Income"})));
@@ -368,9 +380,10 @@
   };
   window.deleteFounderEvent=async function(id){if(!confirm("Remove this calendar event?"))return;try{await api("/api/events/"+encodeURIComponent(id),{method:"DELETE"});await loadWorkspace();}catch(err){notify(err.message);}};
   window.saveGlobalSettings=async function(){
-    const body={founderName:$("#founderName").value.trim(),defaultCurrency:$("#defaultCurrency").value,exchangeRate:num($("#exchangeRate").value)};
-    if(body.exchangeRate<=0)return notify("Enter a valid exchange rate.");
-    try{await api("/api/preferences",{method:"PUT",body});db.settings=body;notify("Preferences saved to your account.");}catch(err){notify(err.message);}
+    const raw=$("#exchangeRate").value.trim();
+    const body={founderName:$("#founderName").value.trim(),defaultCurrency:$("#defaultCurrency").value};
+    if(raw!==""){const rate=num(raw);if(rate<=0)return notify("Enter a valid positive exchange rate or leave it blank.");body.exchangeRate=rate;}
+    try{await api("/api/preferences",{method:"PUT",body});db.settings={...db.settings,...body,exchangeRate:body.exchangeRate??0};window.render();notify("Preferences saved to your account.");}catch(err){notify(err.message);}
   };
   window.downloadDocument=function(id){downloadDocumentFile(id).catch(err=>notify(err.message));};
   window.viewDocumentVersions=function(id){
