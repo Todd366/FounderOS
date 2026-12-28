@@ -200,8 +200,72 @@
   function values(form){return Object.fromEntries(new FormData(form).entries());}
   function businessPayload(x){return {name:x.name.trim(),legalName:x.name,registrationNumber:x.registration||"",currency:x.currency||"BWP",countryCode:"BW",status:(x.status||"Active").toLowerCase(),businessType:x.type||"Other",legalStructure:x.legal||"Other",email:x.email||"",phone:x.phone||"",vatRegistered:x.vatRegistered==="yes",vatRate:num(x.vatRate,14),incomeTaxRate:num(x.taxRate,10)};}
   function contactPayload(v){const t=(v||"").trim();return {email:t.includes("@")?t:undefined,phone:t&&!t.includes("@")?t:undefined,contactLabel:t};}
+  function documentPayload(x) {
+    const sourceMap={"Uploaded file":"uploaded_file","Email evidence":"email_evidence","Generated report":"generated_report","Other":"other"};
+    const extractionMap={"Pending review":"pending_review","Extracted":"extracted","Verified":"verified","Rejected":"rejected","Failed":"failed"};
+    return {
+      name:x.name,category:x.category,documentType:x.type,
+      issueDate:x.issueDate||undefined,expiryDate:x.expiryDate||undefined,
+      issuingAuthority:x.issuingAuthority||undefined,status:(x.status||"Active").toLowerCase(),
+      source:sourceMap[x.source]||"uploaded_file",
+      sourceProvider:x.sourceProvider?x.sourceProvider.toLowerCase():undefined,
+      extractionStatus:extractionMap[x.extractionStatus]||undefined,
+      sourceMessageId:x.sourceMessageId||undefined,sourceEmailLink:x.sourceEmailLink||undefined,
+      notes:x.notes||undefined
+    };
+  }
+  function fileMime(file) {
+    if(file.type)return file.type;
+    const name=file.name.toLowerCase();
+    if(name.endsWith(".pdf"))return "application/pdf";
+    if(name.endsWith(".png"))return "image/png";
+    if(name.endsWith(".jpg")||name.endsWith(".jpeg"))return "image/jpeg";
+    if(name.endsWith(".webp"))return "image/webp";
+    if(name.endsWith(".csv"))return "text/csv";
+    if(name.endsWith(".txt"))return "text/plain";
+    return "application/octet-stream";
+  }
+  function documentQuery(payload,file) {
+    const values={...payload,fileName:file.name,mimeType:fileMime(file)};
+    const params=new URLSearchParams();
+    Object.entries(values).forEach(([key,value])=>{if(value!==undefined&&value!==null&&value!=="")params.set(key,String(value));});
+    return params.toString();
+  }
+  async function uploadDocumentVersion(businessId,documentId,file) {
+    const mimeType=fileMime(file);
+    const params=new URLSearchParams({fileName:file.name,mimeType});
+    return api("/api/businesses/"+encodeURIComponent(businessId)+"/documents/"+encodeURIComponent(documentId)+"/versions?"+params.toString(),{method:"POST",body:file,raw:true});
+  }
+  async function saveDocumentForm(form) {
+    const x=values(form),file=form.elements.file.files[0],payload=documentPayload(x);
+    if(!db.businesses.some(b=>b.id===x.businessId))throw new Error("Select a valid business.");
+    if(x.id) {
+      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/documents/"+encodeURIComponent(x.id),{method:"PATCH",body:payload});
+      if(file)await uploadDocumentVersion(x.businessId,x.id,file);
+    } else {
+      if(!file)throw new Error("Select the original document file.");
+      const query=documentQuery(payload,file);
+      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/documents?"+query,{method:"POST",body:file,raw:true});
+    }
+    form.reset();form.elements.file.required=true;window.closeModals();
+    $("#documentModal h3").textContent="Register Business Document";
+    await loadWorkspace();notify(x.id?"Document details saved.":"Document uploaded to the private business library.");
+  }
+  async function downloadDocumentFile(id,version) {
+    const doc=db.documents.find(x=>x.id===id);if(!doc)return;
+    const path="/api/businesses/"+encodeURIComponent(doc.businessId)+"/documents/"+encodeURIComponent(id)+"/download"+(version?"?version="+encodeURIComponent(version):"");
+    let response;
+    try{response=await fetch(base()+path,{headers:{Authorization:"Bearer "+token},cache:"no-store",credentials:"omit"});}
+    catch{throw new Error("Document service is unreachable.");}
+    if(response.status===401){signOut("Your session expired. Sign in again.");throw new Error("Session expired.");}
+    if(!response.ok){const error=await response.json().catch(()=>({}));throw new Error(error.error||"Unable to download document.");}
+    const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download=version?(doc.versions||[]).find(v=>Number(v.version)===Number(version))?.fileName||doc.fileName:doc.fileName||"document";
+    link.click();URL.revokeObjectURL(url);
+  }
   async function saveForm(form) {
     const x=values(form);
+    if(form.id==="documentForm"){await saveDocumentForm(form);return;}
     if(form.id==="businessForm"){const body=businessPayload(x);await api(x.id?"/api/businesses/"+encodeURIComponent(x.id):"/api/businesses",{method:x.id?"PATCH":"POST",body});}
     else if(form.id==="clientForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/clients",{method:"POST",body:{name:x.name,...contactPayload(x.contact),relationship:x.project||""}});}
     else if(form.id==="projectForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/projects",{method:"POST",body:{name:x.name,clientLabel:x.client||"",status:({"Planning":"planning","Active":"active","On Hold":"on_hold","Completed":"completed"})[x.status]||"planning",dueDate:x.deadline||undefined}});}
@@ -222,7 +286,7 @@
   }
   document.addEventListener("submit",e=>{
     const form=e.target;
-    if(!(form instanceof HTMLFormElement)||!["businessForm","clientForm","projectForm","invoiceForm","expenseForm","taskForm","eventForm"].includes(form.id))return;
+    if(!(form instanceof HTMLFormElement)||!["businessForm","clientForm","projectForm","invoiceForm","expenseForm","taskForm","eventForm","documentForm"].includes(form.id))return;
     e.preventDefault();e.stopImmediatePropagation();if(busy)return;busy=true;
     const button=form.querySelector("button[type=submit],button:not([type])");
     if(button){button.disabled=true;button.dataset.old=button.textContent;button.textContent="Saving…";}
@@ -307,6 +371,41 @@
     const body={founderName:$("#founderName").value.trim(),defaultCurrency:$("#defaultCurrency").value,exchangeRate:num($("#exchangeRate").value)};
     if(body.exchangeRate<=0)return notify("Enter a valid exchange rate.");
     try{await api("/api/preferences",{method:"PUT",body});db.settings=body;notify("Preferences saved to your account.");}catch(err){notify(err.message);}
+  };
+  window.downloadDocument=function(id){downloadDocumentFile(id).catch(err=>notify(err.message));};
+  window.viewDocumentVersions=function(id){
+    const doc=db.documents.find(x=>x.id===id);if(!doc)return;
+    const versions=doc.versions||[];
+    const list=versions.map(v=>"v"+v.version+" — "+v.fileName+" — "+new Date(v.uploadedAt).toLocaleString()).join("\\n");
+    const choice=prompt("Stored versions for "+doc.name+":\\n"+list+"\\n\\nEnter a version number to download it, or Cancel.");
+    if(choice===null||choice.trim()==="")return;
+    if(!versions.some(v=>String(v.version)===choice.trim()))return notify("That version number does not exist.");
+    downloadDocumentFile(id,Number(choice)).catch(err=>notify(err.message));
+  };
+  window.addDocumentVersion=async function(input){
+    const id=input.dataset.documentId,file=input.files&&input.files[0];if(!id||!file)return;
+    const doc=db.documents.find(x=>x.id===id);if(!doc)return;
+    try{await uploadDocumentVersion(doc.businessId,id,file);await loadWorkspace();notify("New version uploaded. Verification has been reset.");}
+    catch(err){notify(err.message);}
+  };
+  window.removeDocument=async function(id){
+    const doc=db.documents.find(x=>x.id===id);if(!doc||!confirm("Archive this document? Its versions and audit history will be retained."))return;
+    try{await api("/api/businesses/"+encodeURIComponent(doc.businessId)+"/documents/"+encodeURIComponent(id),{method:"DELETE"});await loadWorkspace();notify("Document archived; evidence retained.");}
+    catch(err){notify(err.message);}
+  };
+  window.verifyDocument=async function(id,decision){
+    const doc=db.documents.find(x=>x.id===id);if(!doc)return;
+    const note=prompt("Record the verification basis (minimum 5 characters):");if(note===null)return;
+    if(note.trim().length<5)return notify("A meaningful verification note is required.");
+    try{await api("/api/businesses/"+encodeURIComponent(doc.businessId)+"/documents/"+encodeURIComponent(id)+"/verification",{method:"PATCH",body:{decision,note:note.trim()}});await loadWorkspace();notify("Document "+decision+".");}
+    catch(err){notify(err.message);}
+  };
+  window.saveDocumentRequirements=async function(){
+    const id=window.currentBusinessId();
+    if(!id)return notify("Select one business to configure its requirements.");
+    const requirements=[...document.querySelectorAll("#docRequirements input[type=checkbox]:checked")].map(x=>x.value);
+    try{await api("/api/businesses/"+encodeURIComponent(id)+"/document-requirements",{method:"PUT",body:{requirements}});await loadWorkspace();notify("Document requirements saved to the business workspace.");}
+    catch(err){notify(err.message);}
   };
   window.resetData=function(){notify("Remote records are not erased from this screen. Use approved retention and account-administration procedures.");};
   document.addEventListener("submit",event=>{
