@@ -88,6 +88,9 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(invitation.status, 201);
   assert.equal(typeof invitation.body.inviteToken, "string");
+  const pendingInvitations = await request(`/api/businesses/${businessId}/invitations`, "GET", ownerToken);
+  assert.equal(pendingInvitations.status, 200);
+  assert.equal(pendingInvitations.body.invitations.length, 1);
   const duplicateInvitation = await request(`/api/businesses/${businessId}/invitations`, "POST", ownerToken, {
     email: otherEmail,
     role: "viewer",
