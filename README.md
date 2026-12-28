@@ -123,3 +123,13 @@ Send authenticated requests with `Authorization: Bearer <token>`. Transaction en
 ## Production release
 
 Do not treat a successful local start as production approval. Complete the release gates in [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md), including provider OAuth, managed/off-site storage backups, production database and file-volume restore rehearsals, monitoring, privacy/legal review, and independent security testing.
+\n## Documentation
+
+- [API reference](docs/API_REFERENCE.md)
+- [Security model](docs/SECURITY_MODEL.md)
+- [Access-control matrix](docs/ACCESS_CONTROL_MATRIX.md)
+- [Data governance and privacy framework](docs/DATA_GOVERNANCE.md)
+- [Financial control policy](docs/FINANCIAL_CONTROL_POLICY.md)
+- [Operations runbook](docs/OPERATIONS_RUNBOOK.md)
+- [Production readiness register](docs/PRODUCTION_READINESS.md)
+- [Production go-live checklist](docs/PRODUCTION_GO_LIVE_CHECKLIST.md)
