@@ -21,6 +21,12 @@ CREATE TABLE IF NOT EXISTS business_document_versions (
 ALTER TABLE business_documents
   ADD COLUMN IF NOT EXISTS current_version_id uuid;
 
+ALTER TABLE business_documents
+  ADD CONSTRAINT business_documents_current_version_fk
+  FOREIGN KEY (business_id,id,current_version_id)
+  REFERENCES business_document_versions(business_id,document_id,id)
+  DEFERRABLE INITIALLY DEFERRED;
+
 CREATE TABLE IF NOT EXISTS invoice_line_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   invoice_id uuid NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
