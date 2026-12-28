@@ -196,7 +196,7 @@
     db.events=eventRows.map(x=>({id:x.id,businessId:x.business_id,title:x.title,category:x.category,day:x.day_name,start:String(x.starts_at).slice(0,5),end:String(x.ends_at).slice(0,5)}));
     db.settings={...db.settings,founderName:prefs.founderName||me.display_name||"",defaultCurrency:prefs.defaultCurrency||"BWP",exchangeRate:num(prefs.exchangeRate,0)};
     if(db.selectedBusiness!=="all"&&!businesses.some(x=>x.id===db.selectedBusiness))db.selectedBusiness="all";
-    window.render(); window.loadGlobalSettings();
+    window.render(); if(window.renderTeam)window.renderTeam(); window.loadGlobalSettings();
     notifyStatus("Connected · "+businesses.length+" business workspace(s)","success");
   }
   function values(form){return Object.fromEntries(new FormData(form).entries());}
