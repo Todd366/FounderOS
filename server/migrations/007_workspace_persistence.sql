@@ -1,4 +1,9 @@
 ALTER TABLE businesses
+  DROP CONSTRAINT IF EXISTS businesses_status_check;
+ALTER TABLE businesses
+  ADD CONSTRAINT businesses_status_check CHECK (status IN ('active','planning','paused','closed'));
+
+ALTER TABLE businesses
   ADD COLUMN IF NOT EXISTS business_type varchar(100) NOT NULL DEFAULT 'Other',
   ADD COLUMN IF NOT EXISTS legal_structure varchar(80) NOT NULL DEFAULT 'Other',
   ADD COLUMN IF NOT EXISTS email varchar(254),
@@ -60,3 +65,7 @@ CREATE TABLE IF NOT EXISTS user_preferences (
   preferences jsonb NOT NULL DEFAULT '{}'::jsonb,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS invoice_payments_one_evidence_use
+  ON invoice_payments(evidence_transaction_id)
+  WHERE evidence_transaction_id IS NOT NULL;
