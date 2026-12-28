@@ -41,6 +41,15 @@ async function request(path, method = "GET", token, body) {
   return { status: response.status, body: await response.json() };
 }
 
+async function uploadDocument(path, token, bytes) {
+  const response = await fetch(base + path, {
+    method: "POST",
+    headers: { authorization: "Bearer " + token, "content-type": "application/octet-stream" },
+    body: bytes,
+  });
+  return { status: response.status, body: response.status === 204 ? null : await response.json() };
+}
+
 test("tenant-scoped business operations, transaction review and invoice settlement", async () => {
   const suffix = randomUUID();
   const first = await request("/api/auth/register", "POST", undefined, {
@@ -93,6 +102,55 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(businessUpdate.status, 200);
   assert.equal(businessUpdate.body.business.phone, "+26771111111");
+  const requirements = await request(`/api/businesses/${businessId}/document-requirements`, "PUT", ownerToken, {
+    requirements: ["Certificate of incorporation", "Tax registration certificate"],
+  });
+  assert.equal(requirements.status, 200);
+  const savedRequirements = await request(`/api/businesses/${businessId}/document-requirements`, "GET", ownerToken);
+  assert.equal(savedRequirements.body.requirements.length, 2);
+
+  const pdf = Buffer.from("%PDF-1.4\\nFounderOS integration document\\n%%EOF", "utf8");
+  const uploadQuery = new URLSearchParams({
+    name: "Integration Certificate",
+    category: "Corporate & Legal",
+    documentType: "Certificate",
+    status: "active",
+    source: "uploaded_file",
+    fileName: "certificate.pdf",
+    mimeType: "application/pdf",
+  });
+  const deniedDocumentUpload = await uploadDocument(`/api/businesses/${businessId}/documents?${uploadQuery}`, otherToken, pdf);
+  assert.equal(deniedDocumentUpload.status, 404, "viewer cannot upload business documents");
+  const documentUpload = await uploadDocument(`/api/businesses/${businessId}/documents?${uploadQuery}`, ownerToken, pdf);
+  assert.equal(documentUpload.status, 201);
+  const documentId = documentUpload.body.document.id;
+  const documents = await request(`/api/businesses/${businessId}/documents`, "GET", ownerToken);
+  assert.equal(documents.status, 200);
+  assert.equal(documents.body.documents[0].verification_status, "unverified");
+  assert.equal(documents.body.documents[0].current_version, 1);
+  const documentDownload = await fetch(base + `/api/businesses/${businessId}/documents/${documentId}/download`, {
+    headers: { authorization: "Bearer " + ownerToken },
+  });
+  assert.equal(documentDownload.status, 200);
+  assert.equal(Buffer.from(await documentDownload.arrayBuffer()).toString("utf8"), pdf.toString("utf8"));
+  const documentVerified = await request(`/api/businesses/${businessId}/documents/${documentId}/verification`, "PATCH", ownerToken, {
+    decision: "verified",
+    note: "Checked against the signed original certificate.",
+  });
+  assert.equal(documentVerified.status, 200);
+  const nextPdf = Buffer.from("%PDF-1.4\\nUpdated certificate version\\n%%EOF", "utf8");
+  const newVersion = await uploadDocument(`/api/businesses/${businessId}/documents/${documentId}/versions?${new URLSearchParams({fileName:"certificate-v2.pdf",mimeType:"application/pdf"})}`, ownerToken, nextPdf);
+  assert.equal(newVersion.status, 201);
+  const versionList = await request(`/api/businesses/${businessId}/documents/${documentId}/versions`, "GET", ownerToken);
+  assert.equal(versionList.body.versions.length, 2);
+  const afterVersion = await request(`/api/businesses/${businessId}/documents`, "GET", ownerToken);
+  assert.equal(afterVersion.body.documents[0].verification_status, "unverified", "a new version resets verification");
+  const archiveDocument = await request(`/api/businesses/${businessId}/documents/${documentId}`, "DELETE", ownerToken);
+  assert.equal(archiveDocument.status, 204);
+  const archivedDownload = await fetch(base + `/api/businesses/${businessId}/documents/${documentId}/download`, {
+    headers: { authorization: "Bearer " + ownerToken },
+  });
+  assert.equal(archivedDownload.status, 200, "archiving preserves evidence retrieval");
 
   const otherBusiness = await request("/api/businesses", "POST", otherToken, {
     name: "Isolated Business " + suffix,
