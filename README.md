@@ -43,7 +43,7 @@ These components are a foundation, not a complete security or compliance certifi
 6. Apply all ordered schema migrations with `npm run db:migrate`.
 7. Start the API with `npm run dev`.
 
-The API defaults to `http://localhost:4000`.
+The API defaults to `http://localhost:4000`. The API runtime uses the restricted database account; run migrations through the separate migration credential.
 
 ### Run the API in Docker
 
