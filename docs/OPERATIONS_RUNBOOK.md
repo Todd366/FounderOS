@@ -29,6 +29,8 @@ pg_dump --format=custom --no-owner "$DATABASE_URL" > "founderos-$(date -u +%Y%m%
 
 Store backups encrypted, access-controlled and outside the production database account. Define retention only after legal, contractual and operational review.
 
+CI now performs a PostgreSQL custom-format dump and restores it into a separate database as a repeatable migration/backup smoke test. This does not replace a production restore rehearsal, RPO/RTO measurement or off-site backup validation.
+
 Restore rehearsals must use a separate empty database:
 
 ~~~bash
