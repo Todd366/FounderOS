@@ -132,7 +132,7 @@
   const num = (v, fallback) => Number.isFinite(Number(v)) ? Number(v) : (fallback || 0);
   function centsOf(value) {
     const raw = String(value ?? "").trim();
-    if (!/^\\d{1,16}(?:\\.\\d{1,2})?$/.test(raw)) throw new Error("Enter a valid amount with no more than two decimal places.");
+    if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(raw)) throw new Error("Enter a valid amount with no more than two decimal places.");
     const parts = raw.split(".");
     return BigInt(parts[0]) * 100n + BigInt((parts[1] || "").padEnd(2, "0"));
   }
@@ -146,7 +146,7 @@
   }
   function taxForAmount(amount, rate) {
     const raw = String(rate ?? "0");
-    if (!/^\\d{1,3}(?:\\.\\d{1,4})?$/.test(raw)) throw new Error("Invalid tax rate.");
+    if (!/^\d{1,3}(?:\.\d{1,4})?$/.test(raw)) throw new Error("Invalid tax rate.");
     const parts = raw.split(".");
     const scaledRate = BigInt(parts[0]) * 10000n + BigInt((parts[1] || "").padEnd(4, "0"));
     return decimalOfCents((centsOf(amount) * scaledRate + 500000n) / 1000000n);
