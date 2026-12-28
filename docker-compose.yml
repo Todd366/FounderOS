@@ -18,6 +18,18 @@ services:
       timeout: 5s
       retries: 5
 
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes:
+      - founderos_clamav_db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping=1 --wait"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+
   migrate:
     build:
       context: .
@@ -49,6 +61,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      clamav:
+        condition: service_healthy
     ports:
       - "127.0.0.1:4000:4000"
     healthcheck:
@@ -61,3 +75,4 @@ services:
 volumes:
   founderos_pg:
   founderos_documents:
+  founderos_clamav_db:
