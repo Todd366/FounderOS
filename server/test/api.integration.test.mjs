@@ -265,17 +265,31 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(firstPayment.status, 201);
   assert.equal(firstPayment.body.invoiceStatus, "partially_paid");
 
+  const overpaymentEvidence = await request(`/api/businesses/${businessId}/transactions`, "POST", ownerToken, {
+    transactionType: "income", amount: "90.00", currency: "BWP", occurredOn: "2026-12-27", description: "Overpayment evidence",
+  });
+  assert.equal(overpaymentEvidence.status, 201);
+  const overpaymentReview = await request(`/api/businesses/${businessId}/transactions/${overpaymentEvidence.body.transaction.id}/review`, "PATCH", ownerToken, { decision: "verified" });
+  assert.equal(overpaymentReview.status, 200);
   const overpayment = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/payments`, "POST", ownerToken, {
     amount: "90.00",
     currency: "BWP",
     paidOn: "2026-12-27",
+    evidenceTransactionId: overpaymentEvidence.body.transaction.id,
   });
   assert.equal(overpayment.status, 409, "payments cannot exceed the invoice balance");
 
+  const finalEvidence = await request(`/api/businesses/${businessId}/transactions`, "POST", ownerToken, {
+    transactionType: "income", amount: "89.00", currency: "BWP", occurredOn: "2026-12-27", description: "Final invoice settlement evidence",
+  });
+  assert.equal(finalEvidence.status, 201);
+  const finalReview = await request(`/api/businesses/${businessId}/transactions/${finalEvidence.body.transaction.id}/review`, "PATCH", ownerToken, { decision: "verified" });
+  assert.equal(finalReview.status, 200);
   const finalPayment = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/payments`, "POST", ownerToken, {
     amount: "89.00",
     currency: "BWP",
     paidOn: "2026-12-27",
+    evidenceTransactionId: finalEvidence.body.transaction.id,
   });
   assert.equal(finalPayment.status, 201);
   assert.equal(finalPayment.body.invoiceStatus, "paid");
