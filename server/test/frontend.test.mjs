@@ -58,7 +58,7 @@ test("Team workspace exposes invitation creation, secure delivery, revocation an
   assert.match(html, /data-page="team"/);
   assert.match(html, /id="team"/);
   assert.match(html, /Create invitation/);
-  assert.match(html, /manual secure channel/);
+  assert.match(html, /deliver it manually/);
   assert.match(adapter, /createTeamInvitation/);
   assert.match(adapter, /revokeTeamInvitation/);
   assert.match(adapter, /acceptTeamInvitation/);
