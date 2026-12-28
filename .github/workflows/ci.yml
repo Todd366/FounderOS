@@ -41,7 +41,7 @@ jobs:
         with:
           node-version: 24
       - run: npm install
-      - run: node server/test/bootstrap-db.mjs
+      - run: node server/scripts/bootstrap-test-db.mjs
       - run: npm audit --json > /tmp/founderos-audit.json || true
       - run: node -e "const a=require('/tmp/founderos-audit.json'); console.log(JSON.stringify(a.vulnerabilities || {}, null, 2))"
       - run: npm audit --audit-level=high
