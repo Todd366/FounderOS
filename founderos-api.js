@@ -179,7 +179,7 @@
         extractionStatus:({pending_review:"Pending review",extracted:"Extracted",verified:"Verified",rejected:"Rejected",failed:"Failed"})[x.extraction_status]||"",
         sourceMessageId:x.source_message_id||"",sourceEmailLink:x.source_email_link||"",notes:x.notes||"",
         fileName:x.original_file_name||"",mimeType:x.mime_type||"",fileSize:num(x.byte_size,0),
-        currentVersion:num(x.current_version,1),versions:x.versions||[],createdAt:x.created_at,updatedAt:x.updated_at
+        currentVersion:num(x.current_version,1),versions:x.versions||[],scanStatus:x.scan_status||"not_scanned",scannedAt:x.scanned_at||null,scanEngine:x.scan_engine||null,createdAt:x.created_at,updatedAt:x.updated_at
       }));
       documentRequirements[b.id]=r[5].requirements||[];
       (r[6].events||[]).filter(x=>x.entity_type==="business_document"||String(x.event_type).startsWith("document.")).forEach(x=>documentAudit.push({
