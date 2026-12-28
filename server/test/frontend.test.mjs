@@ -63,3 +63,9 @@ test("Team workspace exposes invitation creation, secure delivery, revocation an
   assert.match(adapter, /revokeTeamInvitation/);
   assert.match(adapter, /acceptTeamInvitation/);
 });
+
+test("authentication binds once and sign-out revokes server sessions", () => {
+  const submitBindings = adapter.match(/\$\("#founderosAuthForm"\)\.addEventListener\("submit"/g) || [];
+  assert.equal(submitBindings.length, 1, "the authentication form must not submit twice");
+  assert.match(adapter, /\/api\/auth\/logout/);
+});

@@ -6,13 +6,13 @@
 
 ## Authentication
 
-Registration and login return an eight-hour signed bearer token. Send it on protected requests:
+Registration and login return an eight-hour signed bearer token containing the account's current session version. The API checks that version against PostgreSQL on every authenticated request. Signing out increments the account version and immediately invalidates all previously issued sessions. Send the token on protected requests:
 
 ~~~http
 Authorization: Bearer <token>
 ~~~
 
-Tokens are checked for signature, issuer, audience, expiry and active account status. A disabled account is rejected. Session refresh, explicit revocation, MFA, verified email and account recovery are not implemented yet.
+Tokens are checked for signature, issuer, audience, expiry, active account status and the current per-account session version. POST /api/auth/logout increments that version and revokes every previously issued session for the account. Refresh-token rotation, MFA, verified email and account recovery are not implemented yet.
 
 ## Role model
 
@@ -40,6 +40,7 @@ Only business members can read that business. Resource identifiers are always pa
 - POST /api/auth/login
   - Body: { "email": "owner@example.test", "password": "..." }
 - GET /api/auth/me
+- POST /api/auth/logout — revoke every active bearer session for the signed-in account. A new login issues a token with the new session version.
 
 ### Businesses
 

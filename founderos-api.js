@@ -74,7 +74,16 @@
     $("#founderosApiBase").value = base();
     $("#founderosModeLogin").addEventListener("click", () => setMode("login"));
     $("#founderosModeRegister").addEventListener("click", () => setMode("register"));
-    $("#founderosSignOut").addEventListener("click", () => signOut());
+    $("#founderosSignOut").addEventListener("click", async () => {
+      if (!token) return signOut();
+      try {
+        await api("/api/auth/logout", { method: "POST" });
+        signOut("You have signed out. All active sessions for this account have been revoked.");
+      } catch (error) {
+        signOut("Signed out on this device. Server-side revocation could not be confirmed; use account security controls if this was a suspected compromise.");
+        notifyStatus("Server-side sign-out unconfirmed", "pending");
+      }
+    });
     $("#founderosAuthForm").addEventListener("submit", async event => {
       event.preventDefault();
       if (busy) return;
@@ -112,23 +121,6 @@
       try { localDocuments = JSON.parse(localStorage.getItem(LOCAL_DOCS_KEY) || "{}"); } catch {}
       const url = URL.createObjectURL(new Blob([JSON.stringify({legacyBrowserData:old,localDocumentMetadata:localDocuments},null,2)],{type:"application/json"}));
       const a = document.createElement("a"); a.href = url; a.download = "founderos-browser-local-backup.json"; a.click(); URL.revokeObjectURL(url);
-    });
-    $("#founderosAuthForm").addEventListener("submit", async e => {
-      e.preventDefault(); if (busy) return; busy = true;
-      const button = $("#founderosAuthSubmit"); button.disabled = true; button.textContent = "Connecting…";
-      try {
-        localStorage.setItem(API_KEY, validateBase($("#founderosApiBase").value.trim()));
-        const mode = e.currentTarget.dataset.mode;
-        const body = { email:$("#founderosEmail").value.trim(), password:$("#founderosPassword").value };
-        if (mode === "register") body.displayName = $("#founderosDisplayName").value.trim();
-        const result = await api(mode === "register" ? "/api/auth/register" : "/api/auth/login", {method:"POST",body,auth:false});
-        token = result.token; sessionStorage.setItem(TOKEN_KEY,token);
-        $("#founderosUserLabel").textContent = result.user.display_name || result.user.email;
-        gate(false); await loadWorkspace(); $("#founderosPassword").value = "";
-      } catch (err) {
-        token = ""; sessionStorage.removeItem(TOKEN_KEY);
-        gate(true, err.message); $("#founderosAuthMessage").textContent = err.message;
-      } finally { busy = false; button.disabled = false; button.textContent = e.currentTarget.dataset.mode === "register" ? "Create account" : "Sign in"; }
     });
   }
   const num = (v, fallback) => Number.isFinite(Number(v)) ? Number(v) : (fallback || 0);

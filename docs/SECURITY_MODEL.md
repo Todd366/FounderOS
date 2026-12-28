@@ -13,7 +13,7 @@
 - Helmet security headers; explicit CORS origin; JSON body size limit.
 - Rate limiting on general API traffic and stricter authentication endpoints.
 - Password hashing using bcrypt cost 12.
-- JWT bearer sessions with issuer, audience and eight-hour expiry; the browser keeps the token in sessionStorage rather than persistent localStorage.
+- JWT bearer sessions with issuer, audience, eight-hour expiry and a database-backed session version; sign-out revokes all active sessions for the account. The browser keeps the token in sessionStorage rather than persistent localStorage.
 - Environment validation; no default production signing key.
 - Parameterized SQL and membership-scoped business operations.
 - Separate PostgreSQL runtime and migration credentials in the Docker setup; the runtime role has no schema-creation privileges and cannot update/delete audit events or access the migration ledger.
@@ -25,7 +25,7 @@
 
 ## Required before production
 
-- Add MFA or passkeys, refresh-session rotation, session revocation, account recovery and verified email.
+- Add MFA or passkeys, refresh-session rotation, account recovery and verified email.
 - Replace manual invitation token delivery with a controlled email workflow only after domain ownership, provider scopes and delivery security are configured.
 - Continue tightening table-level runtime grants and add PostgreSQL row-level security as defense in depth; test cross-business IDOR attempts.
 - Add database row-level security as defense in depth and ensure connection-pool context cannot leak between requests.

@@ -52,7 +52,7 @@ The static frontend can be hosted separately from the API. No production API hos
 
 ## 5. Post-deployment acceptance
 
-- Register a controlled test account and verify sign-in/sign-out.
+- Register a controlled test account; verify sign-in, server-side sign-out, revocation of a second concurrent session, and successful fresh login.
 - Create two test businesses and verify cross-business access isolation.
 - Test each membership role, invitation acceptance, mismatch and revocation.
 - Create a test client, project, invoice and financial transaction.

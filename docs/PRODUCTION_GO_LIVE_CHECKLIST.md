@@ -19,7 +19,7 @@ A release is **NO-GO** while any mandatory control is incomplete, untested or la
 ## 2. Identity and security
 
 - [ ] MFA and secure account recovery implemented.
-- [ ] Email verification and explicit session revocation implemented.
+- [ ] Server-side session revocation is integration-tested; email verification remains outstanding.
 - [ ] Production session model approved; browser token exposure and XSS risks addressed.
 - [ ] Strict Content Security Policy and security headers deployed.
 - [ ] PostgreSQL row-level security implemented and tested as defense in depth.

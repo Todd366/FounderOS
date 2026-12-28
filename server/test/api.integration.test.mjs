@@ -440,6 +440,9 @@ test("tenant-scoped business operations, transaction review and invoice settleme
 
   const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   try {
+    const userSession = await db.query("SELECT session_version FROM users WHERE id=$1", [first.body.user.id]);
+    assert.equal(userSession.rows[0].session_version, 0);
+    await assert.rejects(db.query("UPDATE users SET display_name=$1 WHERE id=$2", ["Unauthorized mutation", first.body.user.id]), /permission denied/, "runtime role cannot update identity or credential fields");
     const audit = await db.query("SELECT id FROM audit_events WHERE business_id=$1 LIMIT 1", [businessId]);
     assert.ok(audit.rowCount, "business operations create audit events");
     await assert.rejects(
@@ -466,4 +469,12 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   } finally {
     await db.end();
   }
+
+  const secondOwnerSession = await request("/api/auth/login", "POST", undefined, { email: first.body.user.email, password: "correct-horse-battery-staple-2026" });
+  assert.equal(secondOwnerSession.status, 200);
+  assert.equal((await request("/api/auth/logout", "POST", ownerToken)).status, 204);
+  assert.equal((await request("/api/auth/me", "GET", ownerToken)).status, 401);
+  assert.equal((await request("/api/auth/me", "GET", secondOwnerSession.body.token)).status, 401);
+  assert.equal((await request("/api/auth/login", "POST", undefined, { email: first.body.user.email, password: "correct-horse-battery-staple-2026" })).status, 200);
+  assert.equal((await request("/api/auth/logout", "POST")).status, 401);
 });

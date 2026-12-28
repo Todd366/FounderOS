@@ -12,6 +12,8 @@ const workspace = await readFile(new URL("../migrations/007_workspace_persistenc
 const documentStorage = await readFile(new URL("../migrations/008_document_storage_and_requirements.sql", import.meta.url), "utf8");
 const malwareScan = await readFile(new URL("../migrations/009_document_malware_scan.sql", import.meta.url), "utf8");
 const runtimeDeleteControls = await readFile(new URL("../migrations/010_restrict_financial_and_document_deletes.sql", import.meta.url), "utf8");
+const sessionVersion = await readFile(new URL("../migrations/011_session_revocation.sql", import.meta.url), "utf8");
+const sessionPrivileges = await readFile(new URL("../migrations/012_restrict_user_updates_to_session_version.sql", import.meta.url), "utf8");
 
 test("business-owned tables carry a business identifier", () => {
   for (const table of ["business_documents", "clients", "projects", "invoices", "financial_transactions", "email_connections", "imported_email_messages", "extracted_transaction_candidates"]) {
@@ -115,4 +117,11 @@ test("runtime database role cannot delete financial or document evidence", () =>
   assert.ok(runtimeDeleteControls.includes("REVOKE UPDATE, DELETE ON TABLE invoice_payments"));
   assert.ok(runtimeDeleteControls.includes("REVOKE UPDATE, DELETE ON TABLE business_document_versions"));
   assert.ok(runtimeDeleteControls.includes("GRANT DELETE ON TABLE clients, projects, founder_tasks, founder_events"));
+});
+
+test("session revocation uses a monotonic per-account session version", () => {
+  assert.ok(sessionVersion.includes("session_version integer NOT NULL DEFAULT 0"));
+  assert.ok(sessionVersion.includes("CHECK (session_version >= 0)"));
+  assert.ok(sessionPrivileges.includes("REVOKE UPDATE ON TABLE users FROM founderos_app"));
+  assert.ok(sessionPrivileges.includes("GRANT UPDATE (session_version) ON TABLE users TO founderos_app"));
 });

@@ -31,8 +31,10 @@ async function requireAuth(req: AuthRequest, res: Response, next: NextFunction) 
   }
   if (typeof payload.sub !== "string") return res.status(401).json({ error: "Invalid session" });
   try {
-    const active = await pool.query("SELECT 1 FROM users WHERE id=$1 AND disabled_at IS NULL", [payload.sub]);
+    if (typeof payload.sv !== "number" || !Number.isInteger(payload.sv) || payload.sv < 0) return res.status(401).json({ error: "Invalid session version" });
+    const active = await pool.query("SELECT session_version FROM users WHERE id=$1 AND disabled_at IS NULL", [payload.sub]);
     if (!active.rowCount) return res.status(401).json({ error: "Account unavailable" });
+    if (active.rows[0].session_version !== payload.sv) return res.status(401).json({ error: "Session revoked. Sign in again." });
     req.userId = payload.sub;
     return next();
   } catch (error) {
@@ -221,8 +223,8 @@ async function membershipRole(client: import("pg").PoolClient, userId: string, b
 }
 
 
-function issueToken(userId: string) {
-  return jwt.sign({}, config.JWT_SECRET, { subject: userId, expiresIn: "8h", issuer: "founderos", audience: "founderos-api" });
+function issueToken(userId: string, sessionVersion: number) {
+  return jwt.sign({ sv: sessionVersion }, config.JWT_SECRET, { subject: userId, expiresIn: "8h", issuer: "founderos", audience: "founderos-api" });
 }
 
 app.get("/health/live", (_req, res) => res.json({ status: "ok" }));
@@ -237,11 +239,14 @@ app.post("/api/auth/register", rateLimit({ windowMs: 60_000, limit: 5 }), asyncR
   const passwordHash = await bcrypt.hash(parsed.data.password, 12);
   try {
     const result = await pool.query(
-      "INSERT INTO users (email, display_name, password_hash) VALUES ($1,$2,$3) RETURNING id,email,display_name,created_at",
+      "INSERT INTO users (email, display_name, password_hash) VALUES ($1,$2,$3) RETURNING id,email,display_name,created_at,session_version",
       [parsed.data.email, parsed.data.displayName, passwordHash],
     );
     const user = result.rows[0];
-    return res.status(201).json({ user, token: issueToken(user.id) });
+    return res.status(201).json({
+      user: { id: user.id, email: user.email, display_name: user.display_name, created_at: user.created_at },
+      token: issueToken(user.id, user.session_version),
+    });
   } catch (error: unknown) {
     if ((error as { code?: string }).code === "23505") return res.status(409).json({ error: "An account with that email already exists" });
     throw error;
@@ -251,18 +256,24 @@ app.post("/api/auth/register", rateLimit({ windowMs: 60_000, limit: 5 }), asyncR
 app.post("/api/auth/login", rateLimit({ windowMs: 60_000, limit: 10 }), asyncRoute(async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid login details" });
-  const result = await pool.query("SELECT id,email,display_name,password_hash,disabled_at FROM users WHERE email=$1", [parsed.data.email]);
+  const result = await pool.query("SELECT id,email,display_name,password_hash,disabled_at,session_version FROM users WHERE email=$1", [parsed.data.email]);
   const user = result.rows[0];
   if (!user || user.disabled_at || !(await bcrypt.compare(parsed.data.password, user.password_hash))) {
     return res.status(401).json({ error: "Email or password is incorrect" });
   }
-  return res.json({ user: { id: user.id, email: user.email, display_name: user.display_name }, token: issueToken(user.id) });
+  return res.json({ user: { id: user.id, email: user.email, display_name: user.display_name }, token: issueToken(user.id, user.session_version) });
 }));
 
 app.get("/api/auth/me", requireAuth, asyncRoute(async (req, res) => {
   const result = await pool.query("SELECT id,email,display_name,created_at FROM users WHERE id=$1 AND disabled_at IS NULL", [req.userId]);
   if (!result.rowCount) return res.status(401).json({ error: "Account unavailable" });
   return res.json({ user: result.rows[0] });
+}));
+
+app.post("/api/auth/logout", requireAuth, asyncRoute(async (req, res) => {
+  const result = await pool.query("UPDATE users SET session_version=session_version+1 WHERE id=$1 AND disabled_at IS NULL RETURNING id", [req.userId]);
+  if (!result.rowCount) return res.status(401).json({ error: "Account unavailable" });
+  return res.status(204).end();
 }));
 
 app.get("/api/businesses", requireAuth, asyncRoute(async (req, res) => {

@@ -112,3 +112,18 @@ For suspected compromise, data exposure, unauthorized cross-business access or c
 ## 7. Production go-live sign-off
 
 Do not enable live business records until the readiness register is complete and the accountable technical, security, privacy and finance/legal reviewers have approved the relevant controls. A passing CI run is necessary but is not production approval.
+
+
+## Account session revocation
+
+The authenticated `POST /api/auth/logout` endpoint increments the account's `session_version`. All previously issued bearer tokens for that account are rejected on their next request. The browser sign-out control calls this endpoint before clearing its local session.
+
+For a suspected account compromise where the user cannot safely authenticate, an authorized database operator may revoke all sessions through the privileged incident procedure:
+
+~~~sql
+BEGIN;
+UPDATE users SET session_version = session_version + 1 WHERE id = '<verified-user-uuid>';
+COMMIT;
+~~~
+
+Verify the affected account identifier through an approved identity process, record the incident/change reference, and confirm that old tokens receive HTTP 401. Do not use the runtime application credential for privileged account administration. Session revocation does not replace password reset, provider-grant revocation, malware containment or incident investigation.
