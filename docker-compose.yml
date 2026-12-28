@@ -60,3 +60,4 @@ services:
 
 volumes:
   founderos_pg:
+  founderos_documents:
