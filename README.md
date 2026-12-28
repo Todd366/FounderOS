@@ -1,64 +1,72 @@
-# FounderOS — Email Transaction Tracker
+# FounderOS
 
-A multi-business operations foundation with Gmail + Outlook mailbox connections and automatic transaction extraction.
+FounderOS is a multi-business operating workspace being developed for business administration, governance records, finance evidence and founder operations.
 
-prototype stage
+**Repository status (27 December 2026): development foundation; not production approved.**
 
-## Stack
-- React + TypeScript + Vite frontend
-- Node.js + TypeScript + Express API
-- PostgreSQL
-- Gmail API (Google OAuth) and Microsoft Graph (Microsoft OAuth)
-- AES-256-GCM encrypted OAuth refresh tokens
-- Background mailbox synchronization and idempotent transaction ingestion
+## Repository structure
+
+- `index.html` — browser prototype and current GitHub Pages entry point.
+- `server/` — TypeScript/Express API foundation and PostgreSQL schema.
+- `docs/PRODUCTION_READINESS.md` — evidence-based delivery gates and release decision.
+- `docs/SECURITY_MODEL.md` — trust boundaries and security requirements.
+- `docker-compose.yml` — local PostgreSQL development service.
+
+The original HTML prototype stores business metadata in browser localStorage and document file blobs in IndexedDB. It is not a multi-user cloud application. The API foundation is a separate implementation step and the browser interface has not yet been migrated to it.
+
+## Current API foundation
+
+- Account registration and login with bcrypt password hashing.
+- Eight-hour signed bearer sessions.
+- Business creation and membership-scoped business listing.
+- PostgreSQL schema for businesses, memberships, audit events, documents, clients, projects, invoices, financial transactions, mailbox connections, imported messages and extraction candidates.
+- Health and readiness endpoints.
+- HTTP security headers, explicit CORS, input validation and request rate limits.
+
+These components are a foundation, not a complete security or compliance certification. See the readiness register for what remains.
 
 ## Requirements
-- Node.js 20+
-- PostgreSQL 14+
-- Google Cloud OAuth app with Gmail API enabled
-- Microsoft Entra app with delegated Microsoft Graph Mail.Read + offline_access
-- HTTPS public callback URLs in deployed environments
 
-## Setup
-1. Copy `.env.example` to `.env` and fill every required secret.
-2. Create a PostgreSQL database and run `npm run db:migrate`.
-3. Install dependencies: `npm install`.
-4. Start API + worker + frontend: `npm run dev`.
+- Node.js 20 or newer
+- npm 10 or compatible
+- PostgreSQL 14 or newer
 
-The API listens on `http://localhost:4000`; Vite runs on `http://localhost:5173`.
+## Local setup
 
-## OAuth setup
-Google:
-- Authorized redirect URI: `http://localhost:4000/api/email/oauth/google/callback`
-- Enable Gmail API.
-- Use OAuth scopes configured in `GOOGLE_SCOPES`.
+1. Copy `.env.example` to `.env`.
+2. Set a unique random `JWT_SECRET` of at least 32 characters.
+3. Set `DATABASE_URL` to a local PostgreSQL database.
+4. Install dependencies with `npm install`.
+5. Apply the initial schema with `npm run db:migrate`.
+6. Start the API with `npm run dev`.
 
-Microsoft:
-- Redirect URI: `http://localhost:4000/api/email/oauth/microsoft/callback`
-- Add delegated Graph permissions `Mail.Read`, `User.Read`, `offline_access`.
-- Set supported account types to the audience you intend to serve.
+The API defaults to `http://localhost:4000`.
 
-Set `APP_URL` and `API_URL` to HTTPS origins in production.
+## API routes currently implemented
 
-## First use
-1. Register a FounderOS user.
-2. Create/select a business.
-3. Connect Gmail or Outlook from that business's Email Connections page.
-4. Run sync or wait for the worker.
-5. Review extracted transactions on the Transactions page.
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/health/live` | Process liveness |
+| GET | `/health/ready` | Database readiness |
+| POST | `/api/auth/register` | Create an account |
+| POST | `/api/auth/login` | Authenticate |
+| GET | `/api/auth/me` | Read authenticated account |
+| GET | `/api/businesses` | List businesses where the user is a member |
+| POST | `/api/businesses` | Create a business and owner membership |
 
-## Important operating limits
-- Email is evidence of a reported payment, not independent proof of bank settlement.
-- Extraction is rule-based and conservative. It records an email as `needs_review` if it cannot confidently classify it.
-- Provider APIs have quotas and message formats vary. Test with real sample notifications before relying on financial reports.
-- The default worker polls connected mailboxes every 5 minutes. Tune `SYNC_INTERVAL_MS`.
-- The app does not automatically send, delete, archive, or modify email.
-- Attachments are not downloaded in this initial version. PDF/image OCR is an extension point.
-- This is a deployable starter codebase, not a certified accounting system. Review security, legal/privacy obligations, backups, monitoring, and provider verification before production use.
+Send authenticated requests with `Authorization: Bearer <token>`.
 
-## Security notes
-- Never expose OAuth client secrets, JWT secrets, or `TOKEN_ENCRYPTION_KEY` to the frontend.
-- `TOKEN_ENCRYPTION_KEY` must be exactly 32 bytes encoded as 64 hexadecimal characters.
-- Use a dedicated production secret manager and rotate keys with a migration plan.
-- Use HTTPS, strict CORS, database backups, rate limits, and least-privilege OAuth scopes.
-- Every business-owned row is scoped by `business_id`; API routes verify membership before access.
+## Important boundaries
+
+- The browser prototype and API do not yet share a common persistence layer.
+- Gmail and Outlook OAuth, mailbox synchronization, attachment ingestion and automatic extraction are not yet implemented in the API.
+- The schema stores encrypted-token bytes but no production key-management or OAuth flow is implemented.
+- Document metadata schema exists; private object storage, malware scanning and download authorization are pending.
+- Financial extraction candidates require human review. An email notification is not independent proof that funds settled.
+- The application is not a certified accounting, tax, legal, or compliance system.
+- Never use the sample values in `.env.example` as production secrets.
+- Do not place real confidential or financial records into the browser prototype.
+
+## Production release
+
+Do not treat a successful local start as production approval. Complete the release gates in [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md), including tenant-isolation tests, provider OAuth, private storage, backups and restore rehearsals, monitoring, privacy/legal review, and independent security testing.
