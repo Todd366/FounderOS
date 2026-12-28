@@ -131,7 +131,7 @@ app.get("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(asyn
     );
     if (!membership.rowCount) return null;
     const result = await client.query(
-      `SELECT id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,created_at
+      `SELECT id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,reviewed_by,reviewed_at,review_note,created_at
        FROM financial_transactions WHERE business_id=$1 ORDER BY occurred_on DESC,created_at DESC LIMIT 250`,
       [businessId.data],
     );
