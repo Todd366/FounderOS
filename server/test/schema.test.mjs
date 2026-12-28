@@ -11,6 +11,7 @@ const auditPermissions = await readFile(new URL("../migrations/006_restrict_audi
 const workspace = await readFile(new URL("../migrations/007_workspace_persistence.sql", import.meta.url), "utf8");
 const documentStorage = await readFile(new URL("../migrations/008_document_storage_and_requirements.sql", import.meta.url), "utf8");
 const malwareScan = await readFile(new URL("../migrations/009_document_malware_scan.sql", import.meta.url), "utf8");
+const runtimeDeleteControls = await readFile(new URL("../migrations/010_restrict_financial_and_document_deletes.sql", import.meta.url), "utf8");
 
 test("business-owned tables carry a business identifier", () => {
   for (const table of ["business_documents", "clients", "projects", "invoices", "financial_transactions", "email_connections", "imported_email_messages", "extracted_transaction_candidates"]) {
@@ -107,4 +108,11 @@ test("each document version records malware scan status", () => {
   assert.ok(malwareScan.includes("scanned_at"));
   assert.ok(malwareScan.includes("business_document_versions"));
   assert.ok(malwareScan.includes("'clean'"));
+});
+
+test("runtime database role cannot delete financial or document evidence", () => {
+  assert.ok(runtimeDeleteControls.includes("REVOKE DELETE ON ALL TABLES IN SCHEMA public FROM founderos_app"));
+  assert.ok(runtimeDeleteControls.includes("REVOKE UPDATE, DELETE ON TABLE invoice_payments"));
+  assert.ok(runtimeDeleteControls.includes("REVOKE UPDATE, DELETE ON TABLE business_document_versions"));
+  assert.ok(runtimeDeleteControls.includes("GRANT DELETE ON TABLE clients, projects, founder_tasks, founder_events"));
 });
