@@ -583,7 +583,7 @@ th{font-size:10px;color:var(--muted)}
   <div class="grid two">
     <div class="card">
       <div class="card-head"><h3>Document requirements</h3><span class="tag" id="docBusinessLabel">Select a business</span></div>
-      <div class="doc-alert">Local-only module: document metadata, uploaded files, version history and this page’s audit history remain in this browser. They are not synchronized to the authenticated server or available on other devices. Keep independent protected backups; do not treat this as institutional cloud document storage.</div><p class="subtitle" style="margin-bottom:12px">Requirements are suggested by business type and can be configured independently.</p>
+      <div class="doc-alert">Server-backed document library: new uploads, versions, verification decisions and audit events are stored through the authenticated API. Docker Compose stores files in a private volume and requires ClamAV scanning. Existing browser-local documents are not automatically imported. Managed object storage and off-site document backups are not configured.</div><p class="subtitle" style="margin-bottom:12px">Requirements are suggested by business type and can be configured independently.</p>
       <div id="docRequirements"></div>
       <button class="btn secondary small" style="margin-top:13px" onclick="saveDocumentRequirements()">Save requirements</button>
     </div>
