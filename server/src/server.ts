@@ -878,9 +878,9 @@ app.post("/api/businesses/:businessId/documents", requireAuth, express.raw({type
          parsed.data.sourceEmailLink??null,parsed.data.notes??null,scanStatus,scanStatus==="clean"?new Date():null,config.DOCUMENT_SCAN_REQUIRED?"ClamAV":null,req.userId],
       );
       const version=await client.query(
-        `INSERT INTO business_document_versions (id,business_id,document_id,version_number,storage_key,sha256,mime_type,byte_size,file_name,uploaded_by)
-         VALUES ($1,$2,$3,1,$4,$5,$6,$7,$8,$9) RETURNING id`,
-        [versionId,businessId.data,documentId,storageKey,digest,parsed.data.mimeType,req.body.length,parsed.data.fileName,req.userId],
+        `INSERT INTO business_document_versions (id,business_id,document_id,version_number,storage_key,sha256,mime_type,byte_size,file_name,scan_status,scanned_at,uploaded_by)
+         VALUES ($1,$2,$3,1,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+        [versionId,businessId.data,documentId,storageKey,digest,parsed.data.mimeType,req.body.length,parsed.data.fileName,scanStatus,scanStatus==="clean"?new Date():null,req.userId],
       );
       await client.query("UPDATE business_documents SET current_version_id=$1,updated_at=now() WHERE id=$2 AND business_id=$3",[version.rows[0].id,documentId,businessId.data]);
       await client.query(
@@ -961,9 +961,9 @@ app.post("/api/businesses/:businessId/documents/:documentId/versions", requireAu
       const latest=await client.query("SELECT COALESCE(MAX(version_number),0)+1 AS next_version FROM business_document_versions WHERE business_id=$1 AND document_id=$2",[businessId.data,documentId.data]);
       const versionNumber=Number(latest.rows[0].next_version);
       const version=await client.query(
-        `INSERT INTO business_document_versions (business_id,document_id,version_number,storage_key,sha256,mime_type,byte_size,file_name,uploaded_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-        [businessId.data,documentId.data,versionNumber,storageKey,digest,parsed.data.mimeType,req.body.length,parsed.data.fileName,req.userId],
+        `INSERT INTO business_document_versions (business_id,document_id,version_number,storage_key,sha256,mime_type,byte_size,file_name,scan_status,scanned_at,uploaded_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+        [businessId.data,documentId.data,versionNumber,storageKey,digest,parsed.data.mimeType,req.body.length,parsed.data.fileName,scanStatus,scanStatus==="clean"?new Date():null,req.userId],
       );
       await client.query(
         `UPDATE business_documents SET storage_key=$1,sha256=$2,mime_type=$3,byte_size=$4,original_file_name=$5,
