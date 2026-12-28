@@ -2,6 +2,7 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import pg from "pg";
 
 const port = 4101;
 const base = `http://127.0.0.1:${port}`;
@@ -243,4 +244,22 @@ test("tenant-scoped business operations, transaction review and invoice settleme
     description: "Viewer write must be denied",
   });
   assert.equal(viewerTransactionWrite.status, 404, "viewer cannot write financial records");
+
+  const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    const audit = await db.query("SELECT id FROM audit_events WHERE business_id=$1 LIMIT 1", [businessId]);
+    assert.ok(audit.rowCount, "business operations create audit events");
+    await assert.rejects(
+      db.query("UPDATE audit_events SET metadata='{}' WHERE id=$1", [audit.rows[0].id]),
+      /permission denied/,
+      "runtime role cannot update audit events",
+    );
+    await assert.rejects(
+      db.query("SELECT * FROM schema_migrations"),
+      /permission denied/,
+      "runtime role cannot read the privileged migration ledger",
+    );
+  } finally {
+    await db.end();
+  }
 });
