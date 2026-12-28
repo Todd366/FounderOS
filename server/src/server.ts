@@ -573,7 +573,7 @@ app.get("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(asyn
     );
     if (!membership.rowCount) return null;
     const result = await client.query(
-      `SELECT id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,reviewed_by,reviewed_at,review_note,created_at
+      `SELECT id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,reviewed_by,reviewed_at,review_note,category,vat_included,created_at
        FROM financial_transactions WHERE business_id=$1 ORDER BY occurred_on DESC,created_at DESC LIMIT 250`,
       [businessId.data],
     );
@@ -755,7 +755,7 @@ app.patch("/api/tasks/:taskId", requireAuth, asyncRoute(async (req,res)=>{
     if(!current.rowCount)return null;
     const task=current.rows[0];
     if(task.workspace==="personal"&&task.owner_user_id!==req.userId)return null;
-    if(task.workspace==="business"&&!await membershipRole(client,req.userId!,task.business_id))return null;
+    if(task.workspace==="business"){const role=await membershipRole(client,req.userId!,task.business_id);if(!role||!["owner","admin","operator"].includes(role))return null;}
     const result=await client.query("UPDATE founder_tasks SET is_done=$1,completed_at=CASE WHEN $1 THEN now() ELSE NULL END,updated_at=now() WHERE id=$2 RETURNING id,business_id,workspace,title,category,priority,due_date,is_done,completed_at,created_at",[parsed.data.isDone,taskId.data]);
     if(task.business_id)await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,$3,'task',$4,$5)",[task.business_id,req.userId,parsed.data.isDone?"task.completed":"task.reopened",taskId.data,JSON.stringify({is_done:parsed.data.isDone})]);
     return result.rows[0];
@@ -772,7 +772,7 @@ app.delete("/api/tasks/:taskId", requireAuth, asyncRoute(async (req,res)=>{
     if(!current.rowCount)return false;
     const task=current.rows[0];
     if(task.workspace==="personal"&&task.owner_user_id!==req.userId)return false;
-    if(task.workspace==="business"&&!await membershipRole(client,req.userId!,task.business_id))return false;
+    if(task.workspace==="business"){const role=await membershipRole(client,req.userId!,task.business_id);if(!role||!["owner","admin","operator"].includes(role))return false;}
     await client.query("DELETE FROM founder_tasks WHERE id=$1",[taskId.data]);
     if(task.business_id)await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'task.deleted','task',$3,'{}')",[task.business_id,req.userId,taskId.data]);
     return true;
