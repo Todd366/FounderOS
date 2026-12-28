@@ -64,9 +64,18 @@ test("tenant-scoped business operations, transaction review and invoice settleme
     name: "Integration Test Business " + suffix,
     currency: "BWP",
     countryCode: "BW",
+    businessType: "Software & Technology",
+    legalStructure: "Private Limited Company",
+    email: "owner-business@example.test",
+    phone: "+26770000000",
+    vatRegistered: true,
+    vatRate: 14,
+    incomeTaxRate: 10,
   });
   assert.equal(business.status, 201);
   const businessId = business.body.business.id;
+  assert.equal(business.body.business.business_type, "Software & Technology");
+  assert.equal(business.body.business.vat_registered, true);
 
   const otherBusiness = await request("/api/businesses", "POST", otherToken, {
     name: "Isolated Business " + suffix,
@@ -137,6 +146,47 @@ test("tenant-scoped business operations, transaction review and invoice settleme
     dueDate: "2027-01-31",
   });
   assert.equal(project.status, 201);
+
+  const businessTask = await request("/api/tasks", "POST", ownerToken, {
+    workspace: "business",
+    businessId,
+    title: "Prepare quarterly close",
+    category: "Finance",
+    priority: "High",
+    dueDate: "2027-01-31",
+  });
+  assert.equal(businessTask.status, 201);
+  const taskDone = await request(`/api/tasks/${businessTask.body.task.id}`, "PATCH", ownerToken, { isDone: true });
+  assert.equal(taskDone.status, 200);
+  assert.equal(taskDone.body.task.is_done, true);
+  const tasks = await request("/api/tasks", "GET", ownerToken);
+  assert.ok(tasks.body.tasks.some(task => task.id === businessTask.body.task.id));
+
+  const personalTask = await request("/api/tasks", "POST", ownerToken, {
+    workspace: "personal",
+    title: "Review personal priorities",
+    category: "Personal",
+  });
+  assert.equal(personalTask.status, 201);
+  const events = await request("/api/events", "POST", ownerToken, {
+    title: "Weekly planning",
+    category: "Personal",
+    day: "Monday",
+    start: "09:00",
+    end: "10:00",
+  });
+  assert.equal(events.status, 201);
+  assert.equal(events.body.event.title, "Weekly planning");
+  const savedEvent = await request("/api/events", "GET", ownerToken);
+  assert.ok(savedEvent.body.events.some(event => event.id === events.body.event.id));
+
+  const preferences = await request("/api/preferences", "PUT", ownerToken, {
+    founderName: "Test Owner",
+    defaultCurrency: "BWP",
+    exchangeRate: 13.5,
+  });
+  assert.equal(preferences.status, 200);
+  assert.equal(preferences.body.preferences.founderName, "Test Owner");
 
   const invoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
     invoiceNumber: "INV-" + suffix.slice(0, 8),
