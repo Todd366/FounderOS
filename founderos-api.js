@@ -286,18 +286,7 @@
     saveForm(form).catch(err=>notify(err.message||"Unable to save record.")).finally(()=>{busy=false;if(button){button.disabled=false;button.textContent=button.dataset.old||"Save";}});
   },true);
 
-  window.save=function(){
-    try {
-      localStorage.setItem(LOCAL_DOCS_KEY,JSON.stringify({
-        documents:db.documents||[],
-        documentAudit:db.documentAudit||[],
-        documentRequirements:db.documentRequirements||{}
-      }));
-    } catch {
-      notify("Local document metadata could not be saved. Export records and check browser storage capacity.");
-    }
-    window.render();
-  };
+  window.save=function(){window.render();};
   window.convert=function(amount,from,to){
     if(from===to)return Number(amount)||0;
     const rate=Number(db.settings.exchangeRate);
