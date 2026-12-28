@@ -9,7 +9,7 @@
 - The current public browser application is a single HTML document using localStorage for business metadata and IndexedDB for uploaded document blobs.
 - The browser prototype has no server-side identity, access-control enforcement, persistent multi-user database, cloud document storage, or running email synchronization service.
 - The root package now declares the actual `server` workspace; the broken reference to a nonexistent `web` workspace has been removed.
-- The API now includes account registration/login, active-account checks, business membership creation/listing, and membership-scoped clients, projects, invoices, payments, financial transaction creation and review. Financial writes require the appropriate owner/admin/finance role and are audited.
+- The API now includes account registration/login, active-account checks, role-gated business membership invitations/acceptance, and membership-scoped clients, projects, invoices, payments, financial transaction creation and review. Financial writes require the appropriate owner/admin/finance role and are audited.
 - Gmail and Outlook connection screens/flows are not yet implemented by the server. No OAuth credentials are included.
 - A browser-local audit log is not an institutional audit trail. A server audit table is introduced for the authenticated API.
 - GitHub Actions has passed TypeScript compilation and schema-invariant tests for the API and migration code. No live PostgreSQL migration, browser, provider integration, penetration, backup-restore, or production deployment tests have been executed as part of this change.
@@ -19,13 +19,13 @@
 | Gate | Required evidence | Current status |
 |---|---|---|
 | Product UI | Navigation, forms, responsive behavior, accessible controls, error states | Prototype; document navigation/render bug fixed |
-| Identity | Secure registration/login, session expiry, account disablement | API foundation implemented; not independently security-tested |
-| Tenant isolation | Membership authorization on every business-scoped operation; adversarial cross-tenant tests | Membership checks cover business, client, project, invoice, payment and transaction routes; PostgreSQL-backed integration test confirms cross-account access is denied; broader role/IDOR tests pending |
-| Persistence | PostgreSQL migrations, constraints, backup and restore rehearsal | Two ordered migrations, same-business foreign keys, invoice payment/line-item tables and document versions added; restore not tested |
+| Identity | Secure registration/login, session expiry, account disablement | API registration/login, active-account checks and eight-hour bearer sessions implemented; MFA, email verification, recovery and revocation pending |
+| Tenant isolation | Membership authorization on every business-scoped operation; adversarial cross-tenant tests | Membership checks cover business, invitation, client, project, invoice, payment and transaction routes; PostgreSQL integration test verifies cross-account denial and viewer write restrictions; full RLS and broader IDOR testing pending |
+| Persistence | PostgreSQL migrations, constraints, backup and restore rehearsal | Six ordered PostgreSQL migrations; same-business foreign keys; document versions; invoice payments; invitation uniqueness; runtime role cannot mutate audit events or read migration ledger; restore not tested |
 | Documents | Private object storage, malware scanning, checksums, retention and version lifecycle | Schema foundation only; browser prototype remains local |
 | Email | Gmail/Graph OAuth, least-privilege scopes, encrypted refresh tokens, sync cursor, deduplication, retry/dead-letter handling | Schema foundation only; provider integrations pending |
 | Finance | Immutable source evidence, review workflow, reconciliation, multi-currency controls | Transaction create/review and invoice/payment APIs; exact decimal inputs; same-currency payment and overpayment controls; append-only audit trigger; automated end-to-end test passes; reconciliation and formal reporting pending |
-| Operations | Structured logs, metrics, alerts, rate limits, incident response | Basic HTTP hardening and health endpoints; operational monitoring pending |
+| Operations | Structured logs, metrics, alerts, rate limits, incident response | Node 24 API image, health endpoints, graceful shutdown, request limits, restricted runtime DB role and operations runbook; centralized logs, metrics and alerting pending |
 | Compliance | Privacy notices, retention schedule, access requests, legal review, tax/accounting review | Pending |
 | Release | CI, automated tests, staging, production secrets, rollback and release approval | CI applies all three migrations to PostgreSQL 16 and passes TypeScript build plus 10 automated tests, including tenant isolation and invoice settlement; container build and production deployment verification pending |
 
