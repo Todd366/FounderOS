@@ -831,14 +831,14 @@ app.get("/api/businesses/:businessId/documents", requireAuth, asyncRoute(async (
     const result=await client.query(
       `SELECT d.id,d.business_id,d.name,d.category,d.document_type,d.issue_date,d.expiry_date,d.issuing_authority,
        d.verification_status,d.verified_by,d.verified_at,d.status,d.original_file_name,d.source,d.source_provider,
-       d.extraction_status,d.source_message_id,d.source_email_link,d.notes,d.scan_status,d.scanned_at,d.scan_engine,d.created_at,d.updated_at,
+       d.extraction_status,d.source_message_id,d.source_email_link,d.notes,d.scan_status,d.scanned_at,d.scan_engine,(NOT $2::boolean OR d.scan_status='clean') AS can_verify,d.created_at,d.updated_at,
        COALESCE((SELECT MAX(v.version_number) FROM business_document_versions v WHERE v.business_id=d.business_id AND v.document_id=d.id),1) AS current_version,
        COALESCE((SELECT json_agg(json_build_object('version',v.version_number,'fileName',v.file_name,'mimeType',v.mime_type,
          'fileSize',v.byte_size,'scanStatus',v.scan_status,'scannedAt',v.scanned_at,'uploadedAt',v.created_at,'uploadedBy',u.display_name) ORDER BY v.version_number)
          FROM business_document_versions v LEFT JOIN users u ON u.id=v.uploaded_by
          WHERE v.business_id=d.business_id AND v.document_id=d.id),'[]'::json) AS versions
        FROM business_documents d WHERE d.business_id=$1 ORDER BY d.updated_at DESC,d.created_at DESC`,
-      [businessId.data],
+      [businessId.data,config.DOCUMENT_SCAN_REQUIRED],
     );
     return result.rows;
   });
