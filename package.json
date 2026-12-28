@@ -2,7 +2,9 @@
   "name": "founderos",
   "version": "0.2.0",
   "private": true,
-  "workspaces": ["server"],
+  "workspaces": [
+    "server"
+  ],
   "scripts": {
     "dev": "npm run dev -w server",
     "build": "npm run build -w server",
@@ -10,6 +12,6 @@
     "db:migrate": "npm run db:migrate -w server"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }
