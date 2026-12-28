@@ -49,3 +49,4 @@ jobs:
       - run: npm run db:migrate
       - run: npm test -w server
       - run: docker build -f server/Dockerfile -t founderos-api:ci .
+      - run: cp .env.example .env && docker compose config --quiet && rm .env
