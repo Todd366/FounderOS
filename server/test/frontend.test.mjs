@@ -33,7 +33,7 @@ test("financial totals include only verified operating expenses and avoid double
 });
 
 test("invoice settlement requires a verified income record", () => {
-  assert.match(adapter, /No verified income record matches this balance/);
+  assert.match(adapter, /No same-business verified income record can be allocated/);
   assert.match(adapter, /evidenceTransactionId:evidence\.id/);
   assert.match(adapter, /Settle with evidence/);
 });
