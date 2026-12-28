@@ -1,0 +1,158 @@
+import test, { before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+
+const port = 4101;
+const base = `http://127.0.0.1:${port}`;
+let server;
+
+before(async () => {
+  server = spawn(process.execPath, ["dist/server.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  let ready = false;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (server.exitCode !== null) throw new Error("FounderOS API exited before startup");
+    try {
+      const response = await fetch(base + "/health/live");
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  assert.ok(ready, "API server becomes ready");
+});
+
+after(() => {
+  if (server && server.exitCode === null) server.kill("SIGTERM");
+});
+
+async function request(path, method = "GET", token, body) {
+  const response = await fetch(base + path, {
+    method,
+    headers: {
+      ...(token ? { authorization: "Bearer " + token } : {}),
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+test("tenant-scoped business operations, transaction review and invoice settlement", async () => {
+  const suffix = randomUUID();
+  const first = await request("/api/auth/register", "POST", undefined, {
+    email: `owner-${suffix}@example.test`,
+    password: "correct-horse-battery-staple-2026",
+    displayName: "Test Owner",
+  });
+  assert.equal(first.status, 201);
+  const ownerToken = first.body.token;
+
+  const second = await request("/api/auth/register", "POST", undefined, {
+    email: `other-${suffix}@example.test`,
+    password: "correct-horse-battery-staple-2026",
+    displayName: "Other Owner",
+  });
+  assert.equal(second.status, 201);
+  const otherToken = second.body.token;
+
+  const business = await request("/api/businesses", "POST", ownerToken, {
+    name: "Integration Test Business " + suffix,
+    currency: "BWP",
+    countryCode: "BW",
+  });
+  assert.equal(business.status, 201);
+  const businessId = business.body.business.id;
+
+  const otherBusiness = await request("/api/businesses", "POST", otherToken, {
+    name: "Isolated Business " + suffix,
+    currency: "BWP",
+    countryCode: "BW",
+  });
+  assert.equal(otherBusiness.status, 201);
+
+  const denied = await request(`/api/businesses/${businessId}/clients`, "GET", otherToken);
+  assert.equal(denied.status, 404, "another account cannot read this business");
+
+  const client = await request(`/api/businesses/${businessId}/clients`, "POST", ownerToken, {
+    name: "Example Client",
+    email: "client@example.test",
+  });
+  assert.equal(client.status, 201);
+  const clientId = client.body.client.id;
+
+  const project = await request(`/api/businesses/${businessId}/projects`, "POST", ownerToken, {
+    name: "Integration Project",
+    clientId,
+    status: "active",
+    dueDate: "2027-01-31",
+  });
+  assert.equal(project.status, 201);
+
+  const invoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
+    invoiceNumber: "INV-" + suffix.slice(0, 8),
+    clientId,
+    currency: "BWP",
+    subtotal: "100.00",
+    taxAmount: "14.00",
+    issuedOn: "2026-12-27",
+    dueOn: "2027-01-27",
+  });
+  assert.equal(invoice.status, 201);
+  const invoiceId = invoice.body.invoice.id;
+
+  const transaction = await request(`/api/businesses/${businessId}/transactions`, "POST", ownerToken, {
+    transactionType: "income",
+    amount: "25.00",
+    currency: "BWP",
+    occurredOn: "2026-12-27",
+    description: "Settlement evidence test",
+  });
+  assert.equal(transaction.status, 201);
+  const transactionId = transaction.body.transaction.id;
+
+  const review = await request(`/api/businesses/${businessId}/transactions/${transactionId}/review`, "PATCH", ownerToken, {
+    decision: "verified",
+    note: "Matched to independent test evidence",
+  });
+  assert.equal(review.status, 200);
+  assert.equal(review.body.transaction.review_status, "verified");
+
+  const duplicateReview = await request(`/api/businesses/${businessId}/transactions/${transactionId}/review`, "PATCH", ownerToken, {
+    decision: "rejected",
+  });
+  assert.equal(duplicateReview.status, 409, "reviewed evidence cannot be silently overwritten");
+
+  const firstPayment = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/payments`, "POST", ownerToken, {
+    amount: "25.00",
+    currency: "BWP",
+    paidOn: "2026-12-27",
+    evidenceTransactionId: transactionId,
+  });
+  assert.equal(firstPayment.status, 201);
+  assert.equal(firstPayment.body.invoiceStatus, "partially_paid");
+
+  const overpayment = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/payments`, "POST", ownerToken, {
+    amount: "90.00",
+    currency: "BWP",
+    paidOn: "2026-12-27",
+  });
+  assert.equal(overpayment.status, 409, "payments cannot exceed the invoice balance");
+
+  const finalPayment = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/payments`, "POST", ownerToken, {
+    amount: "89.00",
+    currency: "BWP",
+    paidOn: "2026-12-27",
+  });
+  assert.equal(finalPayment.status, 201);
+  assert.equal(finalPayment.body.invoiceStatus, "paid");
+
+  const invoices = await request(`/api/businesses/${businessId}/invoices`, "GET", ownerToken);
+  assert.equal(invoices.status, 200);
+  assert.equal(invoices.body.invoices[0].status, "paid");
+
+  const foreignTransaction = await request(`/api/businesses/${businessId}/transactions`, "GET", otherToken);
+  assert.equal(foreignTransaction.status, 404);
+});
