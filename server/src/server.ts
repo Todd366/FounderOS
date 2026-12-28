@@ -54,14 +54,6 @@ const transactionSchema = z.object({
   sourceReference: z.string().trim().max(255).optional(),
 });
 
-async function hasBusinessAccess(userId: string, businessId: string, roles?: string[]) {
-  const result = await pool.query(
-    "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2",
-    [userId, businessId],
-  );
-  const role = result.rows[0]?.role as string | undefined;
-  return !!role && (!roles || roles.includes(role));
-}
 
 function issueToken(userId: string) {
   return jwt.sign({}, config.JWT_SECRET, { subject: userId, expiresIn: "8h", issuer: "founderos", audience: "founderos-api" });
