@@ -92,3 +92,8 @@ test("Audit Trail workspace shows recent immutable server events to authorized r
   assert.match(adapter, /window\.renderAuditTrail/);
   assert.match(adapter, /filter\(b=>\["owner","admin"\]\.includes\(b\.role\)\)/);
 });
+
+test("the Audit Trail refresh control invokes the exposed workspace refresh function", () => {
+  assert.match(html, /onclick="window\.loadWorkspace\(\)"/);
+  assert.match(adapter, /window\.loadWorkspace=loadWorkspace/);
+});

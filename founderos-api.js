@@ -192,6 +192,7 @@
     window.render(); if(window.renderTeam)window.renderTeam(); if(window.renderAuditTrail)window.renderAuditTrail(); window.loadGlobalSettings();
     notifyStatus("Connected · "+businesses.length+" business workspace(s)","success");
   }
+  window.loadWorkspace=loadWorkspace;
   function values(form){return Object.fromEntries(new FormData(form).entries());}
   function businessPayload(x){return {name:x.name.trim(),legalName:x.name,registrationNumber:x.registration||"",currency:x.currency||"BWP",countryCode:"BW",status:(x.status||"Active").toLowerCase(),businessType:x.type||"Other",legalStructure:x.legal||"Other",email:x.email||"",phone:x.phone||"",vatRegistered:x.vatRegistered==="yes",vatRate:num(x.vatRate,14),incomeTaxRate:num(x.taxRate,10)};}
   function contactPayload(v){const t=(v||"").trim();return {email:t.includes("@")?t:undefined,phone:t&&!t.includes("@")?t:undefined,contactLabel:t};}
