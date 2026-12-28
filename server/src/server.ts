@@ -526,11 +526,14 @@ app.post("/api/businesses/:businessId/invoices/:invoiceId/payments", requireAuth
     if (!["issued", "partially_paid", "overdue"].includes(current.status)) return { kind: "not_payable" as const };
     if (current.currency !== parsed.data.currency) return { kind: "currency_mismatch" as const };
     if (parsed.data.evidenceTransactionId) {
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [parsed.data.evidenceTransactionId]);
       const evidence = await client.query(
-        "SELECT 1 FROM financial_transactions WHERE id=$1 AND business_id=$2 AND review_status='verified' AND transaction_type='income' AND currency=$3 AND amount=$4",
+        "SELECT 1 FROM financial_transactions WHERE id=$1 AND business_id=$2 AND review_status='verified' AND transaction_type='income' AND currency=$3 AND amount=$4 FOR SHARE",
         [parsed.data.evidenceTransactionId, businessId.data, parsed.data.currency, parsed.data.amount],
       );
       if (!evidence.rowCount) return { kind: "invalid_evidence" as const };
+      const used = await client.query("SELECT 1 FROM invoice_payments WHERE evidence_transaction_id=$1", [parsed.data.evidenceTransactionId]);
+      if (used.rowCount) return { kind: "evidence_already_used" as const };
     }
     const capacity = await client.query(
       `SELECT (COALESCE((SELECT SUM(amount) FROM invoice_payments WHERE business_id=$1 AND invoice_id=$2),0) + $3::numeric)
@@ -561,7 +564,8 @@ app.post("/api/businesses/:businessId/invoices/:invoiceId/payments", requireAuth
   if (outcome.kind === "not_allowed" || outcome.kind === "not_found") return res.status(404).json({ error: "Business or invoice not found" });
   if (outcome.kind === "not_payable") return res.status(409).json({ error: "Invoice is not in a payable state" });
   if (outcome.kind === "currency_mismatch") return res.status(400).json({ error: "Payment currency must match invoice currency" });
-  if (outcome.kind === "invalid_evidence") return res.status(400).json({ error: "Evidence transaction must be verified and belong to this business" });
+  if (outcome.kind === "invalid_evidence") return res.status(400).json({ error: "Evidence must be verified income from this business, in the invoice currency, for the exact payment amount" });
+  if (outcome.kind === "evidence_already_used") return res.status(409).json({ error: "This income evidence has already been allocated to another invoice payment" });
   if (outcome.kind === "overpayment") return res.status(409).json({ error: "Payment would exceed the invoice balance" });
   return res.status(201).json({ payment: outcome.payment, invoiceStatus: outcome.invoiceStatus });
 }));
