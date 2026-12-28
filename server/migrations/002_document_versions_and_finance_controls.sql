@@ -1,7 +1,11 @@
+ALTER TABLE business_documents ADD CONSTRAINT business_documents_business_id_id_unique UNIQUE (business_id,id);
+ALTER TABLE invoices ADD CONSTRAINT invoices_business_id_id_unique UNIQUE (business_id,id);
+ALTER TABLE financial_transactions ADD CONSTRAINT financial_transactions_business_id_id_unique UNIQUE (business_id,id);
+
 CREATE TABLE IF NOT EXISTS business_document_versions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-  document_id uuid NOT NULL REFERENCES business_documents(id) ON DELETE CASCADE,
+  document_id uuid NOT NULL,
   version_number integer NOT NULL CHECK (version_number > 0),
   storage_key text NOT NULL,
   sha256 char(64) NOT NULL,
@@ -10,7 +14,8 @@ CREATE TABLE IF NOT EXISTS business_document_versions (
   uploaded_by uuid NOT NULL REFERENCES users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (document_id,version_number),
-  UNIQUE (business_id,document_id,id)
+  UNIQUE (business_id,document_id,id),
+  FOREIGN KEY (business_id,document_id) REFERENCES business_documents(business_id,id) ON DELETE CASCADE
 );
 
 ALTER TABLE business_documents
@@ -30,14 +35,16 @@ CREATE TABLE IF NOT EXISTS invoice_line_items (
 CREATE TABLE IF NOT EXISTS invoice_payments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-  invoice_id uuid NOT NULL REFERENCES invoices(id) ON DELETE RESTRICT,
+  invoice_id uuid NOT NULL,
   amount numeric(18,2) NOT NULL CHECK (amount > 0),
   currency char(3) NOT NULL CHECK (currency IN ('BWP','USD')),
   paid_on date NOT NULL,
   payment_reference varchar(255),
-  evidence_transaction_id uuid REFERENCES financial_transactions(id),
+  evidence_transaction_id uuid,
   recorded_by uuid NOT NULL REFERENCES users(id),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (business_id,invoice_id) REFERENCES invoices(business_id,id) ON DELETE RESTRICT,
+  FOREIGN KEY (business_id,evidence_transaction_id) REFERENCES financial_transactions(business_id,id)
 );
 CREATE INDEX IF NOT EXISTS invoice_payments_business_invoice_idx ON invoice_payments(business_id,invoice_id,paid_on);
 
