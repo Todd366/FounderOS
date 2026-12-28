@@ -53,3 +53,13 @@ test("cross-currency reporting has no implicit fallback exchange rate", () => {
   assert.match(adapter, /exchangeRate:num\(prefs\.exchangeRate,0\)/);
   assert.doesNotMatch(html, /exchangeRate:13\.5/);
 });
+
+test("Team workspace exposes invitation creation, secure delivery, revocation and acceptance", () => {
+  assert.match(html, /data-page="team"/);
+  assert.match(html, /id="team"/);
+  assert.match(html, /Create invitation/);
+  assert.match(html, /manual secure channel/);
+  assert.match(adapter, /createTeamInvitation/);
+  assert.match(adapter, /revokeTeamInvitation/);
+  assert.match(adapter, /acceptTeamInvitation/);
+});
