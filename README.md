@@ -10,6 +10,7 @@ FounderOS is a multi-business operating workspace being developed for business a
 - `server/` — TypeScript/Express API foundation and PostgreSQL schema.
 - `docs/PRODUCTION_READINESS.md` — evidence-based delivery gates and release decision.
 - `docs/SECURITY_MODEL.md` — trust boundaries and security requirements.
+- `docs/OPERATIONS_RUNBOOK.md` — release, backup/restore and incident procedures.
 - `docker-compose.yml` — local PostgreSQL development service.
 
 The original HTML prototype stores business metadata in browser localStorage and document file blobs in IndexedDB. It is not a multi-user cloud application. The API foundation is a separate implementation step and the browser interface has not yet been migrated to it.
@@ -35,10 +36,11 @@ These components are a foundation, not a complete security or compliance certifi
 
 1. Copy `.env.example` to `.env`.
 2. Set a unique random `JWT_SECRET` of at least 32 characters.
-3. Set `DATABASE_URL` to a local PostgreSQL database.
-4. Install dependencies with `npm install`.
-5. Apply the initial schema with `npm run db:migrate`.
-6. Start the API with `npm run dev`.
+3. Set `POSTGRES_PASSWORD` and `DATABASE_URL` in `.env` to matching local credentials.
+4. Start local PostgreSQL with `docker compose up -d postgres` (or use an existing PostgreSQL instance).
+5. Install dependencies with `npm install`.
+6. Apply all ordered schema migrations with `npm run db:migrate`.
+7. Start the API with `npm run dev`.
 
 The API defaults to `http://localhost:4000`.
 
@@ -57,7 +59,7 @@ The API defaults to `http://localhost:4000`.
 | POST | `/api/businesses/:businessId/transactions` | Record a finance-role transaction with audit event |
 | PATCH | `/api/businesses/:businessId/transactions/:transactionId/review` | Verify or reject a pending transaction with an audit event |
 
-Send authenticated requests with `Authorization: Bearer <token>`.
+Send authenticated requests with `Authorization: Bearer <token>`. Transaction entries start in `needs_review`; a member with owner, admin or finance role can verify or reject them. Review decisions are recorded in the append-only audit register.
 
 ## Important boundaries
 
