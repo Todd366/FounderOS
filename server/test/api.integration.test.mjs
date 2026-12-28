@@ -189,6 +189,12 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   const invitedMembers = await request(`/api/businesses/${businessId}/members`, "GET", ownerToken);
   assert.equal(invitedMembers.status, 200);
   assert.ok(invitedMembers.body.members.some(member => member.email === otherEmail));
+  const differentAccount = await request("/api/auth/register", "POST", undefined, {
+    email: "different-account@example.test",
+    displayName: "Different Account",
+    password: "different-account-password-123",
+  });
+  assert.equal(differentAccount.status, 201);
   const mismatchedInvitation = await request(`/api/businesses/${businessId}/invitations`, "POST", ownerToken, {
     email: "different-account@example.test",
     role: "viewer",
@@ -198,7 +204,7 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(mismatchAccept.status, 403, "invitation email must match the signed-in account");
   const revokeInvitation = await request(`/api/businesses/${businessId}/invitations/${mismatchedInvitation.body.invitation.id}`, "DELETE", ownerToken);
   assert.equal(revokeInvitation.status, 204);
-  const revokedAccept = await request("/api/invitations/accept", "POST", otherToken, { token: mismatchedInvitation.body.inviteToken });
+  const revokedAccept = await request("/api/invitations/accept", "POST", differentAccount.body.token, { token: mismatchedInvitation.body.inviteToken });
   assert.equal(revokedAccept.status, 400, "revoked invitation tokens cannot be reused");
   const invitedRead = await request(`/api/businesses/${businessId}/clients`, "GET", otherToken);
   assert.equal(invitedRead.status, 200, "accepted viewer can read their business");
