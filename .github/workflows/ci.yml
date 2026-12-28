@@ -44,3 +44,4 @@ jobs:
       - run: npm run build
       - run: npm run db:migrate
       - run: npm test -w server
+      - run: docker build -f server/Dockerfile -t founderos-api:ci .
