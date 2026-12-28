@@ -8,6 +8,7 @@ const review = await readFile(new URL("../migrations/003_transaction_review_work
 const invitations = await readFile(new URL("../migrations/004_business_invitations.sql", import.meta.url), "utf8");
 const invitationUniqueness = await readFile(new URL("../migrations/005_unique_open_invitations.sql", import.meta.url), "utf8");
 const auditPermissions = await readFile(new URL("../migrations/006_restrict_audit_mutations.sql", import.meta.url), "utf8");
+const workspace = await readFile(new URL("../migrations/007_workspace_persistence.sql", import.meta.url), "utf8");
 
 test("business-owned tables carry a business identifier", () => {
   for (const table of ["business_documents", "clients", "projects", "invoices", "financial_transactions", "email_connections", "imported_email_messages", "extracted_transaction_candidates"]) {
@@ -76,4 +77,13 @@ test("only one open invitation per business and email can exist", () => {
 
 test("runtime database role cannot mutate or delete audit events", () => {
   assert.ok(auditPermissions.includes("REVOKE UPDATE, DELETE ON TABLE audit_events FROM founderos_app"));
+});
+
+test("founder workspace tasks and calendar events persist with owner and business scope", () => {
+  assert.ok(workspace.includes("CREATE TABLE IF NOT EXISTS founder_tasks"));
+  assert.ok(workspace.includes("owner_user_id uuid NOT NULL REFERENCES users(id)"));
+  assert.ok(workspace.includes("CHECK ((workspace='personal' AND business_id IS NULL) OR (workspace='business' AND business_id IS NOT NULL))"));
+  assert.ok(workspace.includes("CREATE TABLE IF NOT EXISTS founder_events"));
+  assert.ok(workspace.includes("CHECK (ends_at > starts_at)"));
+  assert.ok(workspace.includes("CREATE TABLE IF NOT EXISTS user_preferences"));
 });
