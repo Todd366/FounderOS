@@ -11,14 +11,14 @@
 - The root package now declares the actual `server` workspace; the broken reference to a nonexistent `web` workspace has been removed.
 - The API now includes account registration/login, active-account checks, role-gated business membership invitations/acceptance, and membership-scoped clients, projects, invoices, payments, financial transaction creation and review. Financial writes require the appropriate owner/admin/finance role and are audited.
 - Gmail and Outlook connection screens/flows are not yet implemented by the server. No OAuth credentials are included.
-- A browser-local audit log is not an institutional audit trail. A server audit table is introduced for the authenticated API.
-- GitHub Actions has passed TypeScript compilation and schema-invariant tests for the API and migration code. No live PostgreSQL migration, browser, provider integration, penetration, backup-restore, or production deployment tests have been executed as part of this change.
+- A browser-local audit log is not an institutional audit trail. Authenticated business actions write server-side audit events; owners/admins can read them, while the database runtime role cannot update or delete them.
+- GitHub Actions has applied all six migrations to a disposable PostgreSQL 16 service and passed TypeScript compilation, the high-severity dependency audit gate, schema/API integration tests, Docker image build and Docker Compose configuration validation. No live production deployment, browser acceptance, provider integration, penetration, or backup-restore tests have been executed.
 
 ## Delivery gates
 
 | Gate | Required evidence | Current status |
 |---|---|---|
-| Product UI | Navigation, forms, responsive behavior, accessible controls, error states | Prototype; document navigation/render bug fixed |
+| Product UI | Navigation, forms, responsive behavior, accessible controls, error states | Existing HTML prototype retained; document navigation/render bug fixed and local-only storage warning added; API is not connected to the interface |
 | Identity | Secure registration/login, session expiry, account disablement | API registration/login, active-account checks and eight-hour bearer sessions implemented; MFA, email verification, recovery and revocation pending |
 | Tenant isolation | Membership authorization on every business-scoped operation; adversarial cross-tenant tests | Membership checks cover business, invitation, audit, client, project, invoice, payment and transaction routes; PostgreSQL integration test verifies cross-account denial and viewer write restrictions; full RLS and broader IDOR testing pending |
 | Persistence | PostgreSQL migrations, constraints, backup and restore rehearsal | Six ordered PostgreSQL migrations; same-business foreign keys; document versions; invoice payments; invitation uniqueness; runtime role cannot mutate audit events or read migration ledger; restore not tested |
@@ -27,7 +27,7 @@
 | Finance | Immutable source evidence, review workflow, reconciliation, multi-currency controls | Transaction create/review and invoice/payment APIs; exact decimal inputs; same-currency payment and overpayment controls; append-only audit trigger and owner/admin audit register; automated end-to-end test passes; reconciliation and formal reporting pending |
 | Operations | Structured logs, metrics, alerts, rate limits, incident response | Node 24 API image, health endpoints, graceful shutdown, request limits, restricted runtime DB role and operations runbook; centralized logs, metrics and alerting pending |
 | Compliance | Privacy notices, retention schedule, access requests, legal review, tax/accounting review | Pending |
-| Release | CI, automated tests, staging, production secrets, rollback and release approval | CI applies all three migrations to PostgreSQL 16 and passes TypeScript build plus 10 automated tests, including tenant isolation and invoice settlement; container build and production deployment verification pending |
+| Release | CI, automated tests, staging, production secrets, rollback and release approval | CI applies all six migrations to PostgreSQL 16 and passes TypeScript build, high-severity npm audit gate, API/schema integration tests, Docker image build and Docker Compose validation; production deployment and release approval pending |
 
 ## Non-negotiable financial evidence rules
 
