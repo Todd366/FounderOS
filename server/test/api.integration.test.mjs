@@ -265,6 +265,9 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(firstPayment.status, 201);
   assert.equal(firstPayment.body.invoiceStatus, "partially_paid");
 
+  const reusedEvidence = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/payments`, "POST", ownerToken, { amount: "25.00", currency: "BWP", paidOn: "2026-12-27", evidenceTransactionId: transactionId });
+  assert.equal(reusedEvidence.status, 409, "evidence cannot be allocated twice");
+
   const overpaymentEvidence = await request(`/api/businesses/${businessId}/transactions`, "POST", ownerToken, {
     transactionType: "income", amount: "90.00", currency: "BWP", occurredOn: "2026-12-27", description: "Overpayment evidence",
   });
