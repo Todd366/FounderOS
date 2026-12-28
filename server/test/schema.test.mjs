@@ -4,32 +4,31 @@ import { readFile } from "node:fs/promises";
 
 const sql = await readFile(new URL("../migrations/001_initial.sql", import.meta.url), "utf8");
 
-test("business data is partitioned by business identifier", () => {
+test("business-owned tables carry a business identifier", () => {
   for (const table of ["business_documents", "clients", "projects", "invoices", "financial_transactions", "email_connections", "imported_email_messages", "extracted_transaction_candidates"]) {
-    const match = sql.match(new RegExp("CREATE TABLE IF NOT EXISTS " + table + " \\(([\\s\\S]*?)\\n\\);"));
-    assert.ok(match, table + " table exists");
-    assert.match(match[1], /business_id uuid NOT NULL REFERENCES businesses\\(id\\)/, table + " has a business owner");
+    const start = sql.indexOf("CREATE TABLE IF NOT EXISTS " + table + " (");
+    assert.notEqual(start, -1, table + " table exists");
+    const end = sql.indexOf("\n);", start);
+    assert.notEqual(end, -1, table + " table definition closes");
+    assert.ok(sql.slice(start, end).includes("business_id uuid NOT NULL REFERENCES businesses(id)"), table + " is business-scoped");
   }
 });
 
 test("client references cannot cross business boundaries", () => {
-  assert.match(sql, /FOREIGN KEY \\(business_id,client_id\\) REFERENCES clients\\(business_id,id\\)/);
+  assert.ok(sql.includes("FOREIGN KEY (business_id,client_id) REFERENCES clients(business_id,id)"));
 });
 
 test("mailbox message ingestion is idempotent per connection", () => {
-  assert.match(sql, /UNIQUE \\(connection_id,provider_message_id\\)/);
+  assert.ok(sql.includes("UNIQUE (connection_id,provider_message_id)"));
 });
 
 test("financial amounts and review states are constrained", () => {
-  assert.match(sql, /amount numeric\\(18,2\\) NOT NULL CHECK \\(amount > 0\\)/);
-  assert.match(sql, /needs_review/);
-  assert.match(sql, /verified/);
-  assert.match(sql, /rejected/);
+  assert.ok(sql.includes("amount numeric(18,2) NOT NULL CHECK (amount > 0)"));
+  for (const state of ["needs_review", "verified", "rejected"]) assert.ok(sql.includes(state));
 });
 
 test("audit events preserve actor, entity, metadata and event time", () => {
-  assert.match(sql, /actor_user_id uuid REFERENCES users\\(id\\)/);
-  assert.match(sql, /event_type varchar\\(120\\) NOT NULL/);
-  assert.match(sql, /metadata jsonb NOT NULL/);
-  assert.match(sql, /occurred_at timestamptz NOT NULL DEFAULT now\\(\\)/);
+  for (const field of ["actor_user_id uuid REFERENCES users(id)", "event_type varchar(120) NOT NULL", "metadata jsonb NOT NULL", "occurred_at timestamptz NOT NULL DEFAULT now()"]) {
+    assert.ok(sql.includes(field), field + " exists");
+  }
 });
