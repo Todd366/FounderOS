@@ -80,13 +80,13 @@ const invoiceSchema = z.object({
   invoiceNumber: z.string().trim().min(1).max(80),
   clientId: z.string().uuid().optional(),
   currency: z.enum(["BWP", "USD"]),
-  subtotal: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/),
-  taxAmount: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/).default("0"),
+  subtotal: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Subtotal must be greater than zero"),
+  taxAmount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).default("0"),
   issuedOn: z.string().date(),
   dueOn: z.string().date().optional(),
 });
 const paymentSchema = z.object({
-  amount: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Payment must be greater than zero"),
+  amount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Payment must be greater than zero"),
   currency: z.enum(["BWP", "USD"]),
   paidOn: z.string().date(),
   paymentReference: z.string().trim().max(255).optional(),
