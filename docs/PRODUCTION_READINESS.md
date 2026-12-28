@@ -8,7 +8,8 @@
 
 - The current public browser application is a single HTML document using localStorage for business metadata and IndexedDB for uploaded document blobs.
 - The browser prototype has no server-side identity, access-control enforcement, persistent multi-user database, cloud document storage, or running email synchronization service.
-- The root package previously declared missing `server` and `web` workspaces. A first server workspace and database foundation are now being added.
+- The root package now declares the actual `server` workspace; the broken reference to a nonexistent `web` workspace has been removed.
+- The API now includes account registration/login, active-account checks, business membership creation/listing, and membership-scoped financial transaction read/write routes. Transaction writes require owner/admin/finance membership and are audited.
 - Gmail and Outlook connection screens/flows are not yet implemented by the server. No OAuth credentials are included.
 - A browser-local audit log is not an institutional audit trail. A server audit table is introduced for the authenticated API.
 - No deployment, migration, browser, integration, penetration, backup-restore, or provider OAuth tests have been executed as part of this change.
@@ -20,13 +21,13 @@
 | Product UI | Navigation, forms, responsive behavior, accessible controls, error states | Prototype; document navigation/render bug fixed |
 | Identity | Secure registration/login, session expiry, account disablement | API foundation implemented; not independently security-tested |
 | Tenant isolation | Membership authorization on every business-scoped operation; adversarial cross-tenant tests | Membership-based business listing/create implemented; broader endpoints pending |
-| Persistence | PostgreSQL migrations, constraints, backup and restore rehearsal | Initial schema added; restore not tested |
+| Persistence | PostgreSQL migrations, constraints, backup and restore rehearsal | Two ordered migrations, same-business foreign keys, invoice payment/line-item tables and document versions added; restore not tested |
 | Documents | Private object storage, malware scanning, checksums, retention and version lifecycle | Schema foundation only; browser prototype remains local |
 | Email | Gmail/Graph OAuth, least-privilege scopes, encrypted refresh tokens, sync cursor, deduplication, retry/dead-letter handling | Schema foundation only; provider integrations pending |
-| Finance | Immutable source evidence, review workflow, reconciliation, multi-currency controls | Schema foundation only; not an accounting system |
+| Finance | Immutable source evidence, review workflow, reconciliation, multi-currency controls | Transaction API and append-only audit trigger added; invoice payment schema added; reconciliation and reporting workflows pending |
 | Operations | Structured logs, metrics, alerts, rate limits, incident response | Basic HTTP hardening and health endpoints; operational monitoring pending |
 | Compliance | Privacy notices, retention schedule, access requests, legal review, tax/accounting review | Pending |
-| Release | CI, automated tests, staging, production secrets, rollback and release approval | Pending |
+| Release | CI, automated tests, staging, production secrets, rollback and release approval | GitHub Actions build/schema tests configured; successful runs verified for early API and migration commits; latest changes still awaiting CI completion |
 
 ## Non-negotiable financial evidence rules
 
