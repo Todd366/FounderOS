@@ -9,6 +9,8 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32),
   CORS_ORIGIN: z.string().url().default("http://localhost:5173"),
   APP_URL: z.string().url().default("http://localhost:5173"),
+  DOCUMENT_STORAGE_DIR: z.string().min(1).default("./data/documents"),
+  DOCUMENT_MAX_FILE_BYTES: z.coerce.number().int().min(1024).max(50 * 1024 * 1024).default(20 * 1024 * 1024),
 });
 
 const parsed = schema.safeParse(process.env);
