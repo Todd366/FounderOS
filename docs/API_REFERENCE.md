@@ -104,9 +104,9 @@ Only business members can read that business. Resource identifiers are always pa
 ### Business documents
 
 - GET /api/businesses/{businessId}/documents — list metadata, version history and malware scan status.
-- POST /api/businesses/{businessId}/documents — upload a new document as application/octet-stream. Metadata is supplied as query parameters: name, category, documentType, status, source, fileName, mimeType and optional dates, authority, source provider, extraction state, email reference and notes.
+- POST /api/businesses/{businessId}/documents — upload a new document as application/octet-stream. Metadata is supplied in the X-Document-Metadata JSON header: name, category, documentType, status, source, fileName, mimeType and optional dates, authority, source provider, extraction state, email reference and notes. File bytes are the raw request body.
 - GET /api/businesses/{businessId}/documents/{documentId}/versions — list immutable versions.
-- POST /api/businesses/{businessId}/documents/{documentId}/versions — upload a new raw file version; resets document verification to unverified.
+- POST /api/businesses/{businessId}/documents/{documentId}/versions — upload a new raw file version; send fileName and mimeType in the X-Document-Metadata JSON header; resets document verification to unverified.
 - GET /api/businesses/{businessId}/documents/{documentId}/download?version={n} — download current or historical version; membership required.
 - PATCH /api/businesses/{businessId}/documents/{documentId} — update metadata; owner/admin/operator.
 - PATCH /api/businesses/{businessId}/documents/{documentId}/verification — verify or reject with a required review note; owner/admin/finance.
