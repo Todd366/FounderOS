@@ -11,6 +11,9 @@ const schema = z.object({
   APP_URL: z.string().url().default("http://localhost:5173"),
   DOCUMENT_STORAGE_DIR: z.string().min(1).default("./data/documents"),
   DOCUMENT_MAX_FILE_BYTES: z.coerce.number().int().min(1024).max(50 * 1024 * 1024).default(20 * 1024 * 1024),
+  DOCUMENT_SCAN_REQUIRED: z.coerce.boolean().default(false),
+  CLAMAV_HOST: z.string().min(1).default("clamav"),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
 });
 
 const parsed = schema.safeParse(process.env);
