@@ -1,17 +1,24 @@
 import pg from "pg";
 import { config } from "./config.js";
 
-export const pool = new pg.Pool({
-  connectionString: config.DATABASE_URL,
-  max: 10,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 5_000,
-  ssl: config.NODE_ENV === "production" ? { rejectUnauthorized: true } : undefined,
-});
+function createPool(connectionString: string) {
+  const instance = new pg.Pool({
+    connectionString,
+    max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 5_000,
+    ssl: config.NODE_ENV === "production" ? { rejectUnauthorized: true } : undefined,
+  });
+  instance.on("error", error => {
+    console.error("Unexpected PostgreSQL pool error", error);
+  });
+  return instance;
+}
 
-pool.on("error", (error) => {
-  console.error("Unexpected PostgreSQL pool error", error);
-});
+export const pool = createPool(config.DATABASE_URL);
+export const migrationPool = config.MIGRATION_DATABASE_URL
+  ? createPool(config.MIGRATION_DATABASE_URL)
+  : pool;
 
 export async function withTransaction<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
