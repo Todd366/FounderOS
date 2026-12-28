@@ -921,7 +921,7 @@ app.get("/api/businesses/:businessId/documents/:documentId/download", requireAut
     const result=await client.query(
       `SELECT v.storage_key,v.mime_type,v.file_name,v.sha256
        FROM business_documents d JOIN business_document_versions v ON v.business_id=d.business_id AND v.document_id=d.id
-       WHERE d.business_id=$1 AND d.id=$2 AND d.status<>'archived'
+       WHERE d.business_id=$1 AND d.id=$2
          AND v.version_number=COALESCE($3,(SELECT MAX(v2.version_number) FROM business_document_versions v2 WHERE v2.business_id=$1 AND v2.document_id=$2))`,
       [businessId.data,documentId.data,versionQuery.data.version??null],
     );
