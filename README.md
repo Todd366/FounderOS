@@ -14,13 +14,14 @@ FounderOS is a multi-business operating workspace being developed for business a
 - `docs/API_REFERENCE.md` — implemented API routes, role matrix and known gaps.
 - `docker-compose.yml` — local PostgreSQL development service.
 
-The original HTML prototype stores business metadata in browser localStorage and document file blobs in IndexedDB. It is not a multi-user cloud application. The API foundation is a separate implementation step and the browser interface has not yet been migrated to it.
+The main HTML interface now loads businesses, clients, projects, invoices, financial transactions, tasks, calendar events and founder preferences from the authenticated API. Authentication tokens are held in sessionStorage. Existing browser-local data is not automatically migrated. Business document metadata and file blobs remain browser-local until private object storage and document API routes are delivered.
 
 ## Current API foundation
 
-- Account registration and login with bcrypt password hashing.
-- Eight-hour signed bearer sessions.
-- Business creation, membership-scoped listing, role-gated member invitations and acceptance.
+- Account registration and login with bcrypt password hashing; eight-hour signed bearer sessions.
+- Authenticated main interface with explicit API endpoint configuration and session-only token storage.
+- Business profile creation and update, membership-scoped listing, role-gated member invitations and acceptance.
+- Persistent personal and business tasks, calendar events and founder preferences.
 - PostgreSQL schema for businesses, memberships, audit events, documents, clients, projects, invoices, financial transactions, mailbox connections, imported messages and extraction candidates.
 - Health and readiness endpoints.
 - HTTP security headers, explicit CORS, input validation and request rate limits.
@@ -37,14 +38,16 @@ These components are a foundation, not a complete security or compliance certifi
 
 1. Copy `.env.example` to `.env`.
 2. Set a unique random `JWT_SECRET` of at least 32 characters.
-3. Set `POSTGRES_PASSWORD` and `DATABASE_URL` in `.env` to matching local credentials.
+3. Set distinct random `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` and `JWT_SECRET` values. Keep the administrator and runtime database passwords different; `DATABASE_URL` must use `founderos_app` and `MIGRATION_DATABASE_URL` must use `founderos_admin`.
 4. Start local PostgreSQL with `docker compose up -d postgres` (or use an existing PostgreSQL instance).
 5. Install dependencies with `npm install`.
 6. Apply all ordered schema migrations with `npm run db:migrate`.
 7. Run tests with `npm test`.
 8. Start the API with `npm run dev`.
+9. In a second terminal, serve the repository root with `python -m http.server 5173`.
+10. Open `http://localhost:5173`, enter `http://localhost:4000` as the API address, then register or sign in.
 
-The API defaults to `http://localhost:4000`. The API runtime uses the restricted database account; run migrations through the separate migration credential.
+The API defaults to `http://localhost:4000`. The API runtime uses the restricted database account; run migrations through the separate migration credential. For a hosted frontend, set `CORS_ORIGIN` to the exact frontend origin and deploy the API separately over HTTPS before connecting it.
 
 ### Run the API in Docker
 
@@ -69,6 +72,7 @@ The API and database ports are bound to localhost in the development compose con
 | POST | `/api/auth/login` | Authenticate |
 | GET | `/api/auth/me` | Read authenticated account |
 | GET | `/api/businesses` | List businesses where the user is a member |
+| PATCH | `/api/businesses/:businessId` | Update business profile (owner/admin) |
 | POST | `/api/businesses` | Create a business and owner membership |
 | GET | `/api/businesses/:businessId/audit-events` | Read append-only audit history (owner/admin) |
 | GET | `/api/businesses/:businessId/members` | List members (owner/admin) |
@@ -91,7 +95,7 @@ Send authenticated requests with `Authorization: Bearer <token>`. Transaction en
 
 ## Important boundaries
 
-- The browser prototype and API do not yet share a common persistence layer.
+- Business, client, project, invoice, transaction, task, calendar and preference screens now use the API. Document files remain browser-local and are not cloud-backed.
 - Gmail and Outlook OAuth, mailbox synchronization, attachment ingestion and automatic extraction are not yet implemented in the API.
 - Invitation tokens are hashed at rest; email delivery is not configured and must be handled through an approved secure channel.
 - The schema stores encrypted-token bytes but no production key-management or OAuth flow is implemented.
