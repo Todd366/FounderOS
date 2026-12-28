@@ -47,7 +47,7 @@ const businessSchema = z.object({
 
 const transactionSchema = z.object({
   transactionType: z.enum(["income", "expense", "owner_drawing", "refund", "transfer"]),
-  amount: z.coerce.number().finite().positive().max(9999999999999999),
+  amount: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/, "Amount must be a positive decimal with up to two fractional digits"),
   currency: z.enum(["BWP", "USD"]),
   occurredOn: z.string().date(),
   description: z.string().trim().min(2).max(500),
@@ -121,14 +121,21 @@ app.get("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
 app.get("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(async (req, res) => {
   const businessId = z.string().uuid().safeParse(req.params.businessId);
   if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
-  const allowed = await hasBusinessAccess(req.userId!, businessId.data);
-  if (!allowed) return res.status(404).json({ error: "Business not found" });
-  const result = await pool.query(
-    `SELECT id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,created_at
-     FROM financial_transactions WHERE business_id=$1 ORDER BY occurred_on DESC,created_at DESC LIMIT 250`,
-    [businessId.data],
-  );
-  return res.json({ transactions: result.rows });
+  const transactions = await withTransaction(async client => {
+    const membership = await client.query(
+      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
+      [req.userId, businessId.data],
+    );
+    if (!membership.rowCount) return null;
+    const result = await client.query(
+      `SELECT id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,created_at
+       FROM financial_transactions WHERE business_id=$1 ORDER BY occurred_on DESC,created_at DESC LIMIT 250`,
+      [businessId.data],
+    );
+    return result.rows;
+  });
+  if (!transactions) return res.status(404).json({ error: "Business not found" });
+  return res.json({ transactions });
 }));
 
 app.post("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(async (req, res) => {
