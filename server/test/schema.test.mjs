@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const sql = await readFile(new URL("../migrations/001_initial.sql", import.meta.url), "utf8");
 const controls = await readFile(new URL("../migrations/002_document_versions_and_finance_controls.sql", import.meta.url), "utf8");
 const review = await readFile(new URL("../migrations/003_transaction_review_workflow.sql", import.meta.url), "utf8");
+const invitations = await readFile(new URL("../migrations/004_business_invitations.sql", import.meta.url), "utf8");
 
 test("business-owned tables carry a business identifier", () => {
   for (const table of ["business_documents", "clients", "projects", "invoices", "financial_transactions", "email_connections", "imported_email_messages", "extracted_transaction_candidates"]) {
@@ -56,4 +57,11 @@ test("financial review records require a decision actor and timestamp", () => {
   assert.ok(review.includes("reviewed_by uuid REFERENCES users(id)"));
   assert.ok(review.includes("reviewed_at timestamptz"));
   assert.ok(review.includes("financial_transactions_review_queue_idx"));
+});
+
+test("business invitations store only hashed bearer tokens and expire", () => {
+  assert.ok(invitations.includes("token_hash char(64) NOT NULL UNIQUE"));
+  assert.ok(invitations.includes("expires_at timestamptz NOT NULL"));
+  assert.ok(invitations.includes("accepted_at timestamptz"));
+  assert.ok(invitations.includes("revoked_at timestamptz"));
 });
