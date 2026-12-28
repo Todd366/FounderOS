@@ -555,7 +555,7 @@ th{font-size:10px;color:var(--muted)}
       <select id="defaultCurrency"><option>BWP</option><option>USD</option></select>
     </div>
     <div class="field">
-      <label>Illustrative BWP per USD conversion rate</label>
+      <label>Manual BWP per USD conversion rate (leave blank to disable cross-currency conversion)</label>
       <input id="exchangeRate" type="number" min=".0001" step=".01">
     </div>
     <button class="btn" onclick="saveGlobalSettings()">Save Settings</button>
@@ -828,7 +828,7 @@ const defaults={
  settings:{
   founderName:'',
   defaultCurrency:'BWP',
-  exchangeRate:13.5
+  exchangeRate:0
  }
 };
 
@@ -869,7 +869,8 @@ function money(amount,currency='BWP'){
 }
 function convert(amount,from,to){
  if(from===to)return Number(amount)||0;
- const rate=Number(db.settings.exchangeRate)||13.5;
+ const rate=Number(db.settings.exchangeRate);
+ if(!Number.isFinite(rate)||rate<=0)return null;
  return from==='BWP'?Number(amount)/rate:Number(amount)*rate;
 }
 function selectedCurrency(){
