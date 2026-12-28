@@ -2,7 +2,7 @@
 
 ## Trust boundaries
 
-- Browser: untrusted client. Never store provider refresh tokens, signing secrets, or privileged credentials here.
+- Browser: untrusted client. The current adapter stores short-lived bearer tokens in sessionStorage, which remains accessible to same-origin JavaScript; this is not an XSS boundary. Never store provider refresh tokens, signing secrets, or privileged credentials here.
 - API: validates input, authenticates users, checks business membership, and owns authorization decisions.
 - PostgreSQL: durable system of record. Business-owned data carries a business identifier and is accessed only through authorized membership.
 - Object storage: private by default; access through short-lived authorized download links only.
@@ -13,7 +13,7 @@
 - Helmet security headers; explicit CORS origin; JSON body size limit.
 - Rate limiting on general API traffic and stricter authentication endpoints.
 - Password hashing using bcrypt cost 12.
-- JWT bearer sessions with issuer, audience and eight-hour expiry.
+- JWT bearer sessions with issuer, audience and eight-hour expiry; the browser keeps the token in sessionStorage rather than persistent localStorage.
 - Environment validation; no default production signing key.
 - Parameterized SQL and membership-scoped business operations.
 - Separate PostgreSQL runtime and migration credentials in the Docker setup; the runtime role has no schema-creation privileges and cannot update/delete audit events or access the migration ledger.
@@ -28,9 +28,10 @@
 - Continue tightening table-level runtime grants and add PostgreSQL row-level security as defense in depth; test cross-business IDOR attempts.
 - Add database row-level security as defense in depth and ensure connection-pool context cannot leak between requests.
 - Encrypt OAuth credentials with envelope encryption/KMS, document key rotation, and never log secrets.
-- Implement CSRF protections if cookie sessions are introduced; use secure, HttpOnly, SameSite cookies.
+- Before production, choose and document a hardened session model. Prefer secure, HttpOnly, SameSite cookies with CSRF protection where the deployment topology supports them; otherwise enforce a strict CSP, output encoding, dependency controls and XSS testing for bearer-token sessions.
 - Add upload size/type allowlists, malware scanning, content-disarm/reconstruction where appropriate, and private object storage.
 - Add immutable audit retention, tamper-evidence, security monitoring, dependency scanning and incident procedures.
+- Add CSP and browser security headers to the static frontend; the current HTML contains inline scripts and event handlers, so CSP must be introduced with a deliberate migration rather than an unsafe blanket policy.
 - Conduct independent security review and restore tests.
 
 ## Operational rule
