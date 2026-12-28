@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const API_KEY = "founderos_api_base_v1", TOKEN_KEY = "founderos_session_v1";
+  const API_KEY = "founderos_api_base_v1", TOKEN_KEY = "founderos_session_v1", LOCAL_DOCS_KEY = "founderos_local_documents_v1";
   const $ = (s, r = document) => r.querySelector(s);
   let token = sessionStorage.getItem(TOKEN_KEY) || "", busy = false;
   const base = () => (localStorage.getItem(API_KEY) || "").replace(/\/+$/, "");
@@ -107,8 +107,10 @@
     });
     $("#founderosLocalBackup").addEventListener("click", () => {
       let old = {};
+      let localDocuments = {};
       try { old = JSON.parse(localStorage.getItem("founderos_multibusiness_v1") || "{}"); } catch {}
-      const url = URL.createObjectURL(new Blob([JSON.stringify(old,null,2)],{type:"application/json"}));
+      try { localDocuments = JSON.parse(localStorage.getItem(LOCAL_DOCS_KEY) || "{}"); } catch {}
+      const url = URL.createObjectURL(new Blob([JSON.stringify({legacyBrowserData:old,localDocumentMetadata:localDocuments},null,2)],{type:"application/json"}));
       const a = document.createElement("a"); a.href = url; a.download = "founderos-browser-local-backup.json"; a.click(); URL.revokeObjectURL(url);
     });
     $("#founderosAuthForm").addEventListener("submit", async e => {
@@ -169,6 +171,12 @@
       (r[3].transactions||[]).forEach(x=>{const item={id:x.id,businessId:b.id,description:x.description,category:x.category||"Other",amount:num(x.amount),amountDecimal:String(x.amount),currency:x.currency,date:String(x.occurred_on).slice(0,10),vat:x.vat_included?"yes":"no",type:x.transaction_type==="owner_drawing"?"Owner Drawing":"Business Expense",verificationStatus:x.review_status,transactionType:x.transaction_type};if(x.transaction_type==="income")income.push(item);if(["expense","owner_drawing"].includes(x.transaction_type))expenses.push(item);});
     }
     const taskRows=results[2].tasks||[],eventRows=results[3].events||[],prefs=results[4].preferences||{};
+    try {
+      const localDocs=JSON.parse(localStorage.getItem(LOCAL_DOCS_KEY)||"{}");
+      db.documents=Array.isArray(localDocs.documents)?localDocs.documents:(db.documents||[]);
+      db.documentAudit=Array.isArray(localDocs.documentAudit)?localDocs.documentAudit:(db.documentAudit||[]);
+      db.documentRequirements=localDocs.documentRequirements||db.documentRequirements||{};
+    } catch {}
     db.businesses=businesses; db.clients=clients; db.projects=projects; db.invoices=invoices; db.expenses=expenses; db.income=income;
     db.tasks=taskRows.map(x=>({id:x.id,workspace:x.workspace,businessId:x.business_id,title:x.title,category:x.category,priority:x.priority,date:x.due_date?String(x.due_date).slice(0,10):"",done:x.is_done}));
     db.events=eventRows.map(x=>({id:x.id,businessId:x.business_id,title:x.title,category:x.category,day:x.day_name,start:String(x.starts_at).slice(0,5),end:String(x.ends_at).slice(0,5)}));
@@ -209,7 +217,18 @@
     saveForm(form).catch(err=>notify(err.message||"Unable to save record.")).finally(()=>{busy=false;if(button){button.disabled=false;button.textContent=button.dataset.old||"Save";}});
   },true);
 
-  window.save=function(){window.render();};
+  window.save=function(){
+    try {
+      localStorage.setItem(LOCAL_DOCS_KEY,JSON.stringify({
+        documents:db.documents||[],
+        documentAudit:db.documentAudit||[],
+        documentRequirements:db.documentRequirements||{}
+      }));
+    } catch {
+      notify("Local document metadata could not be saved. Export records and check browser storage capacity.");
+    }
+    window.render();
+  };
   window.getBusinessTotals=function(id){
     const c=window.selectedCurrency(),inv=db.invoices.filter(x=>x.businessId===id),exp=db.expenses.filter(x=>x.businessId===id&&x.verificationStatus==="verified");
     const linked=new Set(inv.flatMap(x=>x.evidenceTransactionIds||[]));
