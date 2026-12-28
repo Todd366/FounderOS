@@ -1,7 +1,7 @@
 # FounderOS API reference
 
 **API version:** Initial development API  
-**Status:** Implemented routes; not a stable public contract  
+**Status:** Development API contract; not yet versioned or certified for production  
 **Base URL:** http://localhost:4000
 
 ## Authentication
@@ -44,9 +44,9 @@ Only business members can read that business. Resource identifiers are always pa
 ### Businesses
 
 - GET /api/businesses — businesses for the authenticated user.
-- POST /api/businesses
-  - Body: { "name": "Example Ltd", "legalName": "Example Limited", "registrationNumber": "BW...", "currency": "BWP", "countryCode": "BW" }
-  - Creates the business, owner membership and audit event atomically.
+- POST /api/businesses — create a business, owner membership and audit event atomically.
+- PATCH /api/businesses/{businessId} — update profile; owner/admin only.
+  - Profile fields include name, legalName, registrationNumber, currency, countryCode, status, businessType, legalStructure, email, phone, vatRegistered, vatRate and incomeTaxRate.
 
 ### Audit register
 
@@ -70,12 +70,12 @@ Only business members can read that business. Resource identifiers are always pa
 ### Clients and projects
 
 - GET /api/businesses/{businessId}/clients
-- POST /api/businesses/{businessId}/clients
-  - Body: { "name": "Customer", "email": "customer@example.test", "phone": "+267..." }
+- POST /api/businesses/{businessId}/clients — create a client with optional email, phone, contactLabel and relationship.
+- DELETE /api/businesses/{businessId}/clients/{clientId} — owner/admin/operator; only clients not referenced by projects or invoices can be deleted.
 - GET /api/businesses/{businessId}/projects
-- POST /api/businesses/{businessId}/projects
-  - Body: { "name": "Website delivery", "clientId": "<uuid>", "status": "active", "dueDate": "2027-01-31" }
-  - The database rejects a client reference from another business.
+- POST /api/businesses/{businessId}/projects — create a project with optional clientId, clientLabel, status and dueDate.
+- DELETE /api/businesses/{businessId}/projects/{projectId} — owner/admin/operator; audited.
+- The database rejects a client reference from another business.
 
 ### Invoices and payments
 
@@ -84,23 +84,30 @@ Only business members can read that business. Resource identifiers are always pa
   - Body: { "invoiceNumber": "INV-001", "clientId": "<uuid>", "currency": "BWP", "subtotal": "100.00", "taxAmount": "14.00", "issuedOn": "2026-12-27", "dueOn": "2027-01-27" }
   - Amounts are decimal strings, not JavaScript floating-point values. Due date cannot precede issue date.
 - POST /api/businesses/{businessId}/invoices/{invoiceId}/payments
-  - Body: { "amount": "25.00", "currency": "BWP", "paidOn": "2026-12-27", "paymentReference": "REF-123", "evidenceTransactionId": "<uuid>" }
-  - Payment currency must match invoice currency.
-  - Payments cannot exceed the remaining invoice balance.
-  - If evidence is supplied, it must be a verified financial transaction belonging to the same business.
-  - Invoice status becomes partially_paid or paid based on recorded payments.
+  - Body requires amount, currency, paidOn and evidenceTransactionId.
+  - Evidence must be a verified income transaction from the same business, in the same currency, for the exact payment amount.
+  - Each evidence transaction can be allocated to only one payment.
+  - Payments cannot exceed the remaining invoice balance; invoice status becomes partially_paid or paid based on recorded payments.
 
 ### Financial transactions and review
 
 - GET /api/businesses/{businessId}/transactions
 - POST /api/businesses/{businessId}/transactions
-  - Body: { "transactionType": "income", "amount": "25.00", "currency": "BWP", "occurredOn": "2026-12-27", "description": "Customer payment", "sourceReference": "REF-123" }
+  - Body: transactionType, decimal-string amount, currency, occurredOn, description and optional sourceReference, category and vatIncluded.
   - New entries start as needs_review.
 - PATCH /api/businesses/{businessId}/transactions/{transactionId}/review
   - Body: { "decision": "verified", "note": "Matched to independent settlement evidence" }
   - Decisions are verified or rejected.
   - Only owner, admin or finance roles can review.
   - A reviewed entry cannot be silently reviewed again; the API returns 409.
+
+### Founder workspace
+
+- GET/POST /api/tasks — list and create personal or business tasks. Personal tasks are private to their owner; business tasks are shared with business members.
+- PATCH/DELETE /api/tasks/{taskId} — complete/reopen or delete; business mutations require owner/admin/operator.
+- GET/POST /api/events — list and create weekly calendar events. Business events require an authorized business member.
+- DELETE /api/events/{eventId} — event creator only.
+- GET/PUT /api/preferences — read and update founder-level preferences.
 
 ## Important response and data rules
 
@@ -112,4 +119,4 @@ Only business members can read that business. Resource identifiers are always pa
 
 ## Not implemented
 
-This API does not yet provide mailbox OAuth/synchronization, attachment ingestion, private object storage, document upload/download routes, invoice line-item routes, business invitations/member administration, bank reconciliation, formal accounting statements, tax filing, MFA, session refresh/revocation or complete row-level security. Do not treat this reference as a claim that those capabilities are available.
+This API does not yet provide mailbox OAuth/synchronization, attachment ingestion, private object storage, document upload/download routes, invoice line-item routes, member role changes/removal, bank reconciliation, formal accounting statements, tax filing, MFA, session refresh/revocation, password reset, email verification or complete row-level security. Do not treat this reference as a claim that those capabilities are available.
