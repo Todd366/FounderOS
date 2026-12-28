@@ -6,3 +6,7 @@ dist
 .env
 *.dump
 *.log
+backups
+*.tar.gz
+server/data/documents
+data/documents
