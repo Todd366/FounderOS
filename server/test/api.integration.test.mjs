@@ -38,7 +38,7 @@ async function request(path, method = "GET", token, body) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
-  return { status: response.status, body: await response.json() };
+  return { status: response.status, body: response.status === 204 ? null : await response.json() };
 }
 
 async function uploadDocument(path, token, bytes) {
