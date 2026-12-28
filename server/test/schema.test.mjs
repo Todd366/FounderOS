@@ -87,3 +87,8 @@ test("founder workspace tasks and calendar events persist with owner and busines
   assert.ok(workspace.includes("CHECK (ends_at > starts_at)"));
   assert.ok(workspace.includes("CREATE TABLE IF NOT EXISTS user_preferences"));
 });
+
+test("invoice settlement evidence cannot be reused", () => {
+  assert.ok(workspace.includes("invoice_payments_one_evidence_use"));
+  assert.ok(workspace.includes("ON invoice_payments(evidence_transaction_id)"));
+});
