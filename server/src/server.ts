@@ -20,7 +20,7 @@ function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
   const token = req.header("authorization")?.match(/^Bearer (.+)$/i)?.[1];
   if (!token) return res.status(401).json({ error: "Authentication required" });
   try {
-    const payload = jwt.verify(token, config.JWT_SECRET) as jwt.JwtPayload;
+    const payload = jwt.verify(token, config.JWT_SECRET, { issuer: "founderos", audience: "founderos-api" }) as jwt.JwtPayload;
     if (typeof payload.sub !== "string") return res.status(401).json({ error: "Invalid session" });
     req.userId = payload.sub;
     next();
