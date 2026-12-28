@@ -54,7 +54,7 @@ const businessSchema = z.object({
 
 const transactionSchema = z.object({
   transactionType: z.enum(["income", "expense", "owner_drawing", "refund", "transfer"]),
-  amount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/, "Amount must be a positive decimal with up to two fractional digits"),
+  amount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/, "Amount must be a decimal with up to two fractional digits").refine(value => /[1-9]/.test(value), "Amount must be greater than zero"),
   currency: z.enum(["BWP", "USD"]),
   occurredOn: z.string().date(),
   description: z.string().trim().min(2).max(500),
