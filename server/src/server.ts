@@ -193,7 +193,7 @@ app.get("/api/auth/me", requireAuth, asyncRoute(async (req, res) => {
 
 app.get("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
   const result = await pool.query(
-    `SELECT b.id,b.name,b.legal_name,b.registration_number,b.currency,b.country_code,b.status,m.role,m.created_at
+    `SELECT b.id,b.name,b.legal_name,b.registration_number,b.currency,b.country_code,b.status,b.business_type,b.legal_structure,b.email,b.phone,b.vat_registered,b.vat_rate,b.income_tax_rate,m.role,m.created_at
      FROM businesses b JOIN business_memberships m ON m.business_id=b.id
      WHERE m.user_id=$1 ORDER BY b.created_at DESC`,
     [req.userId],
@@ -395,8 +395,8 @@ app.post("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (r
     const role = await membershipRole(client, req.userId!, businessId.data);
     if (!role || !["owner", "admin", "operator"].includes(role)) return null;
     const result = await client.query(
-      "INSERT INTO clients (business_id,name,email,phone) VALUES ($1,$2,$3,$4) RETURNING id,name,email,phone,created_at",
-      [businessId.data, parsed.data.name, parsed.data.email ?? null, parsed.data.phone ?? null],
+      "INSERT INTO clients (business_id,name,email,phone,contact_label,relationship) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,name,email,phone,contact_label,relationship,created_at",
+      [businessId.data, parsed.data.name, parsed.data.email ?? null, parsed.data.phone ?? null, parsed.data.contactLabel ?? null, parsed.data.relationship ?? null],
     );
     const record = result.rows[0];
     await client.query(
@@ -415,7 +415,7 @@ app.get("/api/businesses/:businessId/projects", requireAuth, asyncRoute(async (r
   const projects = await withTransaction(async client => {
     if (!await membershipRole(client, req.userId!, businessId.data)) return null;
     const result = await client.query(
-      `SELECT p.id,p.name,p.status,p.due_date,p.created_at,c.id AS client_id,c.name AS client_name
+      `SELECT p.id,p.name,p.status,p.due_date,p.client_label,p.created_at,c.id AS client_id,c.name AS client_name
        FROM projects p LEFT JOIN clients c ON c.id=p.client_id AND c.business_id=p.business_id
        WHERE p.business_id=$1 ORDER BY p.created_at DESC`,
       [businessId.data],
@@ -439,9 +439,9 @@ app.post("/api/businesses/:businessId/projects", requireAuth, asyncRoute(async (
       if (!clientExists.rowCount) return null;
     }
     const result = await client.query(
-      `INSERT INTO projects (business_id,client_id,name,status,due_date)
-       VALUES ($1,$2,$3,$4,$5) RETURNING id,name,status,due_date,created_at`,
-      [businessId.data, parsed.data.clientId ?? null, parsed.data.name, parsed.data.status, parsed.data.dueDate ?? null],
+      `INSERT INTO projects (business_id,client_id,name,status,due_date,client_label)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,name,status,due_date,client_label,created_at`,
+      [businessId.data, parsed.data.clientId ?? null, parsed.data.name, parsed.data.status, parsed.data.dueDate ?? null, parsed.data.clientLabel ?? null],
     );
     const record = result.rows[0];
     await client.query(
@@ -461,7 +461,8 @@ app.get("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (r
     if (!await membershipRole(client, req.userId!, businessId.data)) return null;
     const result = await client.query(
       `SELECT i.id,i.invoice_number,i.currency,i.subtotal,i.tax_amount,i.status,i.issued_on,i.due_on,i.created_at,
-              c.name AS client_name
+              COALESCE(c.name,i.client_name) AS client_name,
+              COALESCE((SELECT SUM(p.amount) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id),0) AS paid_amount
        FROM invoices i LEFT JOIN clients c ON c.id=i.client_id AND c.business_id=i.business_id
        WHERE i.business_id=$1 ORDER BY i.created_at DESC`,
       [businessId.data],
@@ -487,10 +488,10 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
     const duplicate = await client.query("SELECT 1 FROM invoices WHERE business_id=$1 AND invoice_number=$2", [businessId.data, parsed.data.invoiceNumber]);
     if (duplicate.rowCount) return { kind: "duplicate" as const };
     const result = await client.query(
-      `INSERT INTO invoices (business_id,client_id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,'issued',$7,$8,$9)
-       RETURNING id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_at`,
-      [businessId.data, parsed.data.clientId ?? null, parsed.data.invoiceNumber, parsed.data.currency, parsed.data.subtotal, parsed.data.taxAmount, parsed.data.issuedOn, parsed.data.dueOn ?? null, req.userId],
+      `INSERT INTO invoices (business_id,client_id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_by,client_name,description,vat_applicable)
+       VALUES ($1,$2,$3,$4,$5,$6,'issued',$7,$8,$9,$10,$11,$12)
+       RETURNING id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,client_name,description,vat_applicable,created_at`,
+      [businessId.data, parsed.data.clientId ?? null, parsed.data.invoiceNumber, parsed.data.currency, parsed.data.subtotal, parsed.data.taxAmount, parsed.data.issuedOn, parsed.data.dueOn ?? null, req.userId, parsed.data.clientName ?? null, parsed.data.description ?? null, parsed.data.vatApplicable],
     );
     const record = result.rows[0];
     await client.query(
@@ -633,10 +634,10 @@ app.post("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(asy
     if (!membership.rowCount || !["owner", "admin", "finance"].includes(membership.rows[0].role)) return null;
     const result = await client.query(
       `INSERT INTO financial_transactions
-       (business_id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,'manual',$7,'needs_review',$8)
-       RETURNING id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,created_at`,
-      [businessId.data, parsed.data.transactionType, parsed.data.amount, parsed.data.currency, parsed.data.occurredOn, parsed.data.description, parsed.data.sourceReference ?? null, req.userId],
+       (business_id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,created_by,category,vat_included)
+       VALUES ($1,$2,$3,$4,$5,$6,'manual',$7,'needs_review',$8,$9,$10)
+       RETURNING id,transaction_type,amount,currency,occurred_on,description,source,source_reference,review_status,category,vat_included,created_at`,
+      [businessId.data, parsed.data.transactionType, parsed.data.amount, parsed.data.currency, parsed.data.occurredOn, parsed.data.description, parsed.data.sourceReference ?? null, req.userId, typeof req.body.category === "string" ? req.body.category.slice(0,80) : null, req.body.vatIncluded === true],
     );
     const transaction = result.rows[0];
     await client.query(
@@ -654,8 +655,8 @@ app.post("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Invalid business details", issues: parsed.error.flatten() });
   const created = await withTransaction(async client => {
     const result = await client.query(
-      "INSERT INTO businesses (name,legal_name,registration_number,currency,country_code,created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *",
-      [parsed.data.name, parsed.data.legalName ?? null, parsed.data.registrationNumber ?? null, parsed.data.currency, parsed.data.countryCode, req.userId],
+      "INSERT INTO businesses (name,legal_name,registration_number,currency,country_code,created_by,business_type,legal_structure,email,phone,vat_registered,vat_rate,income_tax_rate) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *",
+      [parsed.data.name, parsed.data.legalName ?? null, parsed.data.registrationNumber ?? null, parsed.data.currency, parsed.data.countryCode, req.userId, parsed.data.businessType, parsed.data.legalStructure, parsed.data.email || null, parsed.data.phone ?? null, parsed.data.vatRegistered, parsed.data.vatRate, parsed.data.incomeTaxRate],
     );
     const business = result.rows[0];
     await client.query("INSERT INTO business_memberships (business_id,user_id,role) VALUES ($1,$2,'owner')", [business.id, req.userId]);
