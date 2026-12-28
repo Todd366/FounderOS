@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const sql = await readFile(new URL("../migrations/001_initial.sql", import.meta.url), "utf8");
+const controls = await readFile(new URL("../migrations/002_document_versions_and_finance_controls.sql", import.meta.url), "utf8");
 
 test("business-owned tables carry a business identifier", () => {
   for (const table of ["business_documents", "clients", "projects", "invoices", "financial_transactions", "email_connections", "imported_email_messages", "extracted_transaction_candidates"]) {
@@ -31,4 +32,21 @@ test("audit events preserve actor, entity, metadata and event time", () => {
   for (const field of ["actor_user_id uuid REFERENCES users(id)", "event_type varchar(120) NOT NULL", "metadata jsonb NOT NULL", "occurred_at timestamptz NOT NULL DEFAULT now()"]) {
     assert.ok(sql.includes(field), field + " exists");
   }
+});
+
+test("document versions and payment evidence remain within their business", () => {
+  assert.ok(controls.includes("FOREIGN KEY (business_id,document_id) REFERENCES business_documents(business_id,id)"));
+  assert.ok(controls.includes("FOREIGN KEY (business_id,invoice_id) REFERENCES invoices(business_id,id)"));
+  assert.ok(controls.includes("FOREIGN KEY (business_id,evidence_transaction_id) REFERENCES financial_transactions(business_id,id)"));
+  assert.ok(controls.includes("UNIQUE (document_id,version_number)"));
+});
+
+test("audit history rejects update and delete operations", () => {
+  assert.ok(controls.includes("BEFORE UPDATE OR DELETE ON audit_events"));
+  assert.ok(controls.includes("audit_events is append-only"));
+});
+
+test("invoices support line items and separately recorded payments", () => {
+  assert.ok(controls.includes("CREATE TABLE IF NOT EXISTS invoice_line_items"));
+  assert.ok(controls.includes("CREATE TABLE IF NOT EXISTS invoice_payments"));
 });
