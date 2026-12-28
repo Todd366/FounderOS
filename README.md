@@ -81,14 +81,29 @@ The API and database ports are bound to localhost in the development compose con
 | DELETE | `/api/businesses/:businessId/invitations/:invitationId` | Revoke an unaccepted invitation |
 | GET | `/api/businesses/:businessId/clients` | List business clients |
 | POST | `/api/businesses/:businessId/clients` | Create a client (owner/admin/operator) |
+| DELETE | `/api/businesses/:businessId/clients/:clientId` | Delete an unreferenced client |
 | GET | `/api/businesses/:businessId/projects` | List business projects |
 | POST | `/api/businesses/:businessId/projects` | Create a project (owner/admin/operator) |
+| DELETE | `/api/businesses/:businessId/projects/:projectId` | Delete a project with audit history |
 | GET | `/api/businesses/:businessId/invoices` | List business invoices |
 | POST | `/api/businesses/:businessId/invoices` | Issue an invoice (owner/admin/finance) |
 | POST | `/api/businesses/:businessId/invoices/:invoiceId/payments` | Record a matching-currency payment; prevent overpayment |
 | GET | `/api/businesses/:businessId/transactions` | List transactions for a member business |
 | POST | `/api/businesses/:businessId/transactions` | Record a finance-role transaction with audit event |
 | PATCH | `/api/businesses/:businessId/transactions/:transactionId/review` | Verify or reject a pending transaction with an audit event |
+| GET/POST | `/api/businesses/:businessId/documents` | List or upload private documents | 
+| GET | `/api/businesses/:businessId/documents/:documentId/versions` | List immutable versions |
+| POST | `/api/businesses/:businessId/documents/:documentId/versions` | Upload a new version; resets verification |
+| GET | `/api/businesses/:businessId/documents/:documentId/download` | Download a version with membership authorization |
+| PATCH | `/api/businesses/:businessId/documents/:documentId` | Update document metadata |
+| PATCH | `/api/businesses/:businessId/documents/:documentId/verification` | Verify/reject with reviewer note |
+| DELETE | `/api/businesses/:businessId/documents/:documentId` | Archive without deleting evidence |
+| GET/PUT | `/api/businesses/:businessId/document-requirements` | Read or configure required documents |
+| GET/POST | `/api/tasks` | List or create personal/business tasks |
+| PATCH/DELETE | `/api/tasks/:taskId` | Complete/reopen or delete a task |
+| GET/POST | `/api/events` | List or create calendar events |
+| DELETE | `/api/events/:eventId` | Delete an event created by the user |
+| GET/PUT | `/api/preferences` | Read or update founder preferences |
 
 Send authenticated requests with `Authorization: Bearer <token>`. Transaction entries start in `needs_review`; a member with owner, admin or finance role can verify or reject them. Review decisions are recorded in the append-only audit register.
 
@@ -98,12 +113,12 @@ Send authenticated requests with `Authorization: Bearer <token>`. Transaction en
 - Gmail and Outlook OAuth, mailbox synchronization, attachment ingestion and automatic extraction are not yet implemented in the API.
 - Invitation tokens are hashed at rest; email delivery is not configured and must be handled through an approved secure channel.
 - The schema stores encrypted-token bytes but no production key-management or OAuth flow is implemented.
-- Document metadata schema exists; private object storage, malware scanning and download authorization are pending.
+- New document uploads use a private Docker volume, server-generated storage keys, SHA-256 checksums, immutable versions, membership-authorized downloads and ClamAV fail-closed scanning in Compose. Managed object storage, off-site backups, retention automation and a production file-volume restore rehearsal remain pending.
 - Financial extraction candidates require human review. An email notification is not independent proof that funds settled.
 - The application is not a certified accounting, tax, legal, or compliance system.
 - Never use the sample values in `.env.example` as production secrets.
-- Do not place real confidential or financial records into the browser prototype.
+- Do not place real confidential or financial records into a deployment until the production release gates are completed; the current hosted API has not been provisioned or independently security-tested.
 
 ## Production release
 
-Do not treat a successful local start as production approval. Complete the release gates in [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md), including tenant-isolation tests, provider OAuth, private storage, backups and restore rehearsals, monitoring, privacy/legal review, and independent security testing.
+Do not treat a successful local start as production approval. Complete the release gates in [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md), including provider OAuth, managed/off-site storage backups, production database and file-volume restore rehearsals, monitoring, privacy/legal review, and independent security testing.
