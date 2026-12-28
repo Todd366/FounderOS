@@ -565,53 +565,6 @@ th{font-size:10px;color:var(--muted)}
   </div>
 </section>
 
-</div>
-</main>
-</div>
-
-<!-- ADD BUSINESS -->
-<div class="modal" id="businessModal">
-<div class="modal-box">
-<div class="modal-head"><h3 id="businessModalTitle">Register New Business</h3><button class="close" onclick="closeModals()">×</button></div>
-<form id="businessForm">
-<input type="hidden" name="id">
-<div class="form-grid">
-<div class="field full"><label>Business / Company Name</label><input name="name" required></div>
-<div class="field"><label>Business Type</label>
-<select name="type">
-<option>Software & Technology</option>
-<option>Trading & Investments</option>
-<option>E-commerce & Retail</option>
-<option>Services & Consulting</option>
-<option>Manufacturing</option>
-<option>Transport</option>
-<option>Other</option>
-</select></div>
-<div class="field"><label>Legal Structure</label>
-<select name="legal">
-<option>Sole Proprietorship</option>
-<option>Private Limited Company</option>
-<option>Partnership</option>
-<option>Other</option>
-</select></div>
-<div class="field"><label>Registration / UIN</label><input name="registration" placeholder="Optional"></div>
-<div class="field"><label>Business Email</label><input name="email" type="email"></div>
-<div class="field"><label>Phone</label><input name="phone"></div>
-<div class="field"><label>Primary Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
-<div class="field"><label>VAT Registered?</label><select name="vatRegistered"><option value="no">No</option><option value="yes">Yes</option></select></div>
-<div class="field"><label>VAT Rate (%)</label><input name="vatRate" type="number" value="14" min="0" max="100"></div>
-<div class="field"><label>Income Tax Reserve (%)</label><input name="taxRate" type="number" value="10" min="0" max="100"></div>
-<div class="field"><label>Business Status</label><select name="status"><option>Active</option><option>Planning</option><option>Paused</option><option>Closed</option></select></div>
-</div>
-<div class="form-actions">
-<button type="button" class="btn secondary" onclick="closeModals()">Cancel</button>
-<button class="btn">Save Business</button>
-</div>
-</form>
-</div>
-</div>
-
-
 <!-- BUSINESS DOCUMENTATION -->
 <section class="page" id="documents">
   <div class="heading">
@@ -664,6 +617,55 @@ th{font-size:10px;color:var(--muted)}
     </table></div>
   </div>
 </section>
+
+</div>
+</main>
+</div>
+
+<!-- ADD BUSINESS -->
+<div class="modal" id="businessModal">
+<div class="modal-box">
+<div class="modal-head"><h3 id="businessModalTitle">Register New Business</h3><button class="close" onclick="closeModals()">×</button></div>
+<form id="businessForm">
+<input type="hidden" name="id">
+<div class="form-grid">
+<div class="field full"><label>Business / Company Name</label><input name="name" required></div>
+<div class="field"><label>Business Type</label>
+<select name="type">
+<option>Software & Technology</option>
+<option>Trading & Investments</option>
+<option>E-commerce & Retail</option>
+<option>Services & Consulting</option>
+<option>Manufacturing</option>
+<option>Transport</option>
+<option>Other</option>
+</select></div>
+<div class="field"><label>Legal Structure</label>
+<select name="legal">
+<option>Sole Proprietorship</option>
+<option>Private Limited Company</option>
+<option>Partnership</option>
+<option>Other</option>
+</select></div>
+<div class="field"><label>Registration / UIN</label><input name="registration" placeholder="Optional"></div>
+<div class="field"><label>Business Email</label><input name="email" type="email"></div>
+<div class="field"><label>Phone</label><input name="phone"></div>
+<div class="field"><label>Primary Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
+<div class="field"><label>VAT Registered?</label><select name="vatRegistered"><option value="no">No</option><option value="yes">Yes</option></select></div>
+<div class="field"><label>VAT Rate (%)</label><input name="vatRate" type="number" value="14" min="0" max="100"></div>
+<div class="field"><label>Income Tax Reserve (%)</label><input name="taxRate" type="number" value="10" min="0" max="100"></div>
+<div class="field"><label>Business Status</label><select name="status"><option>Active</option><option>Planning</option><option>Paused</option><option>Closed</option></select></div>
+</div>
+<div class="form-actions">
+<button type="button" class="btn secondary" onclick="closeModals()">Cancel</button>
+<button class="btn">Save Business</button>
+</div>
+</form>
+</div>
+</div>
+
+
+
 
 
 <!-- DOCUMENT UPLOAD / METADATA -->
