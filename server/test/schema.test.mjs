@@ -7,6 +7,7 @@ const controls = await readFile(new URL("../migrations/002_document_versions_and
 const review = await readFile(new URL("../migrations/003_transaction_review_workflow.sql", import.meta.url), "utf8");
 const invitations = await readFile(new URL("../migrations/004_business_invitations.sql", import.meta.url), "utf8");
 const invitationUniqueness = await readFile(new URL("../migrations/005_unique_open_invitations.sql", import.meta.url), "utf8");
+const auditPermissions = await readFile(new URL("../migrations/006_restrict_audit_mutations.sql", import.meta.url), "utf8");
 
 test("business-owned tables carry a business identifier", () => {
   for (const table of ["business_documents", "clients", "projects", "invoices", "financial_transactions", "email_connections", "imported_email_messages", "extracted_transaction_candidates"]) {
@@ -71,4 +72,8 @@ test("only one open invitation per business and email can exist", () => {
   assert.ok(invitationUniqueness.includes("business_invitations_one_open_per_email"));
   assert.ok(invitationUniqueness.includes("CREATE UNIQUE INDEX"));
   assert.ok(invitationUniqueness.includes("expires_at<=now()"));
+});
+
+test("runtime database role cannot mutate or delete audit events", () => {
+  assert.ok(auditPermissions.includes("REVOKE UPDATE, DELETE ON TABLE audit_events FROM founderos_app"));
 });
