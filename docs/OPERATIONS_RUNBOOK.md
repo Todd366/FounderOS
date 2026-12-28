@@ -40,6 +40,21 @@ pg_restore --no-owner --dbname="postgresql://USER:PASSWORD@HOST/founderos_restor
 
 After restore, verify migration versions, row counts, representative business isolation, document metadata, audit continuity and financial totals. Record the result and recovery time. Never test restoration over the live production database.
 
+### Malware scanning operations
+
+The Compose API sets DOCUMENT_SCAN_REQUIRED=true and depends on the ClamAV service health check. If the scanner is unavailable, uploads and new versions fail closed with a service-unavailable response. Do not disable the requirement to restore service.
+
+Useful checks:
+
+~~~bash
+docker compose ps
+docker compose logs --tail=200 clamav
+docker compose logs --tail=200 api
+docker compose exec clamav clamdscan --ping=1 --wait
+~~~
+
+Monitor ClamAV signature-update health, scanner availability, rejected-file events, upload failures and storage capacity. Define a quarantine and incident workflow before production. Do not manually release a rejected file without security review and preserved evidence.
+
 ### Private document volume
 
 The Compose deployment stores uploaded files in the named volume `founderos_documents`. The PostgreSQL backup does not include these files. Back up the document volume separately:
