@@ -11,6 +11,7 @@ FounderOS is a multi-business operating workspace being developed for business a
 - `docs/PRODUCTION_READINESS.md` — evidence-based delivery gates and release decision.
 - `docs/SECURITY_MODEL.md` — trust boundaries and security requirements.
 - `docs/OPERATIONS_RUNBOOK.md` — release, backup/restore and incident procedures.
+- `docs/API_REFERENCE.md` — implemented API routes, role matrix and known gaps.
 - `docker-compose.yml` — local PostgreSQL development service.
 
 The original HTML prototype stores business metadata in browser localStorage and document file blobs in IndexedDB. It is not a multi-user cloud application. The API foundation is a separate implementation step and the browser interface has not yet been migrated to it.
