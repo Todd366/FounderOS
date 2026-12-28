@@ -285,6 +285,7 @@ th{font-size:10px;color:var(--muted)}
     <button data-page="calendar"><span class="nav-icon">▦</span><span>Weekly Planner</span></button>
 
     <div class="nav-label">System</div>
+    <button data-page="documents"><span class="nav-icon">▤</span><span>Business Documents</span></button>
     <button data-page="reports"><span class="nav-icon">▧</span><span>Exports & Reports</span></button>
     <button data-page="settings"><span class="nav-icon">⚙</span><span>Settings</span></button>
   </nav>
@@ -1396,6 +1397,7 @@ function render(){
  renderTasks();
  renderCalendar();
  renderPersonal();
+ renderDocuments();
  renderReports();
 }
 function navigate(page){
@@ -1408,7 +1410,7 @@ function navigate(page){
  clients:'Clients',projects:'Projects',invoices:'Invoices',
  expenses:'Expenses & Drawings',finance:'Financial Reports',
  tax:'Tax & Savings',personal:'Personal Workspace',
- tasks:'Tasks',calendar:'Weekly Planner',
+ tasks:'Tasks',calendar:'Weekly Planner',documents:'Business Documentation',
  reports:'Reports & Exports',settings:'System Settings'
  };
  document.getElementById('pageTitle').textContent=names[page];
