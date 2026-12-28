@@ -14,7 +14,7 @@ FounderOS is a multi-business operating workspace being developed for business a
 - `docs/API_REFERENCE.md` — implemented API routes, role matrix and known gaps.
 - `docker-compose.yml` — local PostgreSQL development service.
 
-The main HTML interface now loads businesses, clients, projects, invoices, financial transactions, tasks, calendar events and founder preferences from the authenticated API. Authentication tokens are held in sessionStorage. Existing browser-local data is not automatically migrated. Business document metadata and file blobs remain browser-local until private object storage and document API routes are delivered.
+The main HTML interface now loads businesses, clients, projects, invoices, financial transactions, tasks, calendar events and founder preferences from the authenticated API. Authentication tokens are held in sessionStorage. Existing browser-local data is not automatically migrated. Document files use a private server volume in the current Compose deployment; managed object storage, off-site file backup, retention automation and disaster-recovery testing remain outstanding.
 
 ## Current API foundation
 
@@ -94,7 +94,7 @@ Send authenticated requests with `Authorization: Bearer <token>`. Transaction en
 
 ## Important boundaries
 
-- Business, client, project, invoice, transaction, task, calendar and preference screens now use the API. Document files remain browser-local and are not cloud-backed.
+- Business, client, project, invoice, transaction, task, calendar, preference and document screens now use the authenticated API. New document files are stored in a private persistent Docker volume, versioned, checksummed and scanned with ClamAV in the Compose runtime. Existing browser-local document files are not automatically migrated.
 - Gmail and Outlook OAuth, mailbox synchronization, attachment ingestion and automatic extraction are not yet implemented in the API.
 - Invitation tokens are hashed at rest; email delivery is not configured and must be handled through an approved secure channel.
 - The schema stores encrypted-token bytes but no production key-management or OAuth flow is implemented.
