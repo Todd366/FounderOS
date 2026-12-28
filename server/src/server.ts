@@ -98,6 +98,7 @@ const invoiceSchema = z.object({
   clientName: z.string().trim().max(180).optional(),
   description: z.string().trim().max(500).optional(),
   vatApplicable: z.boolean().default(false),
+  status: z.enum(["issued","overdue"]).default("issued"),
 }).refine(data => !data.dueOn || data.dueOn >= data.issuedOn, {
   path: ["dueOn"],
   message: "Due date cannot be before the issue date",
@@ -107,7 +108,7 @@ const paymentSchema = z.object({
   currency: z.enum(["BWP", "USD"]),
   paidOn: z.string().date(),
   paymentReference: z.string().trim().max(255).optional(),
-  evidenceTransactionId: z.string().uuid().optional(),
+  evidenceTransactionId: z.string().uuid(),
 });
 const invitationSchema = z.object({
   email: z.string().email().max(254).transform(value => value.trim().toLowerCase()),
@@ -489,9 +490,9 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
     if (duplicate.rowCount) return { kind: "duplicate" as const };
     const result = await client.query(
       `INSERT INTO invoices (business_id,client_id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_by,client_name,description,vat_applicable)
-       VALUES ($1,$2,$3,$4,$5,$6,'issued',$7,$8,$9,$10,$11,$12)
+       VALUES ($1,$2,$3,$4,$5,$6,$13,$7,$8,$9,$10,$11,$12)
        RETURNING id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,client_name,description,vat_applicable,created_at`,
-      [businessId.data, parsed.data.clientId ?? null, parsed.data.invoiceNumber, parsed.data.currency, parsed.data.subtotal, parsed.data.taxAmount, parsed.data.issuedOn, parsed.data.dueOn ?? null, req.userId, parsed.data.clientName ?? null, parsed.data.description ?? null, parsed.data.vatApplicable],
+      [businessId.data, parsed.data.clientId ?? null, parsed.data.invoiceNumber, parsed.data.currency, parsed.data.subtotal, parsed.data.taxAmount, parsed.data.issuedOn, parsed.data.dueOn ?? null, req.userId, parsed.data.clientName ?? null, parsed.data.description ?? null, parsed.data.vatApplicable, parsed.data.status],
     );
     const record = result.rows[0];
     await client.query(
@@ -524,8 +525,8 @@ app.post("/api/businesses/:businessId/invoices/:invoiceId/payments", requireAuth
     if (current.currency !== parsed.data.currency) return { kind: "currency_mismatch" as const };
     if (parsed.data.evidenceTransactionId) {
       const evidence = await client.query(
-        "SELECT 1 FROM financial_transactions WHERE id=$1 AND business_id=$2 AND review_status='verified'",
-        [parsed.data.evidenceTransactionId, businessId.data],
+        "SELECT 1 FROM financial_transactions WHERE id=$1 AND business_id=$2 AND review_status='verified' AND transaction_type='income' AND currency=$3 AND amount=$4",
+        [parsed.data.evidenceTransactionId, businessId.data, parsed.data.currency, parsed.data.amount],
       );
       if (!evidence.rowCount) return { kind: "invalid_evidence" as const };
     }
