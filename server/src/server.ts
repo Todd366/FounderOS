@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
+import { connect } from "node:net";
 import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
@@ -198,6 +199,38 @@ function validDocumentBytes(buffer: Buffer, mimeType: string) {
   if (mimeType === "image/webp") return buffer.length >= 12 && buffer.subarray(0,4).toString("ascii") === "RIFF" && buffer.subarray(8,12).toString("ascii") === "WEBP";
   if (mimeType === "text/plain" || mimeType === "text/csv") return !buffer.includes(0) && !buffer.toString("utf8").includes("\uFFFD");
   return false;
+}
+async function scanDocumentBytes(buffer: Buffer): Promise<"clean"|"not_scanned"> {
+  if (!config.DOCUMENT_SCAN_REQUIRED) return "not_scanned";
+  return new Promise((resolveScan,rejectScan)=>{
+    const socket=connect({host:config.CLAMAV_HOST,port:config.CLAMAV_PORT});
+    let response="";
+    let settled=false;
+    const finish=(error?:Error,result?:"clean")=>{
+      if(settled)return;
+      settled=true;
+      socket.destroy();
+      if(error)rejectScan(error);else resolveScan(result!);
+    };
+    socket.setTimeout(30_000,()=>finish(Object.assign(new Error("Malware scanner timed out"),{status:503})));
+    socket.on("error",()=>finish(Object.assign(new Error("Required malware scanner is unavailable"),{status:503})));
+    socket.on("data",chunk=>{
+      response+=chunk.toString("utf8");
+      if(response.includes("FOUND"))finish(Object.assign(new Error("Document was rejected by malware scanning"),{status:422}));
+      else if(response.includes("OK"))finish(undefined,"clean");
+      else if(response.includes("ERROR"))finish(Object.assign(new Error("Malware scanner could not inspect the document"),{status:503}));
+    });
+    socket.on("connect",()=>{
+      socket.write(Buffer.from("zINSTREAM\\0","binary"));
+      const chunkSize=64*1024;
+      for(let offset=0;offset<buffer.length;offset+=chunkSize){
+        const chunk=buffer.subarray(offset,Math.min(offset+chunkSize,buffer.length));
+        const length=Buffer.alloc(4);length.writeUInt32BE(chunk.length,0);
+        socket.write(length);socket.write(chunk);
+      }
+      socket.write(Buffer.alloc(4));
+    });
+  });
 }
 async function persistDocumentFile(storageKey: string, buffer: Buffer) {
   const path = documentStoragePath(storageKey);
