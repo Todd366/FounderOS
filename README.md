@@ -38,6 +38,7 @@ These components are a foundation, not a complete security or compliance certifi
 
 1. Copy `.env.example` to `.env`.
 2. Set distinct random `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` and `JWT_SECRET` values. Keep the administrator and runtime database passwords different; `DATABASE_URL` must use `founderos_app` and `MIGRATION_DATABASE_URL` must use `founderos_admin`.
+3. Set `CORS_ORIGIN` to the exact origin serving the browser interface.
 4. Start local PostgreSQL with `docker compose up -d postgres` (or use an existing PostgreSQL instance).
 5. Install dependencies with `npm install`.
 6. Apply all ordered schema migrations with `npm run db:migrate`.
@@ -46,11 +47,11 @@ These components are a foundation, not a complete security or compliance certifi
 9. In a second terminal, serve the repository root with `python -m http.server 5173`.
 10. Open `http://localhost:5173`, enter `http://localhost:4000` as the API address, then register or sign in.
 
-The API defaults to `http://localhost:4000`. The API runtime uses the restricted database account; run migrations through the separate migration credential. For a hosted frontend, set `CORS_ORIGIN` to the exact frontend origin and deploy the API separately over HTTPS before connecting it.
+The API defaults to `http://localhost:4000`. The API runtime uses the restricted database account; run migrations through the separate migration credential. When using `npm run dev`, document scanning defaults to disabled for local development. Do not use that mode for confidential documents. The Docker Compose API requires ClamAV and fails closed when scanning is unavailable. For a hosted frontend, set `CORS_ORIGIN` to the exact frontend origin and deploy the API separately over HTTPS before connecting it.
 
 ### Run the API in Docker
 
-The compose file includes PostgreSQL and the API container. After configuring .env:
+The compose file includes PostgreSQL, the API and ClamAV. The API uses a private document volume and requires clean malware scans. After configuring .env:
 
 ~~~bash
 docker compose build api
