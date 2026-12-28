@@ -141,7 +141,7 @@ const eventSchema = z.object({
 const preferencesSchema = z.object({
   founderName: z.string().trim().max(120).optional(),
   defaultCurrency: z.enum(["BWP","USD"]).optional(),
-  exchangeRate: z.number().positive().max(100000).optional(),
+  exchangeRate: z.number().positive().max(100000).nullable().optional(),
 }).strict();
 const optionalDateQuery = z.preprocess(value => value === "" ? undefined : value, z.string().date().optional());
 const optionalTextQuery = (max: number) => z.preprocess(value => value === "" ? undefined : value, z.string().trim().max(max).optional());
