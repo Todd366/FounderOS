@@ -101,6 +101,14 @@ Only business members can read that business. Resource identifiers are always pa
   - Only owner, admin or finance roles can review.
   - A reviewed entry cannot be silently reviewed again; the API returns 409.
 
+### Team and invitations
+
+- GET /api/businesses/{businessId}/members — owner/admin member register.
+- GET /api/businesses/{businessId}/invitations — list active pending invitations; owner/admin.
+- POST /api/businesses/{businessId}/invitations — create a seven-day, single-use invitation token; owner/admin. Only the owner may invite an admin. The API does not send email; the token must be delivered manually through an approved secure channel.
+- POST /api/invitations/accept — accept a token only when the signed-in account email matches the invitation email.
+- DELETE /api/businesses/{businessId}/invitations/{invitationId} — revoke a pending token; owner/admin.
+
 ### Business documents
 
 - GET /api/businesses/{businessId}/documents — list metadata, version history and malware scan status.
