@@ -60,6 +60,10 @@ const transactionSchema = z.object({
   description: z.string().trim().min(2).max(500),
   sourceReference: z.string().trim().max(255).optional(),
 });
+const reviewSchema = z.object({
+  decision: z.enum(["verified", "rejected"]),
+  note: z.string().trim().max(500).optional(),
+});
 
 
 function issueToken(userId: string) {
@@ -135,6 +139,44 @@ app.get("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(asyn
   });
   if (!transactions) return res.status(404).json({ error: "Business not found" });
   return res.json({ transactions });
+}));
+
+
+app.patch("/api/businesses/:businessId/transactions/:transactionId/review", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const transactionId = z.string().uuid().safeParse(req.params.transactionId);
+  const parsed = reviewSchema.safeParse(req.body);
+  if (!businessId.success || !transactionId.success) return res.status(400).json({ error: "Invalid resource identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid review decision", issues: parsed.error.flatten() });
+  const reviewed = await withTransaction(async client => {
+    const membership = await client.query(
+      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
+      [req.userId, businessId.data],
+    );
+    if (!membership.rowCount || !["owner", "admin", "finance"].includes(membership.rows[0].role)) return { kind: "not_allowed" as const };
+    const current = await client.query(
+      "SELECT id,review_status FROM financial_transactions WHERE id=$1 AND business_id=$2 FOR UPDATE",
+      [transactionId.data, businessId.data],
+    );
+    if (!current.rowCount) return { kind: "not_found" as const };
+    if (current.rows[0].review_status !== "needs_review") return { kind: "already_reviewed" as const };
+    const result = await client.query(
+      `UPDATE financial_transactions
+       SET review_status=$1,reviewed_by=$2,reviewed_at=now(),review_note=$3
+       WHERE id=$4 AND business_id=$5
+       RETURNING id,transaction_type,amount,currency,occurred_on,description,review_status,reviewed_by,reviewed_at,review_note`,
+      [parsed.data.decision, req.userId, parsed.data.note ?? null, transactionId.data, businessId.data],
+    );
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,$3,'financial_transaction',$4,$5)",
+      [businessId.data, req.userId, "transaction." + parsed.data.decision, transactionId.data, JSON.stringify({ note: parsed.data.note ?? null })],
+    );
+    return { kind: "ok" as const, transaction: result.rows[0] };
+  });
+  if (reviewed.kind === "not_allowed") return res.status(404).json({ error: "Business not found" });
+  if (reviewed.kind === "not_found") return res.status(404).json({ error: "Transaction not found" });
+  if (reviewed.kind === "already_reviewed") return res.status(409).json({ error: "Transaction has already been reviewed" });
+  return res.json({ transaction: reviewed.transaction });
 }));
 
 app.post("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(async (req, res) => {
