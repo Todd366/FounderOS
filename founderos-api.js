@@ -85,7 +85,6 @@
       try {
         localStorage.setItem(API_KEY, validateBase($("#founderosApiBase").value.trim()));
         const mode = event.currentTarget.dataset.mode;
-        const mode = event.currentTarget.dataset.mode;
         const body = { email: $("#founderosEmail").value.trim(), password: $("#founderosPassword").value };
         if (mode === "register") body.displayName = $("#founderosDisplayName").value.trim();
         const result = await api(mode === "register" ? "/api/auth/register" : "/api/auth/login", { method: "POST", body, auth: false });
@@ -145,7 +144,7 @@
       const r=await Promise.all([api("/api/businesses/"+id+"/clients"),api("/api/businesses/"+id+"/projects"),api("/api/businesses/"+id+"/invoices"),api("/api/businesses/"+id+"/transactions")]);
       (r[0].clients||[]).forEach(x=>clients.push({id:x.id,businessId:b.id,name:x.name,contact:x.contact_label||x.email||x.phone||"",project:x.relationship||""}));
       (r[1].projects||[]).forEach(x=>projects.push({id:x.id,businessId:b.id,name:x.name,client:x.client_label||x.client_name||"",deadline:x.due_date?String(x.due_date).slice(0,10):"",status:({planning:"Planning",active:"Active",on_hold:"On Hold",completed:"Completed",cancelled:"Cancelled"})[x.status]||x.status}));
-      (r[2].invoices||[]).forEach(x=>{const paid=num(x.paid_amount,0),sub=num(x.subtotal,0),tax=num(x.tax_amount,0);invoices.push({id:x.id,businessId:b.id,number:x.invoice_number,client:x.client_name||"Client",amount:sub,taxAmount:tax,totalAmount:sub+tax,paidAmount:paid,currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),status:x.status==="paid"?"Paid":x.status==="overdue"?"Overdue":x.status==="partially_paid"?"Partially Paid":"Pending",vat:x.vat_applicable?"yes":"no",description:x.description||""});});
+      (r[2].invoices||[]).forEach(x=>{const paid=num(x.paid_amount,0),sub=num(x.subtotal,0),tax=num(x.tax_amount,0);invoices.push({id:x.id,businessId:b.id,number:x.invoice_number,client:x.client_name||"Client",amount:sub,taxAmount:tax,totalAmount:sub+tax,paidAmount:paid,currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),status:x.status==="paid"?"Paid":x.status==="overdue"?"Overdue":x.status==="partially_paid"?"Partially Paid":"Pending",vat:x.vat_applicable?"yes":"no",description:x.description||"",evidenceTransactionIds:x.evidence_transaction_ids||[]});});
       (r[3].transactions||[]).forEach(x=>{const item={id:x.id,businessId:b.id,description:x.description,category:x.category||"Other",amount:num(x.amount),currency:x.currency,date:String(x.occurred_on).slice(0,10),vat:x.vat_included?"yes":"no",type:x.transaction_type==="owner_drawing"?"Owner Drawing":"Business Expense",verificationStatus:x.review_status,transactionType:x.transaction_type};if(x.transaction_type==="income")income.push(item);if(["expense","owner_drawing"].includes(x.transaction_type))expenses.push(item);});
     }
     const taskRows=results[2].tasks||[],eventRows=results[3].events||[],prefs=results[4].preferences||{};
