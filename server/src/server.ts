@@ -84,6 +84,9 @@ const invoiceSchema = z.object({
   taxAmount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).default("0"),
   issuedOn: z.string().date(),
   dueOn: z.string().date().optional(),
+}).refine(data => !data.dueOn || data.dueOn >= data.issuedOn, {
+  path: ["dueOn"],
+  message: "Due date cannot be before the issue date",
 });
 const paymentSchema = z.object({
   amount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Payment must be greater than zero"),
@@ -220,6 +223,10 @@ app.post("/api/businesses/:businessId/projects", requireAuth, asyncRoute(async (
   const created = await withTransaction(async client => {
     const role = await membershipRole(client, req.userId!, businessId.data);
     if (!role || !["owner", "admin", "operator"].includes(role)) return null;
+    if (parsed.data.clientId) {
+      const clientExists = await client.query("SELECT 1 FROM clients WHERE id=$1 AND business_id=$2", [parsed.data.clientId, businessId.data]);
+      if (!clientExists.rowCount) return null;
+    }
     const result = await client.query(
       `INSERT INTO projects (business_id,client_id,name,status,due_date)
        VALUES ($1,$2,$3,$4,$5) RETURNING id,name,status,due_date,created_at`,
@@ -262,6 +269,12 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
   const created = await withTransaction(async client => {
     const role = await membershipRole(client, req.userId!, businessId.data);
     if (!role || !["owner", "admin", "finance"].includes(role)) return null;
+    if (parsed.data.clientId) {
+      const clientExists = await client.query("SELECT 1 FROM clients WHERE id=$1 AND business_id=$2", [parsed.data.clientId, businessId.data]);
+      if (!clientExists.rowCount) return null;
+    }
+    const duplicate = await client.query("SELECT 1 FROM invoices WHERE business_id=$1 AND invoice_number=$2", [businessId.data, parsed.data.invoiceNumber]);
+    if (duplicate.rowCount) return { kind: "duplicate" as const };
     const result = await client.query(
       `INSERT INTO invoices (business_id,client_id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_by)
        VALUES ($1,$2,$3,$4,$5,$6,'issued',$7,$8,$9)
@@ -273,10 +286,11 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
       "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'invoice.issued','invoice',$3,$4)",
       [businessId.data, req.userId, record.id, JSON.stringify({ invoice_number: record.invoice_number, currency: record.currency, subtotal: record.subtotal, tax_amount: record.tax_amount })],
     );
-    return record;
+    return { kind: "created" as const, record };
   });
   if (!created) return res.status(404).json({ error: "Business or client not found" });
-  return res.status(201).json({ invoice: created });
+  if (created.kind === "duplicate") return res.status(409).json({ error: "Invoice number already exists for this business" });
+  return res.status(201).json({ invoice: created.record });
 }));
 
 app.post("/api/businesses/:businessId/invoices/:invoiceId/payments", requireAuth, asyncRoute(async (req, res) => {
