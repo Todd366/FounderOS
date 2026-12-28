@@ -464,7 +464,8 @@ app.get("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (r
     const result = await client.query(
       `SELECT i.id,i.invoice_number,i.currency,i.subtotal,i.tax_amount,i.status,i.issued_on,i.due_on,i.created_at,
               COALESCE(c.name,i.client_name) AS client_name,
-              COALESCE((SELECT SUM(p.amount) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id),0) AS paid_amount
+              COALESCE((SELECT SUM(p.amount) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id),0) AS paid_amount,
+              COALESCE((SELECT array_agg(p.evidence_transaction_id) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id AND p.evidence_transaction_id IS NOT NULL),ARRAY[]::uuid[]) AS evidence_transaction_ids
        FROM invoices i LEFT JOIN clients c ON c.id=i.client_id AND c.business_id=i.business_id
        WHERE i.business_id=$1 ORDER BY i.created_at DESC`,
       [businessId.data],
