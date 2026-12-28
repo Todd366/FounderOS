@@ -320,7 +320,7 @@
     const c=window.selectedCurrency(),inv=db.invoices.filter(x=>x.businessId===id),exp=db.expenses.filter(x=>x.businessId===id&&x.verificationStatus==="verified");
     const linked=new Set(inv.flatMap(x=>x.evidenceTransactionIds||[]));
     const sumConverted=(rows,amountOf)=>{let total=0,missing=false;for(const row of rows){const value=window.convert(amountOf(row),row.currency||"BWP",c);if(value===null)missing=true;else total+=value;}return missing?null:total;};
-    const invoiceReceipts=sumConverted(inv,x=>x.paidAmount||0);
+    const invoiceReceipts=sumConverted(inv.filter(x=>Number(x.paidAmount||0)>0),x=>x.paidAmount||0);
     const otherIncome=sumConverted((db.income||[]).filter(x=>x.businessId===id&&x.verificationStatus==="verified"&&!linked.has(x.id)),x=>x.amount);
     const revenue=invoiceReceipts===null||otherIncome===null?null:invoiceReceipts+otherIncome;
     const costs=sumConverted(exp.filter(x=>x.type==="Business Expense"),x=>x.amount);
