@@ -131,8 +131,8 @@ const eventSchema = z.object({
   category: z.string().trim().min(1).max(80).default("Personal"),
   businessId: z.string().uuid().optional(),
   day: z.enum(["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]),
-  start: z.string().regex(/^(?:[01]\\d|2[0-3]):[0-5]\\d$/),
-  end: z.string().regex(/^(?:[01]\\d|2[0-3]):[0-5]\\d$/),
+  start: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  end: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
 }).refine(value => value.end > value.start, { path: ["end"], message: "End time must be after start time" });
 const preferencesSchema = z.object({
   founderName: z.string().trim().max(120).optional(),
