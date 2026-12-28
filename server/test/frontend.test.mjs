@@ -37,3 +37,12 @@ test("invoice settlement requires a verified income record", () => {
   assert.match(adapter, /evidenceTransactionId:evidence\.id/);
   assert.match(adapter, /Settle with evidence/);
 });
+
+test("document workflows use private API upload, version, download and verification routes", () => {
+  assert.match(adapter, /documents\?\+query/);
+  assert.match(adapter, /documents\/[\s\S]*?versions/);
+  assert.match(adapter, /downloadDocumentFile/);
+  assert.match(adapter, /document-requirements/);
+  assert.match(adapter, /verification/);
+  assert.match(html, /accept="\.pdf,\.png,\.jpg,\.jpeg,\.webp,\.txt,\.csv"/);
+});
