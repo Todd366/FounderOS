@@ -51,6 +51,13 @@ const businessSchema = z.object({
   registrationNumber: z.string().trim().max(100).optional(),
   currency: z.enum(["BWP", "USD"]).default("BWP"),
   countryCode: z.string().length(2).default("BW"),
+  businessType: z.string().trim().min(2).max(100).default("Other"),
+  legalStructure: z.string().trim().min(2).max(80).default("Other"),
+  email: z.string().email().max(254).optional().or(z.literal("")),
+  phone: z.string().trim().max(50).optional(),
+  vatRegistered: z.boolean().default(false),
+  vatRate: z.number().min(0).max(100).default(14),
+  incomeTaxRate: z.number().min(0).max(100).default(10),
 });
 
 const transactionSchema = z.object({
@@ -70,12 +77,15 @@ const clientSchema = z.object({
   name: z.string().trim().min(2).max(180),
   email: z.string().email().max(254).optional(),
   phone: z.string().trim().max(50).optional(),
+  contactLabel: z.string().trim().max(254).optional(),
+  relationship: z.string().trim().max(240).optional(),
 });
 const projectSchema = z.object({
   name: z.string().trim().min(2).max(180),
   clientId: z.string().uuid().optional(),
   status: z.enum(["planning", "active", "on_hold", "completed", "cancelled"]).default("planning"),
   dueDate: z.string().date().optional(),
+  clientLabel: z.string().trim().max(180).optional(),
 });
 const invoiceSchema = z.object({
   invoiceNumber: z.string().trim().min(1).max(80),
@@ -85,6 +95,9 @@ const invoiceSchema = z.object({
   taxAmount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).default("0"),
   issuedOn: z.string().date(),
   dueOn: z.string().date().optional(),
+  clientName: z.string().trim().max(180).optional(),
+  description: z.string().trim().max(500).optional(),
+  vatApplicable: z.boolean().default(false),
 }).refine(data => !data.dueOn || data.dueOn >= data.issuedOn, {
   path: ["dueOn"],
   message: "Due date cannot be before the issue date",
@@ -103,6 +116,28 @@ const invitationSchema = z.object({
 const acceptInvitationSchema = z.object({
   token: z.string().regex(/^[a-f0-9]{64}$/i),
 });
+const taskSchema = z.object({
+  workspace: z.enum(["business","personal"]),
+  businessId: z.string().uuid().optional(),
+  title: z.string().trim().min(1).max(240),
+  category: z.string().trim().min(1).max(80).default("Business"),
+  priority: z.enum(["Normal","High","Urgent"]).default("Normal"),
+  dueDate: z.string().date().optional(),
+}).refine(value => value.workspace === "personal" ? !value.businessId : Boolean(value.businessId), { path: ["businessId"], message: "Business tasks require a business; personal tasks cannot be assigned to one" });
+const taskUpdateSchema = z.object({ isDone: z.boolean() });
+const eventSchema = z.object({
+  title: z.string().trim().min(1).max(240),
+  category: z.string().trim().min(1).max(80).default("Personal"),
+  businessId: z.string().uuid().optional(),
+  day: z.enum(["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]),
+  start: z.string().regex(/^(?:[01]\\d|2[0-3]):[0-5]\\d$/),
+  end: z.string().regex(/^(?:[01]\\d|2[0-3]):[0-5]\\d$/),
+}).refine(value => value.end > value.start, { path: ["end"], message: "End time must be after start time" });
+const preferencesSchema = z.object({
+  founderName: z.string().trim().max(120).optional(),
+  defaultCurrency: z.enum(["BWP","USD"]).optional(),
+  exchangeRate: z.number().positive().max(100000).optional(),
+}).strict();
 async function membershipRole(client: import("pg").PoolClient, userId: string, businessId: string) {
   const result = await client.query(
     "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
