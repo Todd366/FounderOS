@@ -22,6 +22,7 @@ The main HTML interface now loads businesses, clients, projects, invoices, finan
 - Authenticated main interface with explicit API endpoint configuration and session-only token storage.
 - Business profile creation and update, membership-scoped listing, role-gated member invitations and acceptance.
 - Persistent personal and business tasks, calendar events and founder preferences.
+- Team & Access workspace for membership visibility, one-time invitation creation, manual secure token delivery, revocation and email-bound acceptance.
 - Private document upload, historical versioning, SHA-256 checksums, membership-authorized downloads, archive retention and ClamAV fail-closed scanning in Docker Compose.
 - Financial transaction review, exact-decimal invoice settlement, verified income evidence and one-time payment-evidence allocation.
 - Ten ordered PostgreSQL migrations, restricted runtime database privileges and append-only audit controls.
