@@ -381,7 +381,7 @@
   window.deleteFounderEvent=async function(id){if(!confirm("Remove this calendar event?"))return;try{await api("/api/events/"+encodeURIComponent(id),{method:"DELETE"});await loadWorkspace();}catch(err){notify(err.message);}};
   window.saveGlobalSettings=async function(){
     const raw=$("#exchangeRate").value.trim();
-    const body={founderName:$("#founderName").value.trim(),defaultCurrency:$("#defaultCurrency").value};
+    const body={founderName:$("#founderName").value.trim(),defaultCurrency:$("#defaultCurrency").value,exchangeRate:null};
     if(raw!==""){const rate=num(raw);if(rate<=0)return notify("Enter a valid positive exchange rate or leave it blank.");body.exchangeRate=rate;}
     try{await api("/api/preferences",{method:"PUT",body});db.settings={...db.settings,...body,exchangeRate:body.exchangeRate??0};window.render();notify("Preferences saved to your account.");}catch(err){notify(err.message);}
   };
