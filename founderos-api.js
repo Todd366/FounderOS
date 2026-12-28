@@ -130,6 +130,27 @@
     });
   }
   const num = (v, fallback) => Number.isFinite(Number(v)) ? Number(v) : (fallback || 0);
+  function centsOf(value) {
+    const raw = String(value ?? "").trim();
+    if (!/^\\d{1,16}(?:\\.\\d{1,2})?$/.test(raw)) throw new Error("Enter a valid amount with no more than two decimal places.");
+    const parts = raw.split(".");
+    return BigInt(parts[0]) * 100n + BigInt((parts[1] || "").padEnd(2, "0"));
+  }
+  function decimalOfCents(cents) {
+    return String(cents / 100n) + "." + String(cents % 100n).padStart(2, "0");
+  }
+  function normalizedAmount(value) {
+    const cents = centsOf(value);
+    if (cents <= 0n) throw new Error("Amount must be greater than zero.");
+    return decimalOfCents(cents);
+  }
+  function taxForAmount(amount, rate) {
+    const raw = String(rate ?? "0");
+    if (!/^\\d{1,3}(?:\\.\\d{1,4})?$/.test(raw)) throw new Error("Invalid tax rate.");
+    const parts = raw.split(".");
+    const scaledRate = BigInt(parts[0]) * 10000n + BigInt((parts[1] || "").padEnd(4, "0"));
+    return decimalOfCents((centsOf(amount) * scaledRate + 500000n) / 1000000n);
+  }
   function mapBusiness(b) {
     return {id:b.id,name:b.name,type:b.business_type||"Other",legal:b.legal_structure||"Other",legalName:b.legal_name||"",registration:b.registration_number||"",email:b.email||"",phone:b.phone||"",currency:b.currency,vatRegistered:b.vat_registered?"yes":"no",vatRate:num(b.vat_rate,14),taxRate:num(b.income_tax_rate,10),status:({active:"Active",planning:"Planning",paused:"Paused",closed:"Closed"})[b.status]||b.status,role:b.role};
   }
@@ -144,8 +165,8 @@
       const r=await Promise.all([api("/api/businesses/"+id+"/clients"),api("/api/businesses/"+id+"/projects"),api("/api/businesses/"+id+"/invoices"),api("/api/businesses/"+id+"/transactions")]);
       (r[0].clients||[]).forEach(x=>clients.push({id:x.id,businessId:b.id,name:x.name,contact:x.contact_label||x.email||x.phone||"",project:x.relationship||""}));
       (r[1].projects||[]).forEach(x=>projects.push({id:x.id,businessId:b.id,name:x.name,client:x.client_label||x.client_name||"",deadline:x.due_date?String(x.due_date).slice(0,10):"",status:({planning:"Planning",active:"Active",on_hold:"On Hold",completed:"Completed",cancelled:"Cancelled"})[x.status]||x.status}));
-      (r[2].invoices||[]).forEach(x=>{const paid=num(x.paid_amount,0),sub=num(x.subtotal,0),tax=num(x.tax_amount,0);invoices.push({id:x.id,businessId:b.id,number:x.invoice_number,client:x.client_name||"Client",amount:sub,taxAmount:tax,totalAmount:sub+tax,paidAmount:paid,currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),status:x.status==="paid"?"Paid":x.status==="overdue"?"Overdue":x.status==="partially_paid"?"Partially Paid":"Pending",vat:x.vat_applicable?"yes":"no",description:x.description||"",evidenceTransactionIds:x.evidence_transaction_ids||[]});});
-      (r[3].transactions||[]).forEach(x=>{const item={id:x.id,businessId:b.id,description:x.description,category:x.category||"Other",amount:num(x.amount),currency:x.currency,date:String(x.occurred_on).slice(0,10),vat:x.vat_included?"yes":"no",type:x.transaction_type==="owner_drawing"?"Owner Drawing":"Business Expense",verificationStatus:x.review_status,transactionType:x.transaction_type};if(x.transaction_type==="income")income.push(item);if(["expense","owner_drawing"].includes(x.transaction_type))expenses.push(item);});
+      (r[2].invoices||[]).forEach(x=>{const paid=num(x.paid_amount,0),sub=num(x.subtotal,0),tax=num(x.tax_amount,0),subText=String(x.subtotal||"0.00"),taxText=String(x.tax_amount||"0.00"),paidText=String(x.paid_amount||"0.00"),remaining=decimalOfCents(centsOf(subText)+centsOf(taxText)-centsOf(paidText));invoices.push({id:x.id,businessId:b.id,number:x.invoice_number,client:x.client_name||"Client",amount:sub,taxAmount:tax,totalAmount:sub+tax,paidAmount:paid,amountDecimal:subText,taxAmountDecimal:taxText,paidAmountDecimal:paidText,remainingAmount:remaining,currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),status:x.status==="paid"?"Paid":x.status==="overdue"?"Overdue":x.status==="partially_paid"?"Partially Paid":"Pending",vat:x.vat_applicable?"yes":"no",description:x.description||"",evidenceTransactionIds:x.evidence_transaction_ids||[]});});
+      (r[3].transactions||[]).forEach(x=>{const item={id:x.id,businessId:b.id,description:x.description,category:x.category||"Other",amount:num(x.amount),amountDecimal:String(x.amount),currency:x.currency,date:String(x.occurred_on).slice(0,10),vat:x.vat_included?"yes":"no",type:x.transaction_type==="owner_drawing"?"Owner Drawing":"Business Expense",verificationStatus:x.review_status,transactionType:x.transaction_type};if(x.transaction_type==="income")income.push(item);if(["expense","owner_drawing"].includes(x.transaction_type))expenses.push(item);});
     }
     const taskRows=results[2].tasks||[],eventRows=results[3].events||[],prefs=results[4].preferences||{};
     db.businesses=businesses; db.clients=clients; db.projects=projects; db.invoices=invoices; db.expenses=expenses; db.income=income;
@@ -165,15 +186,14 @@
     else if(form.id==="clientForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/clients",{method:"POST",body:{name:x.name,...contactPayload(x.contact),relationship:x.project||""}});}
     else if(form.id==="projectForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/projects",{method:"POST",body:{name:x.name,clientLabel:x.client||"",status:({"Planning":"planning","Active":"active","On Hold":"on_hold","Completed":"completed"})[x.status]||"planning",dueDate:x.deadline||undefined}});}
     else if(form.id==="invoiceForm"){
-      const b=db.businesses.find(v=>v.id===x.businessId),amount=num(x.amount);
-      if(amount<=0)throw new Error("Invoice amount must be greater than zero.");
-      const vat=x.vat==="yes"&&b&&b.vatRegistered==="yes",tax=vat?(amount*num(b.vatRate)/100).toFixed(2):"0.00";
-      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/invoices",{method:"POST",body:{invoiceNumber:x.number,clientName:x.client,currency:x.currency||"BWP",subtotal:amount.toFixed(2),taxAmount:tax,issuedOn:x.date,description:x.description||"",vatApplicable:vat,status:x.status==="Overdue"?"overdue":"issued"}});
+      const b=db.businesses.find(v=>v.id===x.businessId),amount=normalizedAmount(x.amount);
+      const vat=x.vat==="yes"&&b&&b.vatRegistered==="yes",tax=vat?taxForAmount(amount,b.vatRate):"0.00";
+      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/invoices",{method:"POST",body:{invoiceNumber:x.number,clientName:x.client,currency:x.currency||"BWP",subtotal:amount,taxAmount:tax,issuedOn:x.date,description:x.description||"",vatApplicable:vat,status:x.status==="Overdue"?"overdue":"issued"}});
       if(x.status==="Paid")notify("Invoice issued as unpaid. Record and verify matching income evidence before settlement.");
     }
     else if(form.id==="expenseForm"){
       const kind=x.type==="Owner Drawing"?"owner_drawing":x.type==="Business Income"?"income":"expense";
-      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/transactions",{method:"POST",body:{transactionType:kind,amount:num(x.amount).toFixed(2),currency:x.currency||"BWP",occurredOn:x.date,description:x.description,category:x.category||"Other",vatIncluded:x.vat==="yes"}});
+      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/transactions",{method:"POST",body:{transactionType:kind,amount:normalizedAmount(x.amount),currency:x.currency||"BWP",occurredOn:x.date,description:x.description,category:x.category||"Other",vatIncluded:x.vat==="yes"}});
     }
     else if(form.id==="taskForm"){await api("/api/tasks",{method:"POST",body:{workspace:x.workspace,businessId:x.workspace==="business"?x.businessId:undefined,title:x.title,category:x.category,priority:x.priority,dueDate:x.date||undefined}});}
     else if(form.id==="eventForm"){await api("/api/events",{method:"POST",body:{title:x.title,category:x.category,businessId:x.businessId||undefined,day:x.day,start:x.start,end:x.end}});}
@@ -218,14 +238,15 @@
   };
   window.markPaid=async function(id){
     const inv=db.invoices.find(x=>x.id===id);if(!inv)return;
-    const remaining=Number((inv.totalAmount||inv.amount)-(inv.paidAmount||0));
-    if(remaining<=0)return notify("Invoice has no remaining balance.");
-    const matches=(db.income||[]).filter(x=>x.verificationStatus==="verified"&&x.currency===inv.currency&&Math.abs(Number(x.amount)-remaining)<0.005);
+    const remainingCents=centsOf(inv.remainingAmount||"0.00");
+    if(remainingCents<=0n)return notify("Invoice has no remaining balance.");
+    const remaining=decimalOfCents(remainingCents);
+    const matches=(db.income||[]).filter(x=>x.verificationStatus==="verified"&&x.currency===inv.currency&&centsOf(x.amountDecimal||x.amount)===remainingCents);
     if(!matches.length)return notify("No verified income record matches this balance. Record Business Income and verify it first.");
     let evidence=matches[0];
     if(matches.length>1){const choices=matches.map((x,i)=>(i+1)+". "+x.date+" · "+x.description+" · "+window.money(x.amount,x.currency)).join("\n");const n=Number(prompt("Choose matching verified income evidence:\n"+choices+"\nEnter the number:"));if(!Number.isInteger(n)||n<1||n>matches.length)return;evidence=matches[n-1];}
     if(!confirm("Record "+window.money(remaining,inv.currency)+" against invoice "+inv.number+" using verified income evidence?"))return;
-    try{await api("/api/businesses/"+encodeURIComponent(inv.businessId)+"/invoices/"+encodeURIComponent(inv.id)+"/payments",{method:"POST",body:{amount:remaining.toFixed(2),currency:inv.currency,paidOn:new Date().toISOString().slice(0,10),evidenceTransactionId:evidence.id}});await loadWorkspace();notify("Payment recorded against verified income evidence.");}catch(err){notify(err.message);}
+    try{await api("/api/businesses/"+encodeURIComponent(inv.businessId)+"/invoices/"+encodeURIComponent(inv.id)+"/payments",{method:"POST",body:{amount:remaining,currency:inv.currency,paidOn:new Date().toISOString().slice(0,10),evidenceTransactionId:evidence.id}});await loadWorkspace();notify("Payment recorded against verified income evidence.");}catch(err){notify(err.message);}
   };
   window.reviewTransaction=async function(id,decision){
     const item=db.expenses.concat(db.income||[]).find(x=>x.id===id);if(!item)return;
@@ -273,9 +294,6 @@
   },true);
   async function start(){
     installShell();
-    const form=$("#founderosAuthForm");
-    $("#founderosModeLogin").addEventListener("click",()=>setMode("login"));
-    $("#founderosModeRegister").addEventListener("click",()=>setMode("register"));
     setMode("login");
     if(!token){gate(true);return;}
     try{const me=await api("/api/auth/me");$("#founderosUserLabel").textContent=me.user.display_name||me.user.email;gate(false);await loadWorkspace();}
