@@ -562,9 +562,9 @@ th{font-size:10px;color:var(--muted)}
   </div>
   <div class="card" style="margin-top:18px">
     <h3>Data protection</h3>
-    <p class="subtitle" style="margin:10px 0 15px">Business, finance, task and calendar records are stored on the authenticated server. Document files and the document audit workspace remain browser-local and are not included in the JSON metadata export.</p>
-    <button class="btn secondary" onclick="exportData()">Download backup</button>
-    <button class="btn danger" onclick="resetData()">Delete all application data</button>
+    <p class="subtitle" style="margin:10px 0 15px">Business, finance, task, calendar and new document records are stored on the authenticated server. The JSON export contains metadata, not document file contents; use the approved database and document-volume backup process.</p>
+    <button class="btn secondary" onclick="exportData()">Export metadata backup (files excluded)</button>
+    <button class="btn secondary" onclick="resetData()">Data deletion guidance</button>
   </div>
 </section>
 
@@ -1144,7 +1144,7 @@ function renderReports(){
  <div class="setting-row"><span>Operating result</span><strong>${money(t.profit,c)}</strong></div>`;
 }
 
-// DOCUMENT STORAGE: metadata remains in app state; binary originals are stored in IndexedDB.
+// LEGACY DOCUMENT STORAGE: existing browser-local originals remain in IndexedDB; new uploads use the authenticated document API.
 const DOC_DB_NAME='founderos_document_files_v1';
 const DOC_STORE='files';
 let docDBPromise=null;
