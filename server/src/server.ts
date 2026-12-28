@@ -1,4 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from "express";
+import { createHash, randomBytes } from "node:crypto";
 import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
@@ -95,6 +96,13 @@ const paymentSchema = z.object({
   paymentReference: z.string().trim().max(255).optional(),
   evidenceTransactionId: z.string().uuid().optional(),
 });
+const invitationSchema = z.object({
+  email: z.string().email().max(254).transform(value => value.trim().toLowerCase()),
+  role: z.enum(["admin", "finance", "operator", "viewer"]),
+});
+const acceptInvitationSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/i),
+});
 async function membershipRole(client: import("pg").PoolClient, userId: string, businessId: string) {
   const result = await client.query(
     "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
@@ -159,6 +167,129 @@ app.get("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
 }));
 
 
+
+
+app.get("/api/businesses/:businessId/members", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  const members = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin"].includes(role)) return null;
+    const result = await client.query(
+      `SELECT u.id AS user_id,u.email,u.display_name,m.role,m.created_at AS joined_at
+       FROM business_memberships m JOIN users u ON u.id=m.user_id
+       WHERE m.business_id=$1 ORDER BY m.created_at`,
+      [businessId.data],
+    );
+    return result.rows;
+  });
+  if (!members) return res.status(404).json({ error: "Business not found" });
+  return res.json({ members });
+}));
+
+app.post("/api/businesses/:businessId/invitations", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const parsed = invitationSchema.safeParse(req.body);
+  if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid invitation details", issues: parsed.error.flatten() });
+  const rawToken = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+  const result = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin"].includes(role) || (parsed.data.role === "admin" && role !== "owner")) return { kind: "not_allowed" as const };
+    const existingMember = await client.query(
+      "SELECT 1 FROM business_memberships m JOIN users u ON u.id=m.user_id WHERE m.business_id=$1 AND lower(u.email)=$2",
+      [businessId.data, parsed.data.email],
+    );
+    if (existingMember.rowCount) return { kind: "already_member" as const };
+    const pending = await client.query(
+      "SELECT 1 FROM business_invitations WHERE business_id=$1 AND email=$2 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>now()",
+      [businessId.data, parsed.data.email],
+    );
+    if (pending.rowCount) return { kind: "pending" as const };
+    const inserted = await client.query(
+      `INSERT INTO business_invitations (business_id,email,role,token_hash,invited_by,expires_at)
+       VALUES ($1,$2,$3,$4,$5,now()+interval '7 days')
+       RETURNING id,email,role,expires_at,created_at`,
+      [businessId.data, parsed.data.email, parsed.data.role, tokenHash, req.userId],
+    );
+    const invitation = inserted.rows[0];
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'member.invited','business_invitation',$3,$4)",
+      [businessId.data, req.userId, invitation.id, JSON.stringify({ email: invitation.email, role: invitation.role, expires_at: invitation.expires_at })],
+    );
+    return { kind: "created" as const, invitation };
+  });
+  if (result.kind === "not_allowed") return res.status(404).json({ error: "Business not found" });
+  if (result.kind === "already_member") return res.status(409).json({ error: "That account is already a member" });
+  if (result.kind === "pending") return res.status(409).json({ error: "An active invitation already exists for that email" });
+  return res.status(201).json({ invitation: result.invitation, inviteToken: rawToken, delivery: "manual_secure_delivery_required" });
+}));
+
+app.post("/api/invitations/accept", requireAuth, asyncRoute(async (req, res) => {
+  const parsed = acceptInvitationSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid invitation token" });
+  const tokenHash = createHash("sha256").update(parsed.data.token).digest("hex");
+  const accepted = await withTransaction(async client => {
+    const invitation = await client.query(
+      `SELECT i.id,i.business_id,i.email,i.role,i.expires_at,u.email AS account_email
+       FROM business_invitations i CROSS JOIN users u
+       WHERE i.token_hash=$1 AND u.id=$2
+       FOR UPDATE OF i`,
+      [tokenHash, req.userId],
+    );
+    if (!invitation.rowCount) return { kind: "invalid" as const };
+    const item = invitation.rows[0];
+    if (item.email.toLowerCase() !== item.account_email.toLowerCase()) return { kind: "email_mismatch" as const };
+    const active = await client.query(
+      "SELECT accepted_at,revoked_at,expires_at FROM business_invitations WHERE id=$1",
+      [item.id],
+    );
+    if (active.rows[0].accepted_at || active.rows[0].revoked_at || new Date(active.rows[0].expires_at).getTime() <= Date.now()) return { kind: "expired" as const };
+    const member = await client.query(
+      "SELECT 1 FROM business_memberships WHERE business_id=$1 AND user_id=$2",
+      [item.business_id, req.userId],
+    );
+    if (member.rowCount) return { kind: "already_member" as const };
+    await client.query(
+      "INSERT INTO business_memberships (business_id,user_id,role) VALUES ($1,$2,$3)",
+      [item.business_id, req.userId, item.role],
+    );
+    await client.query("UPDATE business_invitations SET accepted_at=now() WHERE id=$1", [item.id]);
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'member.joined','business_invitation',$3,$4)",
+      [item.business_id, req.userId, item.id, JSON.stringify({ role: item.role })],
+    );
+    return { kind: "accepted" as const, businessId: item.business_id, role: item.role };
+  });
+  if (accepted.kind === "invalid" || accepted.kind === "expired") return res.status(400).json({ error: "Invitation is invalid, expired or revoked" });
+  if (accepted.kind === "email_mismatch") return res.status(403).json({ error: "Invitation email does not match the signed-in account" });
+  if (accepted.kind === "already_member") return res.status(409).json({ error: "Account is already a member of this business" });
+  return res.status(200).json({ membership: { businessId: accepted.businessId, role: accepted.role } });
+}));
+
+app.delete("/api/businesses/:businessId/invitations/:invitationId", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const invitationId = z.string().uuid().safeParse(req.params.invitationId);
+  if (!businessId.success || !invitationId.success) return res.status(400).json({ error: "Invalid resource identifier" });
+  const revoked = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin"].includes(role)) return null;
+    const result = await client.query(
+      "UPDATE business_invitations SET revoked_at=now() WHERE id=$1 AND business_id=$2 AND accepted_at IS NULL AND revoked_at IS NULL RETURNING id",
+      [invitationId.data, businessId.data],
+    );
+    if (!result.rowCount) return false;
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'member.invitation_revoked','business_invitation',$3,'{}')",
+      [businessId.data, req.userId, invitationId.data],
+    );
+    return true;
+  });
+  if (revoked === null) return res.status(404).json({ error: "Business not found" });
+  if (!revoked) return res.status(404).json({ error: "Active invitation not found" });
+  return res.status(204).end();
+}));
 
 app.get("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (req, res) => {
   const businessId = z.string().uuid().safeParse(req.params.businessId);
