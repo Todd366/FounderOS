@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const html = await readFile(new URL("../../index.html", import.meta.url), "utf8");
+const adapter = await readFile(new URL("../../founderos-api.js", import.meta.url), "utf8");
+
+test("main FounderOS entry point loads the authenticated API adapter", () => {
+  assert.match(html, /id="founderosAppShell" hidden/);
+  assert.match(html, /src="\.\/founderos-api\.js"/);
+  assert.match(html, /id="founderosAppShell"/);
+});
+
+test("all operational forms are intercepted for server persistence", () => {
+  for (const id of ["businessForm","clientForm","projectForm","invoiceForm","expenseForm","taskForm","eventForm"]) {
+    assert.ok(html.includes('id="' + id + '"'), id + " exists in the main interface");
+    assert.ok(adapter.includes('"' + id + '"'), id + " is connected to the API adapter");
+  }
+  assert.match(adapter, /stopImmediatePropagation/);
+});
+
+test("authentication tokens are session-scoped and never written to local storage", () => {
+  assert.match(adapter, /sessionStorage\.setItem\(TOKEN_KEY/);
+  assert.match(adapter, /sessionStorage\.removeItem\(TOKEN_KEY/);
+  assert.doesNotMatch(adapter, /localStorage\.setItem\(TOKEN_KEY/);
+  assert.match(adapter, /credentials:\s*"omit"/);
+});
+
+test("financial totals include only verified operating expenses and avoid double-counting invoice evidence", () => {
+  assert.match(adapter, /x\.verificationStatus==="verified"/);
+  assert.match(adapter, /evidenceTransactionIds/);
+  assert.match(adapter, /invoiceReceipts\+otherIncome/);
+});
+
+test("invoice settlement requires a verified income record", () => {
+  assert.match(adapter, /No verified income record matches this balance/);
+  assert.match(adapter, /evidenceTransactionId:evidence\.id/);
+  assert.match(adapter, /Settle with evidence/);
+});
