@@ -45,6 +45,19 @@ These components are a foundation, not a complete security or compliance certifi
 
 The API defaults to `http://localhost:4000`.
 
+### Run the API in Docker
+
+The compose file includes PostgreSQL and the API container. After configuring .env:
+
+~~~bash
+docker compose build api
+docker compose run --rm api node dist/migrate.js
+docker compose up -d api
+docker compose ps
+~~~
+
+The API and database ports are bound to localhost in the development compose configuration. Do not expose this compose setup directly to the public internet.
+
 ## API routes currently implemented
 
 | Method | Route | Purpose |
