@@ -51,6 +51,7 @@
     $("#founderosDisplayNameField").hidden = !reg;
     $("#founderosPassword").autocomplete = reg ? "new-password" : "current-password";
     $("#founderosAuthSubmit").textContent = reg ? "Create account" : "Sign in";
+    $("#founderosDisplayName").required = reg;
     $("#founderosModeLogin").classList.toggle("active", !reg);
     $("#founderosModeRegister").classList.toggle("active", reg);
     $("#founderosAuthMessage").textContent = "Server-backed records are not merged with browser-only records automatically.";
@@ -74,6 +75,36 @@
     $("#founderosModeLogin").addEventListener("click", () => setMode("login"));
     $("#founderosModeRegister").addEventListener("click", () => setMode("register"));
     $("#founderosSignOut").addEventListener("click", () => signOut());
+    $("#founderosAuthForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      if (busy) return;
+      busy = true;
+      const button = $("#founderosAuthSubmit");
+      button.disabled = true;
+      button.textContent = "Connecting…";
+      try {
+        localStorage.setItem(API_KEY, validateBase($("#founderosApiBase").value.trim()));
+        const mode = event.currentTarget.dataset.mode;
+        const body = { email: $("#founderosEmail").value.trim(), password: $("#founderosPassword").value };
+        if (mode === "register") body.displayName = $("#founderosDisplayName").value.trim();
+        const result = await api(mode === "register" ? "/api/auth/register" : "/api/auth/login", { method: "POST", body, auth: false });
+        token = result.token;
+        sessionStorage.setItem(TOKEN_KEY, token);
+        $("#founderosUserLabel").textContent = result.user.display_name || result.user.email;
+        gate(false);
+        await loadWorkspace();
+        $("#founderosPassword").value = "";
+      } catch (error) {
+        token = "";
+        sessionStorage.removeItem(TOKEN_KEY);
+        gate(true, error.message);
+        $("#founderosAuthMessage").textContent = error.message;
+      } finally {
+        busy = false;
+        button.disabled = false;
+        button.textContent = event.currentTarget.dataset.mode === "register" ? "Create account" : "Sign in";
+      }
+    });
     $("#founderosLocalBackup").addEventListener("click", () => {
       let old = {};
       try { old = JSON.parse(localStorage.getItem("founderos_multibusiness_v1") || "{}"); } catch {}
