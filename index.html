@@ -270,6 +270,7 @@ th{font-size:10px;color:var(--muted)}
     <div class="nav-label">Overview</div>
     <button class="active" data-page="dashboard"><span class="nav-icon">◫</span><span>Group Dashboard</span></button>
     <button data-page="businesses"><span class="nav-icon">▦</span><span>My Businesses</span></button>
+    <button data-page="team"><span class="nav-icon">♧</span><span>Team & Access</span></button>
 
     <div class="nav-label">Business Operations</div>
     <button data-page="clients"><span class="nav-icon">♙</span><span>Clients</span></button>
@@ -385,6 +386,58 @@ th{font-size:10px;color:var(--muted)}
 </section>
 
 <!-- CLIENTS -->
+<section class="page" id="team">
+  <div class="heading">
+    <div>
+      <h1>Team & Access</h1>
+      <p class="subtitle">Manage business membership and securely issue or accept invitations.</p>
+    </div>
+  </div>
+  <div class="card">
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="teamBusinessSelect">Business workspace</label>
+        <select id="teamBusinessSelect" onchange="renderTeam()"></select>
+      </div>
+      <div class="form-group">
+        <label>Invitation delivery</label>
+        <div class="doc-meta">FounderOS does not send invitation emails yet. Create a one-time token and deliver it manually through an approved secure channel.</div>
+      </div>
+    </div>
+    <div id="teamAccessNotice" class="doc-alert" hidden></div>
+    <div id="teamInvitePanel">
+      <h3>Invite a member</h3>
+      <div class="form-grid">
+        <div class="form-group"><label for="teamInviteEmail">Account email</label><input id="teamInviteEmail" type="email" maxlength="254" autocomplete="off" placeholder="person@example.com"></div>
+        <div class="form-group"><label for="teamInviteRole">Business role</label><select id="teamInviteRole"><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="finance">Finance</option><option value="admin">Administrator</option></select></div>
+      </div>
+      <button class="btn" onclick="createTeamInvitation()">Create invitation</button>
+      <div id="teamInviteTokenPanel" class="doc-alert" hidden style="margin-top:14px">
+        <strong>One-time invitation token</strong>
+        <p class="doc-meta">This token is shown only once. It grants access to the named email account for seven days. Share it only with the intended recipient.</p>
+        <code id="teamInviteTokenDisplay" style="word-break:break-all"></code>
+        <button class="btn secondary small" onclick="copyTeamInvitationToken()">Copy token</button>
+      </div>
+    </div>
+  </div>
+  <div class="grid-2" style="margin-top:18px">
+    <div class="card">
+      <h3>Current members</h3>
+      <div id="teamMembersList" class="table-wrap"></div>
+    </div>
+    <div class="card">
+      <h3>Pending invitations</h3>
+      <div id="teamInvitationsList" class="table-wrap"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h3>Accept an invitation</h3>
+    <p class="doc-meta">Sign in with the exact email address the invitation was issued to. The server validates the token, expiry and account email.</p>
+    <div class="form-group"><label for="teamAcceptToken">Invitation token</label><input id="teamAcceptToken" autocomplete="off" maxlength="128" placeholder="Paste the invitation token"></div>
+    <button class="btn secondary" onclick="acceptTeamInvitation()">Accept invitation</button>
+  </div>
+</section>
+
 <section class="page" id="clients">
   <div class="heading">
     <div><h1>Clients</h1><p class="subtitle">Business-specific customer records.</p></div>
