@@ -221,6 +221,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
     dueDate: "2027-01-31",
   });
   assert.equal(project.status, 201);
+  const deleteProject = await request(`/api/businesses/${businessId}/projects/${project.body.project.id}`, "DELETE", ownerToken);
+  assert.equal(deleteProject.status, 204, "runtime role retains delete permission for operational projects");
 
   const businessTask = await request("/api/tasks", "POST", ownerToken, {
     workspace: "business",
@@ -234,6 +236,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   const taskDone = await request(`/api/tasks/${businessTask.body.task.id}`, "PATCH", ownerToken, { isDone: true });
   assert.equal(taskDone.status, 200);
   assert.equal(taskDone.body.task.is_done, true);
+  const deleteTask = await request(`/api/tasks/${businessTask.body.task.id}`, "DELETE", ownerToken);
+  assert.equal(deleteTask.status, 204, "runtime role retains delete permission for operational tasks");
   const viewerTaskWrite = await request(`/api/tasks/${businessTask.body.task.id}`, "PATCH", otherToken, { isDone: false });
   assert.equal(viewerTaskWrite.status, 404, "viewer cannot mutate shared business tasks");
   const tasks = await request("/api/tasks", "GET", ownerToken);
@@ -256,6 +260,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(events.body.event.title, "Weekly planning");
   const savedEvent = await request("/api/events", "GET", ownerToken);
   assert.ok(savedEvent.body.events.some(event => event.id === events.body.event.id));
+  const deleteEvent = await request(`/api/events/${events.body.event.id}`, "DELETE", ownerToken);
+  assert.equal(deleteEvent.status, 204, "event creator can remove a calendar event");
   const invalidEvent = await request("/api/events", "POST", ownerToken, {
     title: "Invalid time block", day: "Monday", start: "10:00", end: "09:00",
   });
@@ -288,6 +294,9 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(invoice.status, 201);
   const invoiceId = invoice.body.invoice.id;
+  const disposableClient = await request(`/api/businesses/${businessId}/clients`, "POST", ownerToken, { name: "Disposable Client" });
+  const deleteClient = await request(`/api/businesses/${businessId}/clients/${disposableClient.body.client.id}`, "DELETE", ownerToken);
+  assert.equal(deleteClient.status, 204, "runtime role retains delete permission for unreferenced clients");
   const protectedClientDelete = await request(`/api/businesses/${businessId}/clients/${clientId}`, "DELETE", ownerToken);
   assert.equal(protectedClientDelete.status, 409, "clients referenced by invoices cannot be deleted");
   const duplicateInvoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
