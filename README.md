@@ -51,7 +51,7 @@ The compose file includes PostgreSQL and the API container. After configuring .e
 
 ~~~bash
 docker compose build api
-docker compose run --rm api node dist/migrate.js
+docker compose run --rm -e MIGRATION_DATABASE_URL=postgresql://founderos_admin:$POSTGRES_PASSWORD@postgres:5432/founderos api node dist/migrate.js
 docker compose up -d api
 docker compose ps
 ~~~
