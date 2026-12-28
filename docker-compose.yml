@@ -53,11 +53,17 @@ services:
     env_file:
       - .env
     environment:
-      NODE_ENV: development
+      NODE_ENV: production
       PORT: "4000"
       DATABASE_URL: postgresql://founderos_app:${APP_DB_PASSWORD}@postgres:5432/founderos
       MIGRATION_DATABASE_URL: ""
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      DOCUMENT_STORAGE_DIR: /data/documents
+      DOCUMENT_SCAN_REQUIRED: "true"
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+    volumes:
+      - founderos_documents:/data/documents
     depends_on:
       postgres:
         condition: service_healthy
