@@ -868,14 +868,14 @@ app.post("/api/businesses/:businessId/documents", requireAuth, express.raw({type
         `INSERT INTO business_documents
          (id,business_id,name,category,document_type,storage_key,sha256,mime_type,byte_size,issue_date,expiry_date,
           issuing_authority,verification_status,status,original_file_name,source,source_provider,extraction_status,
-          source_message_id,source_email_link,notes,created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'unverified',$13,$14,$15,$16,$17,$18,$19,$20,$21)
+          source_message_id,source_email_link,notes,scan_status,scanned_at,scan_engine,created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'unverified',$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
          RETURNING id,name,business_id,verification_status,status,created_at`,
         [documentId,businessId.data,parsed.data.name,parsed.data.category,parsed.data.documentType,storageKey,digest,
          parsed.data.mimeType,req.body.length,parsed.data.issueDate??null,parsed.data.expiryDate??null,
          parsed.data.issuingAuthority??null,parsed.data.status,parsed.data.fileName,parsed.data.source,
          parsed.data.sourceProvider??null,parsed.data.extractionStatus??null,parsed.data.sourceMessageId??null,
-         parsed.data.sourceEmailLink??null,parsed.data.notes??null,req.userId],
+         parsed.data.sourceEmailLink??null,parsed.data.notes??null,scanStatus,scanStatus==="clean"?new Date():null,config.DOCUMENT_SCAN_REQUIRED?"ClamAV":null,req.userId],
       );
       const version=await client.query(
         `INSERT INTO business_document_versions (id,business_id,document_id,version_number,storage_key,sha256,mime_type,byte_size,file_name,uploaded_by)
