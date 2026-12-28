@@ -49,5 +49,11 @@ jobs:
       - run: npm run build
       - run: npm run db:migrate
       - run: npm test -w server
+      - name: Verify PostgreSQL backup and restore
+        run: |
+          docker run --rm --network host -v "$RUNNER_TEMP:/backup" postgres:16 pg_dump --format=custom --no-owner "$MIGRATION_DATABASE_URL" --file=/backup/founderos-ci.dump
+          docker run --rm --network host postgres:16 createdb --maintenance-db="$MIGRATION_DATABASE_URL" founderos_restore
+          docker run --rm --network host -v "$RUNNER_TEMP:/backup" postgres:16 pg_restore --no-owner --dbname="postgresql://founderos_admin:founderos_admin_test_password@localhost:5432/founderos_restore" /backup/founderos-ci.dump
+          docker run --rm --network host postgres:16 psql "postgresql://founderos_admin:founderos_admin_test_password@localhost:5432/founderos_restore" -v ON_ERROR_STOP=1 -c "SELECT count(*) = 7 AS seven_migrations_restored FROM schema_migrations" -c "SELECT to_regclass('public.audit_events') IS NOT NULL AS audit_register_restored" -c "SELECT to_regclass('public.founder_tasks') IS NOT NULL AS tasks_restored"
       - run: docker build -f server/Dockerfile -t founderos-api:ci .
       - run: cp .env.example .env && docker compose config --quiet && rm .env
