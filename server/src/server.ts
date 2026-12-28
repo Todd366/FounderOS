@@ -967,9 +967,9 @@ app.post("/api/businesses/:businessId/documents/:documentId/versions", requireAu
       );
       await client.query(
         `UPDATE business_documents SET storage_key=$1,sha256=$2,mime_type=$3,byte_size=$4,original_file_name=$5,
-         current_version_id=$6,verification_status='unverified',verified_by=NULL,verified_at=NULL,updated_at=now()
-         WHERE id=$7 AND business_id=$8`,
-        [storageKey,digest,parsed.data.mimeType,req.body.length,parsed.data.fileName,version.rows[0].id,documentId.data,businessId.data],
+         current_version_id=$6,verification_status='unverified',verified_by=NULL,verified_at=NULL,scan_status=$7,scanned_at=$8,scan_engine=$9,updated_at=now()
+         WHERE id=$10 AND business_id=$11`,
+        [storageKey,digest,parsed.data.mimeType,req.body.length,parsed.data.fileName,version.rows[0].id,scanStatus,scanStatus==="clean"?new Date():null,config.DOCUMENT_SCAN_REQUIRED?"ClamAV":null,documentId.data,businessId.data],
       );
       await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'document.version_uploaded','business_document',$3,$4)",[businessId.data,req.userId,documentId.data,JSON.stringify({version:versionNumber,file_name:parsed.data.fileName,sha256:digest,byte_size:req.body.length})]);
       return {version:versionNumber};
