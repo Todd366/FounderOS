@@ -29,7 +29,7 @@ services:
       NODE_ENV: development
       PORT: "4000"
       DATABASE_URL: postgresql://founderos_app:${APP_DB_PASSWORD}@postgres:5432/founderos
-      MIGRATION_DATABASE_URL: postgresql://founderos_admin:${POSTGRES_PASSWORD}@postgres:5432/founderos
+      MIGRATION_DATABASE_URL: ""
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
     depends_on:
       postgres:
