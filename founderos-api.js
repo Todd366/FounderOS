@@ -208,7 +208,7 @@
     const list=db.selectedBusiness==="all"?rows:rows.filter(x=>x.businessId===db.selectedBusiness),c=window.selectedCurrency();
     $("#expensesTable").innerHTML=list.map(x=>{
       const badge=x.verificationStatus==="verified"?"<span class=\"status\">Verified</span>":x.verificationStatus==="rejected"?"<span class=\"status overdue\">Rejected</span>":"<span class=\"status pending\">Needs review</span>";
-      const action=x.verificationStatus==="needs_review"?"<button class=\"btn danger small\" onclick=\"reviewTransaction('"+x.id+"','rejected')\">Reject</button>":"";
+      const action=x.verificationStatus==="needs_review"?"<button class=\"btn small\" onclick=\"reviewTransaction('"+x.id+"','verified')\">Verify</button> <button class=\"btn danger small\" onclick=\"reviewTransaction('"+x.id+"','rejected')\">Reject</button>":"";
       return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.description)+"</td><td>"+esc(x.category)+"</td><td>"+esc(x.type)+"<br>"+badge+"</td><td>"+window.money(window.convert(x.amount,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+action+"</td></tr>";
     }).join("")||window.emptyRow(7);
   };
