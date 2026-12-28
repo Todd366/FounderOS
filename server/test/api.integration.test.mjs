@@ -423,6 +423,17 @@ test("tenant-scoped business operations, transaction review and invoice settleme
       /permission denied/,
       "runtime role cannot read the privileged migration ledger",
     );
+    for (const [sql, params, label] of [
+      ["DELETE FROM financial_transactions WHERE id=$1", [transactionId], "financial transactions"],
+      ["DELETE FROM invoices WHERE id=$1", [invoiceId], "invoices"],
+      ["DELETE FROM invoice_payments WHERE business_id=$1", [businessId], "invoice payments"],
+      ["DELETE FROM business_documents WHERE id=$1", [documentId], "document metadata"],
+      ["DELETE FROM business_document_versions WHERE document_id=$1", [documentId], "document versions"],
+      ["DELETE FROM businesses WHERE id=$1", [businessId], "business identity"],
+      ["DELETE FROM business_memberships WHERE business_id=$1", [businessId], "membership history"],
+    ]) {
+      await assert.rejects(db.query(sql, params), /permission denied/, "runtime role cannot delete " + label);
+    }
   } finally {
     await db.end();
   }
