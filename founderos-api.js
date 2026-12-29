@@ -104,6 +104,10 @@
       $("#founderosPasswordToggle").setAttribute("aria-pressed", String(reveal));
       input.focus();
     });
+    $("#teamMembersList").addEventListener("click", event => {
+      const button = event.target.closest("[data-member-role-user]");
+      if (button) window.updateTeamMemberRole(button.dataset.memberRoleUser);
+    });
     $("#founderosSignOut").addEventListener("click", async () => {
       if (!token) return signOut();
       try {
@@ -477,7 +481,7 @@
     $("#teamAccessNotice").textContent=authorized?"":"Only business owners and administrators can view membership and manage invitations.";
     $("#teamInvitePanel").hidden=!authorized;
     const members=(db.members||{})[chosen]||[],invitations=(db.invitations||{})[chosen]||[];
-    $("#teamMembersList").innerHTML=members.length?'<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Access</th></tr></thead><tbody>'+members.map(m=>{const controls=authorized&&m.role!=="owner"?'<select id="memberRole_'+escapeHTML(m.user_id)+'" aria-label="Role for '+escapeHTML(m.display_name||m.email)+'"><option value="viewer" '+(m.role==="viewer"?'selected':'')+'>Viewer</option><option value="operator" '+(m.role==="operator"?'selected':'')+'>Operator</option><option value="finance" '+(m.role==="finance"?'selected':'')+'>Finance</option><option value="admin" '+(m.role==="admin"?'selected':'')+(business.role!=="owner"?' disabled':'')+'>Administrator</option></select> <button class="btn secondary small" onclick="updateTeamMemberRole(\\''+escapeHTML(m.user_id)+'\\')">Save role</button>':'Owner protected';return '<tr><td>'+escapeHTML(m.display_name||"—")+'</td><td>'+escapeHTML(m.email)+'</td><td>'+escapeHTML(m.role)+'</td><td>'+escapeHTML(m.joined_at?new Date(m.joined_at).toLocaleDateString():"—")+'</td><td>'+controls+'</td></tr>';}).join('')+'</tbody></table>':'<p class="doc-meta">No member records are available or you do not have permission to view them.</p>';
+    $("#teamMembersList").innerHTML=members.length?'<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Access</th></tr></thead><tbody>'+members.map(m=>{const controls=authorized&&m.role!=="owner"?'<select id="memberRole_'+escapeHTML(m.user_id)+'" aria-label="Role for '+escapeHTML(m.display_name||m.email)+'"><option value="viewer" '+(m.role==="viewer"?'selected':'')+'>Viewer</option><option value="operator" '+(m.role==="operator"?'selected':'')+'>Operator</option><option value="finance" '+(m.role==="finance"?'selected':'')+'>Finance</option><option value="admin" '+(m.role==="admin"?'selected':'')+(business.role!=="owner"?' disabled':'')+'>Administrator</option></select> <button class="btn secondary small" data-member-role-user="'+escapeHTML(m.user_id)+'">Save role</button>':'Owner protected';return '<tr><td>'+escapeHTML(m.display_name||"—")+'</td><td>'+escapeHTML(m.email)+'</td><td>'+escapeHTML(m.role)+'</td><td>'+escapeHTML(m.joined_at?new Date(m.joined_at).toLocaleDateString():"—")+'</td><td>'+controls+'</td></tr>';}).join('')+'</tbody></table>':'<p class="doc-meta">No member records are available or you do not have permission to view them.</p>';
     $("#teamInvitationsList").innerHTML=invitations.length?'<table><thead><tr><th>Email</th><th>Role</th><th>Expires</th><th></th></tr></thead><tbody>'+invitations.map(v=>'<tr><td>'+escapeHTML(v.email)+'</td><td>'+escapeHTML(v.role)+'</td><td>'+escapeHTML(new Date(v.expires_at).toLocaleDateString())+'</td><td><button class="btn danger small" onclick="revokeTeamInvitation(\''+escapeHTML(v.id)+'\')">Revoke</button></td></tr>').join("")+'</tbody></table>':'<p class="doc-meta">No active invitations.</p>';
     const adminRoleOption=$("#teamInviteRole").querySelector('option[value="admin"]');adminRoleOption.disabled=business.role!=="owner";if(adminRoleOption.disabled&&$("#teamInviteRole").value==="admin")$("#teamInviteRole").value="viewer";
     const tokenPanel=$("#teamInviteTokenPanel");
@@ -485,7 +489,7 @@
     if(!tokenPanel.hidden)$("#teamInviteTokenDisplay").textContent=latestTeamInviteToken;
   };
   window.updateTeamMemberRole=async function(userId){
-    const businessId=$("#teamBusinessSelect").value,select=$("#memberRole_"+CSS.escape(userId)),role=select?.value;
+    const businessId=$("#teamBusinessSelect").value,select=document.getElementById("memberRole_"+userId),role=select?.value;
     if(!role)return notify("Select a member role.");
     const member=(db.members[businessId]||[]).find(x=>x.user_id===userId);if(!member)return;
     if(member.role===role)return notify("The member already has this role.");
