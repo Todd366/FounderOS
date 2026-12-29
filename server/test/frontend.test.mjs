@@ -200,3 +200,13 @@ test("Team and Access renders role controls through safe delegated actions", () 
   assert.match(adapter, /Only the business owner can grant administrator access/);
   assert.match(adapter, /Member role updated and recorded in the audit trail/);
 });
+
+ 
+test("client and project edit actions are wired to authenticated update routes", () => {
+  assert.match(html, /editClient\('\$\{x\.id\}'\)/);
+  assert.match(html, /editProject\('\$\{x\.id\}'\)/);
+  assert.match(adapter, /window\.editClient/);
+  assert.match(adapter, /window\.editProject/);
+  assert.match(adapter, /\/clients\"\+\(x\.id\?/);
+  assert.match(adapter, /\/projects\"\+\(x\.id\?/);
+});
