@@ -198,5 +198,5 @@ test("Team and Access renders role controls through safe delegated actions", () 
   assert.match(adapter, /data-member-role-user/);
   assert.match(adapter, /window\.updateTeamMemberRole/);
   assert.match(adapter, /Only the business owner can grant administrator access/);
-  assert.match(adapter, /membership\.role_changed/);
+  assert.match(adapter, /Member role updated and recorded in the audit trail/);
 });
