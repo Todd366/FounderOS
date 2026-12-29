@@ -142,6 +142,20 @@
         button.textContent = mode === "register" ? "Create account" : "Sign in";
       }
     });
+    $("#passwordChangeForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.currentTarget, currentPassword = $("#currentAccountPassword").value, newPassword = $("#newAccountPassword").value, confirmation = $("#confirmAccountPassword").value, status = $("#passwordChangeStatus"), button = form.querySelector("button[type=submit]");
+      if (newPassword !== confirmation) { status.textContent = "The new password confirmation does not match."; $("#confirmAccountPassword").focus(); return; }
+      if (newPassword.length < 12) { status.textContent = "Use at least 12 characters for the new password."; $("#newAccountPassword").focus(); return; }
+      if (busy) return;
+      busy = true; button.disabled = true; button.textContent = "Updating…"; status.textContent = "Verifying your current password…";
+      try {
+        await api("/api/auth/password", { method:"POST", body:{ currentPassword, newPassword } });
+        form.reset(); status.textContent = "Password changed. Sign in again with your new password.";
+        signOut("Your password was changed. Sign in again with the new password.");
+      } catch (error) { status.textContent = error.message || "Password change failed."; }
+      finally { busy = false; button.disabled = false; button.textContent = "Change password and sign out"; }
+    });
     $("#founderosLocalBackup").addEventListener("click", () => {
       let old = {};
       let localDocuments = {};
