@@ -257,6 +257,14 @@
     const form=$("#projectForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.client.value=item.client||"";form.elements.deadline.value=item.deadline||"";form.elements.status.value=item.status||"Planning";
     $("#projectModalTitle").textContent="Edit Project";
   };
+  window.editTask=function(id){
+    const item=db.tasks.find(x=>x.id===id);if(!item)return;
+    const role=item.workspace==="personal"?"owner":db.businesses.find(b=>b.id===item.businessId)?.role;
+    if(item.workspace==="business"&&!["owner","admin","operator"].includes(role))return notify("Your business role cannot edit this task.");
+    window.showModal("taskModal");
+    const form=$("#taskForm");form.elements.id.value=item.id;form.elements.workspace.value=item.workspace;window.toggleTaskBusiness();form.elements.businessId.value=item.businessId||"";form.elements.title.value=item.title;form.elements.category.value=item.category;form.elements.priority.value=item.priority;form.elements.date.value=item.date||"";
+    $("#taskModalTitle").textContent="Edit Task";
+  };
   function values(form){return Object.fromEntries(new FormData(form).entries());}
   function businessPayload(x){return {name:x.name.trim(),legalName:x.name,registrationNumber:x.registration||"",currency:x.currency||"BWP",countryCode:"BW",status:(x.status||"Active").toLowerCase(),businessType:x.type||"Other",legalStructure:x.legal||"Other",email:x.email||"",phone:x.phone||"",vatRegistered:x.vatRegistered==="yes",vatRate:num(x.vatRate,14),incomeTaxRate:num(x.taxRate,10)};}
   function contactPayload(v){const t=(v||"").trim();return {email:t.includes("@")?t:undefined,phone:t&&!t.includes("@")?t:undefined,contactLabel:t};}
@@ -332,7 +340,7 @@
       const kind=x.type==="Owner Drawing"?"owner_drawing":x.type==="Business Income"?"income":"expense";
       await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/transactions",{method:"POST",body:{transactionType:kind,amount:normalizedAmount(x.amount),currency:x.currency||"BWP",occurredOn:x.date,description:x.description,category:x.category||"Other",vatIncluded:x.vat==="yes"}});
     }
-    else if(form.id==="taskForm"){await api("/api/tasks",{method:"POST",body:{workspace:x.workspace,businessId:x.workspace==="business"?x.businessId:undefined,title:x.title,category:x.category,priority:x.priority,dueDate:x.date||undefined}});}
+    else if(form.id==="taskForm"){await api(x.id?"/api/tasks/"+encodeURIComponent(x.id):"/api/tasks",{method:x.id?"PATCH":"POST",body:{workspace:x.workspace,businessId:x.workspace==="business"?x.businessId:undefined,title:x.title,category:x.category,priority:x.priority,dueDate:x.date||null}});}
     else if(form.id==="eventForm"){await api("/api/events",{method:"POST",body:{title:x.title,category:x.category,businessId:x.businessId||undefined,day:x.day,start:x.start,end:x.end}});}
     else throw new Error("This form is not connected to the server.");
     form.reset();window.closeModals();await loadWorkspace();notify("Saved to FounderOS.");
