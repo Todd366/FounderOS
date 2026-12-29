@@ -1132,20 +1132,26 @@ function renderBusinesses(){
  }).join('')||'<div class="empty">No businesses registered yet. Add your first business.</div>';
 }
 function renderClients(){
- document.getElementById('clientsTable').innerHTML=filtered(db.clients).map(x=>`
+ document.getElementById('clientsTable').innerHTML=filtered(db.clients).map(x=>{
+  const canManage=["owner","admin","operator"].includes(db.businesses.find(b=>b.id===x.businessId)?.role);
+  return `
  <tr><td>${escapeHTML(businessName(x.businessId))}</td>
  <td>${escapeHTML(x.name)}</td><td>${escapeHTML(x.contact)}</td>
  <td>${escapeHTML(x.project)}</td>
- <td><button class="btn secondary small" onclick="editClient('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('clients','${x.id}')">Delete</button></td></tr>
- `).join('')||emptyRow(5);
+ <td>${canManage?`<button class="btn secondary small" onclick="editClient('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('clients','${x.id}')">Delete</button>`:""}</td></tr>
+ `;
+ }).join('')||emptyRow(5);
 }
 function renderProjects(){
- document.getElementById('projectsTable').innerHTML=filtered(db.projects).map(x=>`
+ document.getElementById('projectsTable').innerHTML=filtered(db.projects).map(x=>{
+  const canManage=["owner","admin","operator"].includes(db.businesses.find(b=>b.id===x.businessId)?.role);
+  return `
  <tr><td>${escapeHTML(businessName(x.businessId))}</td>
  <td>${escapeHTML(x.name)}</td><td>${escapeHTML(x.client)}</td>
  <td>${escapeHTML(x.deadline)}</td><td>${escapeHTML(x.status)}</td>
- <td><button class="btn secondary small" onclick="editProject('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('projects','${x.id}')">Delete</button></td></tr>
- `).join('')||emptyRow(6);
+ <td>${canManage?`<button class="btn secondary small" onclick="editProject('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('projects','${x.id}')">Delete</button>`:""}</td></tr>
+ `;
+ }).join('')||emptyRow(6);
 }
 function renderInvoices(){
  const c=selectedCurrency();
@@ -1536,6 +1542,8 @@ function showModal(id,workspace){
  renderBusinessOptions();
  const form=document.querySelector('#'+id+' form');
  if(form)form.reset();
+ if(id==='clientModal')document.getElementById('clientModalTitle').textContent='Add Client';
+ if(id==='projectModal')document.getElementById('projectModalTitle').textContent='Create Project';
  if(workspace){
   document.getElementById('taskWorkspace').value=workspace;
   toggleTaskBusiness();
