@@ -1542,6 +1542,7 @@ function showModal(id,workspace){
  renderBusinessOptions();
  const form=document.querySelector('#'+id+' form');
  if(form)form.reset();
+ if(id==='businessModal')document.getElementById('businessModalTitle').textContent='Register New Business';
  if(id==='clientModal')document.getElementById('clientModalTitle').textContent='Add Client';
  if(id==='projectModal')document.getElementById('projectModalTitle').textContent='Create Project';
  if(workspace){
@@ -1588,15 +1589,12 @@ function toggleTaskBusiness(){
 function editBusiness(id){
  const b=getBusiness(id);
  if(!b)return;
+ showModal('businessModal');
  const f=document.getElementById('businessForm');
  Object.keys(b).forEach(k=>{
   if(f.elements[k])f.elements[k].value=b[k]??'';
  });
  document.getElementById('businessModalTitle').textContent='Edit Business';
- showModal('businessModal');
- Object.keys(b).forEach(k=>{
-  if(f.elements[k])f.elements[k].value=b[k]??'';
- });
 }
 function attachForm(id,callback){
  document.getElementById(id).addEventListener('submit',e=>{
