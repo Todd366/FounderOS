@@ -119,6 +119,7 @@ const paymentSchema = z.object({
   evidenceTransactionId: z.string().uuid(),
 });
 const memberRoleSchema = z.object({ role: z.enum(["admin", "finance", "operator", "viewer"]) });
+const memberRemovalSchema = z.object({ reason: z.string().trim().min(5).max(500) });
 const invitationSchema = z.object({
   email: z.string().email().max(254).transform(value => value.trim().toLowerCase()),
   role: z.enum(["admin", "finance", "operator", "viewer"]),
@@ -379,6 +380,32 @@ app.patch("/api/businesses/:businessId/members/:memberId", requireAuth, asyncRou
   if (outcome === "not_allowed" || outcome === "not_found") return res.status(404).json({ error: "Business member not found" });
   if (outcome === "owner_protected") return res.status(409).json({ error: "The business owner's role cannot be changed through member management." });
   return res.json({ role: parsed.data.role });
+}));
+
+app.delete("/api/businesses/:businessId/members/:memberId", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const memberId = z.string().uuid().safeParse(req.params.memberId);
+  const parsed = memberRemovalSchema.safeParse(req.body);
+  if (!businessId.success || !memberId.success) return res.status(400).json({ error: "Invalid resource identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "A removal reason of 5 to 500 characters is required." });
+  const outcome = await withTransaction(async client => {
+    const actorRole = await membershipRole(client, req.userId!, businessId.data);
+    if (!actorRole || !["owner", "admin"].includes(actorRole)) return "not_allowed" as const;
+    if (memberId.data === req.userId) return "self_removal" as const;
+    const target = await client.query("SELECT role FROM business_memberships WHERE business_id=$1 AND user_id=$2 FOR UPDATE", [businessId.data, memberId.data]);
+    if (!target.rowCount) return "not_found" as const;
+    if (target.rows[0].role === "owner") return "owner_protected" as const;
+    if (actorRole === "admin" && target.rows[0].role === "admin") return "admin_protected" as const;
+    const removed = await client.query("DELETE FROM business_memberships WHERE business_id=$1 AND user_id=$2 RETURNING user_id", [businessId.data, memberId.data]);
+    if (!removed.rowCount) return "not_found" as const;
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'membership.removed','business_membership',$3,$4)", [businessId.data, req.userId, memberId.data, JSON.stringify({ previous_role: target.rows[0].role, reason: parsed.data.reason })]);
+    return "removed" as const;
+  });
+  if (outcome === "not_allowed" || outcome === "not_found") return res.status(404).json({ error: "Business member not found" });
+  if (outcome === "self_removal") return res.status(409).json({ error: "You cannot remove your own membership. Ask another administrator or the owner." });
+  if (outcome === "owner_protected") return res.status(409).json({ error: "The business owner cannot be removed from the business." });
+  if (outcome === "admin_protected") return res.status(403).json({ error: "Only the business owner can remove another administrator." });
+  return res.status(204).end();
 }));
 
 app.get("/api/businesses/:businessId/invitations", requireAuth, asyncRoute(async (req, res) => {
