@@ -467,6 +467,11 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal((await request(`/api/businesses/${businessId}/invoices`, "GET", otherToken)).status, 404, "removed member immediately loses access to the business");
   const removalAudit = await request(`/api/businesses/${businessId}/audit-events`, "GET", ownerToken);
   assert.ok(removalAudit.body.events.some(x => x.event_type === "membership.removed" && x.entity_id === second.body.user.id));
+  const reInvitation = await request("/api/businesses/" + businessId + "/invitations", "POST", ownerToken, { email: second.body.user.email, role: "viewer" });
+  assert.equal(reInvitation.status, 201, "revoked members can be invited again");
+  const reAccepted = await request("/api/invitations/accept", "POST", otherToken, { token: reInvitation.body.inviteToken });
+  assert.equal(reAccepted.status, 200, "accepting a new invitation reactivates the membership");
+  assert.equal((await request("/api/businesses/" + businessId + "/invoices", "GET", otherToken)).status, 200);
 
   const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   try {
