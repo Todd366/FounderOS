@@ -472,6 +472,12 @@ test("tenant-scoped business operations, transaction review and invoice settleme
 
   const secondOwnerSession = await request("/api/auth/login", "POST", undefined, { email: first.body.user.email, password: "correct-horse-battery-staple-2026" });
   assert.equal(secondOwnerSession.status, 200);
+  const wrongCurrentPassword = await request("/api/auth/password", "POST", ownerToken, { currentPassword: "incorrect-current-password", newPassword: "a-new-strong-founder-password-2026" });
+  assert.equal(wrongCurrentPassword.status, 401, "current password must be verified");
+  const shortReplacement = await request("/api/auth/password", "POST", ownerToken, { currentPassword: "correct-horse-battery-staple-2026", newPassword: "short-pass" });
+  assert.equal(shortReplacement.status, 400, "new password must meet the minimum length");
+  const sameReplacement = await request("/api/auth/password", "POST", ownerToken, { currentPassword: "correct-horse-battery-staple-2026", newPassword: "correct-horse-battery-staple-2026" });
+  assert.equal(sameReplacement.status, 400, "new password must differ from current password");
   const passwordChange = await request("/api/auth/password", "POST", ownerToken, { currentPassword: "correct-horse-battery-staple-2026", newPassword: "a-new-strong-founder-password-2026" });
   assert.equal(passwordChange.status, 204);
   assert.equal((await request("/api/auth/me", "GET", ownerToken)).status, 401, "password change revokes the current session");
