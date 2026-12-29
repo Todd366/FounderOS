@@ -84,6 +84,7 @@ The API and database ports are bound to localhost in the development compose con
 | POST | `/api/businesses` | Create a business and owner membership |
 | GET | `/api/businesses/:businessId/audit-events` | Read latest 100 append-only audit events (owner/admin; shown in Audit Trail) |
 | GET | `/api/businesses/:businessId/members` | List members (owner/admin) |
+| PATCH | `/api/businesses/:businessId/members/:memberId` | Change a member role; only owner can grant admin; owner role is protected and changes are audited |
 | GET | `/api/businesses/:businessId/invitations` | List active pending invitations (owner/admin) |
 | POST | `/api/businesses/:businessId/invitations` | Create a seven-day invitation; token returned once |
 | POST | `/api/invitations/accept` | Accept an invitation using the signed-in account |
