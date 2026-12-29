@@ -220,6 +220,7 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(protectedOwnerRole.status, 409, "business owner role cannot be changed");
   const roleAudit = await request("/api/businesses/" + businessId + "/audit-events", "GET", ownerToken);
   assert.ok(roleAudit.body.events.some(x => x.event_type === "membership.role_changed" && x.entity_id === second.body.user.id));
+  assert.equal((await request("/api/businesses/" + businessId + "/members/" + second.body.user.id, "PATCH", ownerToken, { role: "viewer" })).status, 200, "owner can restore viewer access after role testing");
 
   const foreignProject = await request(`/api/businesses/${businessId}/projects`, "POST", ownerToken, {
     name: "Must not cross tenants",
