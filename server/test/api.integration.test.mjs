@@ -542,6 +542,12 @@ test("unpaid invoices can be voided with a required reason and an audit event", 
   assert.equal(voided.status, 200);
   const listed = await request("/api/businesses/" + business.body.business.id + "/invoices", "GET", account.body.token);
   assert.equal(listed.body.invoices.find(x => x.id === invoice.body.invoice.id).status, "void");
+  const income = await request("/api/businesses/" + business.body.business.id + "/transactions", "POST", account.body.token, { transactionType: "income", amount: "100.00", currency: "BWP", occurredOn: "2026-12-29", description: "Post-void settlement test" });
+  assert.equal(income.status, 201);
+  const verified = await request("/api/businesses/" + business.body.business.id + "/transactions/" + income.body.transaction.id + "/review", "PATCH", account.body.token, { decision: "verified", note: "Verified test evidence." });
+  assert.equal(verified.status, 200);
+  const paymentAfterVoid = await request("/api/businesses/" + business.body.business.id + "/invoices/" + invoice.body.invoice.id + "/payments", "POST", account.body.token, { amount: "100.00", currency: "BWP", paidOn: "2026-12-29", evidenceTransactionId: income.body.transaction.id });
+  assert.equal(paymentAfterVoid.status, 409, "void invoices cannot receive payments");
   const audit = await request("/api/businesses/" + business.body.business.id + "/audit-events", "GET", account.body.token);
   assert.ok(audit.body.events.some(x => x.event_type === "invoice.voided" && x.entity_id === invoice.body.invoice.id));
 });
