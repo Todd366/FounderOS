@@ -285,8 +285,8 @@ app.post("/api/auth/password", requireAuth, rateLimit({ windowMs: 60_000, limit:
     return res.status(401).json({ error: "Current password is incorrect." });
   }
   const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
-  const updated = await pool.query("UPDATE users SET password_hash=$1,session_version=session_version+1 WHERE id=$2 AND disabled_at IS NULL RETURNING id", [passwordHash, req.userId]);
-  if (!updated.rowCount) return res.status(401).json({ error: "Account unavailable." });
+  const updated = await pool.query("UPDATE users SET password_hash=$1,session_version=session_version+1 WHERE id=$2 AND password_hash=$3 AND disabled_at IS NULL RETURNING id", [passwordHash, req.userId, current.rows[0].password_hash]);
+  if (!updated.rowCount) return res.status(409).json({ error: "Password changed during this request. Sign in again and retry." });
   return res.status(204).end();
 }));
 
