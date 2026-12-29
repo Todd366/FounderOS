@@ -135,7 +135,7 @@ const taskSchema = z.object({
   priority: z.enum(["Normal","High","Urgent"]).default("Normal"),
   dueDate: z.string().date().optional(),
 }).refine(value => value.workspace === "personal" ? !value.businessId : Boolean(value.businessId), { path: ["businessId"], message: "Business tasks require a business; personal tasks cannot be assigned to one" });
-const taskUpdateSchema = z.object({ isDone: z.boolean() });
+const taskUpdateSchema = z.object({ isDone: z.boolean().optional(), title: z.string().trim().min(1).max(240).optional(), category: z.string().trim().min(1).max(80).optional(), priority: z.enum(["Normal","High","Urgent"]).optional(), dueDate: z.string().date().nullable().optional() }).refine(value => Object.keys(value).length > 0, { message: "At least one task field is required" });
 const eventSchema = z.object({
   title: z.string().trim().min(1).max(240),
   category: z.string().trim().min(1).max(80).default("Personal"),
@@ -1244,8 +1244,11 @@ app.patch("/api/tasks/:taskId", requireAuth, asyncRoute(async (req,res)=>{
     const task=current.rows[0];
     if(task.workspace==="personal"&&task.owner_user_id!==req.userId)return null;
     if(task.workspace==="business"){const role=await membershipRole(client,req.userId!,task.business_id);if(!role||!["owner","admin","operator"].includes(role))return null;}
-    const result=await client.query("UPDATE founder_tasks SET is_done=$1,completed_at=CASE WHEN $1 THEN now() ELSE NULL END,updated_at=now() WHERE id=$2 RETURNING id,business_id,workspace,title,category,priority,due_date,is_done,completed_at,created_at",[parsed.data.isDone,taskId.data]);
-    if(task.business_id)await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,$3,'task',$4,$5)",[task.business_id,req.userId,parsed.data.isDone?"task.completed":"task.reopened",taskId.data,JSON.stringify({is_done:parsed.data.isDone})]);
+    const result=await client.query(
+      "UPDATE founder_tasks SET title=COALESCE($1,title),category=COALESCE($2,category),priority=COALESCE($3,priority),due_date=CASE WHEN $4 THEN $5::date ELSE due_date END,is_done=COALESCE($6,is_done),completed_at=CASE WHEN $6 IS NULL THEN completed_at WHEN $6 THEN now() ELSE NULL END,updated_at=now() WHERE id=$7 RETURNING id,business_id,workspace,title,category,priority,due_date,is_done,completed_at,created_at",
+      [parsed.data.title??null,parsed.data.category??null,parsed.data.priority??null,parsed.data.dueDate!==undefined,parsed.data.dueDate??null,parsed.data.isDone??null,taskId.data],
+    );
+    if(task.business_id)await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,$3,'task',$4,$5)",[task.business_id,req.userId,parsed.data.isDone===undefined?"task.updated":parsed.data.isDone?"task.completed":"task.reopened",taskId.data,JSON.stringify(parsed.data)]);
     return result.rows[0];
   });
   if(!updated)return res.status(404).json({error:"Task not found"});
