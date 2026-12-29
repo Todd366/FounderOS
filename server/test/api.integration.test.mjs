@@ -212,6 +212,14 @@ test("tenant-scoped business operations, transaction review and invoice settleme
     name: "Viewer Must Not Create",
   });
   assert.equal(viewerWrite.status, 404, "viewer cannot create business records");
+  const changedRole = await request("/api/businesses/" + businessId + "/members/" + second.body.user.id, "PATCH", ownerToken, { role: "finance" });
+  assert.equal(changedRole.status, 200, "owner can change an invited member role");
+  const updatedRoster = await request("/api/businesses/" + businessId + "/members", "GET", ownerToken);
+  assert.equal(updatedRoster.body.members.find(x => x.user_id === second.body.user.id).role, "finance");
+  const protectedOwnerRole = await request("/api/businesses/" + businessId + "/members/" + first.body.user.id, "PATCH", ownerToken, { role: "viewer" });
+  assert.equal(protectedOwnerRole.status, 409, "business owner role cannot be changed");
+  const roleAudit = await request("/api/businesses/" + businessId + "/audit-events", "GET", ownerToken);
+  assert.ok(roleAudit.body.events.some(x => x.event_type === "membership.role_changed" && x.entity_id === second.body.user.id));
 
   const foreignProject = await request(`/api/businesses/${businessId}/projects`, "POST", ownerToken, {
     name: "Must not cross tenants",
@@ -550,23 +558,4 @@ test("unpaid invoices can be voided with a required reason and an audit event", 
   assert.equal(paymentAfterVoid.status, 409, "void invoices cannot receive payments");
   const audit = await request("/api/businesses/" + business.body.business.id + "/audit-events", "GET", account.body.token);
   assert.ok(audit.body.events.some(x => x.event_type === "invoice.voided" && x.entity_id === invoice.body.invoice.id));
-});
-
- 
-test("business owners can change member roles with audit history and protect the owner role", async () => {
-  const suffix = randomUUID();
-  const owner = await request("/api/auth/register", "POST", undefined, { email: "role-owner-" + suffix + "@example.test", password: "correct-horse-battery-staple-2026", displayName: "Role Owner" });
-  const member = await request("/api/auth/register", "POST", undefined, { email: "role-member-" + suffix + "@example.test", password: "correct-horse-battery-staple-2026", displayName: "Role Member" });
-  const business = await request("/api/businesses", "POST", owner.body.token, { name: "Role Test " + suffix, currency: "BWP", countryCode: "BW" });
-  const invite = await request("/api/businesses/" + business.body.business.id + "/invitations", "POST", owner.body.token, { email: member.body.user.email, role: "viewer" });
-  assert.equal(invite.status, 201);
-  assert.equal((await request("/api/invitations/accept", "POST", member.body.token, { token: invite.body.inviteToken })).status, 200);
-  const changed = await request("/api/businesses/" + business.body.business.id + "/members/" + member.body.user.id, "PATCH", owner.body.token, { role: "finance" });
-  assert.equal(changed.status, 200);
-  const roster = await request("/api/businesses/" + business.body.business.id + "/members", "GET", owner.body.token);
-  assert.equal(roster.body.members.find(x => x.user_id === member.body.user.id).role, "finance");
-  const ownerChange = await request("/api/businesses/" + business.body.business.id + "/members/" + owner.body.user.id, "PATCH", owner.body.token, { role: "viewer" });
-  assert.equal(ownerChange.status, 409, "owner role is immutable through member management");
-  const audit = await request("/api/businesses/" + business.body.business.id + "/audit-events", "GET", owner.body.token);
-  assert.ok(audit.body.events.some(x => x.event_type === "membership.role_changed" && x.entity_id === member.body.user.id));
 });
