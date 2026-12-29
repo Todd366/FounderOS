@@ -107,6 +107,8 @@
     $("#teamMembersList").addEventListener("click", event => {
       const button = event.target.closest("[data-member-role-user]");
       if (button) window.updateTeamMemberRole(button.dataset.memberRoleUser);
+      const removeButton = event.target.closest("[data-member-remove-user]");
+      if (removeButton) window.removeTeamMember(removeButton.dataset.memberRemoveUser);
     });
     $("#founderosSignOut").addEventListener("click", async () => {
       if (!token) return signOut();
@@ -494,12 +496,26 @@
     $("#teamAccessNotice").textContent=authorized?"":"Only business owners and administrators can view membership and manage invitations.";
     $("#teamInvitePanel").hidden=!authorized;
     const members=(db.members||{})[chosen]||[],invitations=(db.invitations||{})[chosen]||[];
-    $("#teamMembersList").innerHTML=members.length?'<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Access</th></tr></thead><tbody>'+members.map(m=>{const controls=authorized&&m.role!=="owner"?'<select id="memberRole_'+escapeHTML(m.user_id)+'" aria-label="Role for '+escapeHTML(m.display_name||m.email)+'"><option value="viewer" '+(m.role==="viewer"?'selected':'')+'>Viewer</option><option value="operator" '+(m.role==="operator"?'selected':'')+'>Operator</option><option value="finance" '+(m.role==="finance"?'selected':'')+'>Finance</option><option value="admin" '+(m.role==="admin"?'selected':'')+(business.role!=="owner"?' disabled':'')+'>Administrator</option></select> <button class="btn secondary small" data-member-role-user="'+escapeHTML(m.user_id)+'">Save role</button>':(authorized?'Owner protected':'Restricted');return '<tr><td>'+escapeHTML(m.display_name||"—")+'</td><td>'+escapeHTML(m.email)+'</td><td>'+escapeHTML(m.role)+'</td><td>'+escapeHTML(m.joined_at?new Date(m.joined_at).toLocaleDateString():"—")+'</td><td>'+controls+'</td></tr>';}).join('')+'</tbody></table>':'<p class="doc-meta">No member records are available or you do not have permission to view them.</p>';
+    $("#teamMembersList").innerHTML=members.length?'<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Access</th></tr></thead><tbody>'+members.map(m=>{const controls=authorized&&m.role!=="owner"?'<select id="memberRole_'+escapeHTML(m.user_id)+'" aria-label="Role for '+escapeHTML(m.display_name||m.email)+'"><option value="viewer" '+(m.role==="viewer"?'selected':'')+'>Viewer</option><option value="operator" '+(m.role==="operator"?'selected':'')+'>Operator</option><option value="finance" '+(m.role==="finance"?'selected':'')+'>Finance</option><option value="admin" '+(m.role==="admin"?'selected':'')+(business.role!=="owner"?' disabled':'')+'>Administrator</option></select> <button class="btn secondary small" data-member-role-user="'+escapeHTML(m.user_id)+'">Save role</button>':(authorized?'Owner protected':'Restricted');const removeAction=authorized&&m.role!=="owner"&&(business.role==="owner"||m.role!=="admin")?'<button class="btn danger small" data-member-remove-user="'+escapeHTML(m.user_id)+'">Remove</button>':"";return '<tr><td>'+escapeHTML(m.display_name||"—")+'</td><td>'+escapeHTML(m.email)+'</td><td>'+escapeHTML(m.role)+'</td><td>'+escapeHTML(m.joined_at?new Date(m.joined_at).toLocaleDateString():"—")+'</td><td>'+controls+removeAction+'</td></tr>';}).join('')+'</tbody></table>':'<p class="doc-meta">No member records are available or you do not have permission to view them.</p>';
     $("#teamInvitationsList").innerHTML=invitations.length?'<table><thead><tr><th>Email</th><th>Role</th><th>Expires</th><th></th></tr></thead><tbody>'+invitations.map(v=>'<tr><td>'+escapeHTML(v.email)+'</td><td>'+escapeHTML(v.role)+'</td><td>'+escapeHTML(new Date(v.expires_at).toLocaleDateString())+'</td><td><button class="btn danger small" onclick="revokeTeamInvitation(\''+escapeHTML(v.id)+'\')">Revoke</button></td></tr>').join("")+'</tbody></table>':'<p class="doc-meta">No active invitations.</p>';
     const adminRoleOption=$("#teamInviteRole").querySelector('option[value="admin"]');adminRoleOption.disabled=business.role!=="owner";if(adminRoleOption.disabled&&$("#teamInviteRole").value==="admin")$("#teamInviteRole").value="viewer";
     const tokenPanel=$("#teamInviteTokenPanel");
     tokenPanel.hidden=!(latestTeamInviteToken&&latestTeamInviteBusiness===chosen);
     if(!tokenPanel.hidden)$("#teamInviteTokenDisplay").textContent=latestTeamInviteToken;
+  };
+  window.removeTeamMember=async function(userId){
+    const businessId=$("#teamBusinessSelect").value,member=(db.members[businessId]||[]).find(x=>x.user_id===userId);
+    if(!member)return;
+    const actorRole=db.businesses.find(b=>b.id===businessId)?.role;
+    if(!["owner","admin"].includes(actorRole))return notify("Only owners and administrators can remove members.");
+    if(member.role==="owner")return notify("The business owner cannot be removed.");
+    if(actorRole==="admin"&&member.role==="admin")return notify("Only the owner can remove another administrator.");
+    const reason=prompt("Reason for removing "+(member.display_name||member.email)+" (at least 5 characters):");
+    if(reason===null)return;
+    if(reason.trim().length<5)return notify("A removal reason is required.");
+    if(!confirm("Remove "+(member.display_name||member.email)+" from this business? Their access to this business will end immediately."))return;
+    try{await api("/api/businesses/"+encodeURIComponent(businessId)+"/members/"+encodeURIComponent(userId),{method:"DELETE",body:{reason:reason.trim()}});await loadWorkspace();notify("Member removed. The action is recorded in the audit trail.");}
+    catch(error){notify(error.message);}
   };
   window.updateTeamMemberRole=async function(userId){
     const businessId=$("#teamBusinessSelect").value,select=document.getElementById("memberRole_"+userId),role=select?.value;
