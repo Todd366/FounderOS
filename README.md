@@ -78,6 +78,7 @@ The API and database ports are bound to localhost in the development compose con
 | POST | `/api/auth/login` | Authenticate |
 | GET | `/api/auth/me` | Read authenticated account |
 | POST | `/api/auth/logout` | Revoke all active bearer sessions for the account |
+| POST | `/api/auth/password` | Change password after current-password verification; revoke all active sessions |
 | GET | `/api/businesses` | List businesses where the user is a member |
 | PATCH | `/api/businesses/:businessId` | Update business profile (owner/admin) |
 | POST | `/api/businesses` | Create a business and owner membership |
