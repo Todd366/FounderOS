@@ -118,6 +118,7 @@ const paymentSchema = z.object({
   paymentReference: z.string().trim().max(255).optional(),
   evidenceTransactionId: z.string().uuid(),
 });
+const memberRoleSchema = z.object({ role: z.enum(["admin", "finance", "operator", "viewer"]) });
 const invitationSchema = z.object({
   email: z.string().email().max(254).transform(value => value.trim().toLowerCase()),
   role: z.enum(["admin", "finance", "operator", "viewer"]),
@@ -353,6 +354,31 @@ app.get("/api/businesses/:businessId/members", requireAuth, asyncRoute(async (re
   });
   if (!members) return res.status(404).json({ error: "Business not found" });
   return res.json({ members });
+}));
+
+app.patch("/api/businesses/:businessId/members/:memberId", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const memberId = z.string().uuid().safeParse(req.params.memberId);
+  const parsed = memberRoleSchema.safeParse(req.body);
+  if (!businessId.success || !memberId.success) return res.status(400).json({ error: "Invalid resource identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid member role" });
+  const outcome = await withTransaction(async client => {
+    const actorRole = await membershipRole(client, req.userId!, businessId.data);
+    if (!actorRole || !["owner", "admin"].includes(actorRole)) return "not_allowed" as const;
+    if (parsed.data.role === "admin" && actorRole !== "owner") return "not_allowed" as const;
+    const current = await client.query("SELECT role FROM business_memberships WHERE business_id=$1 AND user_id=$2 FOR UPDATE", [businessId.data, memberId.data]);
+    if (!current.rowCount) return "not_found" as const;
+    if (current.rows[0].role === "owner") return "owner_protected" as const;
+    const updated = await client.query("UPDATE business_memberships SET role=$1 WHERE business_id=$2 AND user_id=$3 RETURNING role", [parsed.data.role, businessId.data, memberId.data]);
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'membership.role_changed','business_membership',$3,$4)",
+      [businessId.data, req.userId, memberId.data, JSON.stringify({ previous_role: current.rows[0].role, new_role: updated.rows[0].role })],
+    );
+    return "updated" as const;
+  });
+  if (outcome === "not_allowed" || outcome === "not_found") return res.status(404).json({ error: "Business member not found" });
+  if (outcome === "owner_protected") return res.status(409).json({ error: "The business owner's role cannot be changed through member management." });
+  return res.json({ role: parsed.data.role });
 }));
 
 app.get("/api/businesses/:businessId/invitations", requireAuth, asyncRoute(async (req, res) => {
