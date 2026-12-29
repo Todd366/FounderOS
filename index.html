@@ -135,7 +135,7 @@ th{font-size:10px;color:var(--muted)}
   background:#E8F7F0;color:var(--green);
   font-size:10px;font-weight:700;
 }
-.status.pending{background:#FFF4DF;color:#A66B00}
+.status.pending{background:#FFF4DF;color:#A66B00}.status.void{background:#EEF2F6;color:#53657A}
 .status.overdue{background:#FCE8E8;color:var(--red)}
 .empty{text-align:center;color:var(--muted);padding:25px;font-size:12px}
 .task{
@@ -1043,7 +1043,7 @@ function currentTotals(){
  return getBusinessTotals(db.selectedBusiness);
 }
 function statusHTML(s){
- const cls=s==='Paid'?'':s==='Overdue'?'overdue':'pending';
+ const cls=s==='Paid'?'':s==='Overdue'?'overdue':s==='Void'?'void':'pending';
  return `<span class="status ${cls}">${escapeHTML(s)}</span>`;
 }
 function emptyRow(n){
