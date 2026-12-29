@@ -847,6 +847,27 @@ app.patch("/api/businesses/:businessId", requireAuth, asyncRoute(async (req, res
   return res.json({ business: updated });
 }));
 
+app.patch("/api/businesses/:businessId/clients/:clientId", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const clientId = z.string().uuid().safeParse(req.params.clientId);
+  const parsed = clientSchema.safeParse(req.body);
+  if (!businessId.success || !clientId.success) return res.status(400).json({ error: "Invalid resource identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid client details", issues: parsed.error.flatten() });
+  const updated = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin", "operator"].includes(role)) return null;
+    const result = await client.query(
+      "UPDATE clients SET name=$1,email=$2,phone=$3,contact_label=$4,relationship=$5,updated_at=now() WHERE id=$6 AND business_id=$7 RETURNING id,name,email,phone,contact_label,relationship,created_at,updated_at",
+      [parsed.data.name, parsed.data.email ?? null, parsed.data.phone ?? null, parsed.data.contactLabel || null, parsed.data.relationship || null, clientId.data, businessId.data],
+    );
+    if (!result.rowCount) return null;
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'client.updated','client',$3,$4)", [businessId.data, req.userId, clientId.data, JSON.stringify({ name: parsed.data.name })]);
+    return result.rows[0];
+  });
+  if (!updated) return res.status(404).json({ error: "Client not found" });
+  return res.json({ client: updated });
+}));
+
 app.delete("/api/businesses/:businessId/clients/:clientId", requireAuth, asyncRoute(async (req, res) => {
   const businessId=z.string().uuid().safeParse(req.params.businessId);
   const clientId=z.string().uuid().safeParse(req.params.clientId);
@@ -864,6 +885,27 @@ app.delete("/api/businesses/:businessId/clients/:clientId", requireAuth, asyncRo
   if(outcome==="not_allowed"||outcome==="not_found")return res.status(404).json({error:"Client not found"});
   if(outcome==="in_use")return res.status(409).json({error:"Client is linked to a project or invoice and cannot be deleted"});
   return res.status(204).end();
+}));
+
+app.patch("/api/businesses/:businessId/projects/:projectId", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const projectId = z.string().uuid().safeParse(req.params.projectId);
+  const parsed = projectSchema.safeParse(req.body);
+  if (!businessId.success || !projectId.success) return res.status(400).json({ error: "Invalid resource identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid project details", issues: parsed.error.flatten() });
+  const updated = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin", "operator"].includes(role)) return null;
+    const result = await client.query(
+      "UPDATE projects SET name=$1,status=$2,due_date=$3,client_label=$4,updated_at=now() WHERE id=$5 AND business_id=$6 RETURNING id,name,status,due_date,client_label,created_at,updated_at",
+      [parsed.data.name, parsed.data.status, parsed.data.dueDate ?? null, parsed.data.clientLabel ?? null, projectId.data, businessId.data],
+    );
+    if (!result.rowCount) return null;
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'project.updated','project',$3,$4)", [businessId.data, req.userId, projectId.data, JSON.stringify({ name: parsed.data.name, status: parsed.data.status })]);
+    return result.rows[0];
+  });
+  if (!updated) return res.status(404).json({ error: "Project not found" });
+  return res.json({ project: updated });
 }));
 
 app.delete("/api/businesses/:businessId/projects/:projectId", requireAuth, asyncRoute(async (req, res) => {
