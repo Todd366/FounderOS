@@ -102,3 +102,16 @@ test("financial and tax planning screens distinguish management estimates from s
   assert.match(html, /not statutory financial statements, audited accounts or tax filings/);
   assert.match(html, /not official tax-authority assessments or tax-return calculations/);
 });
+
+
+test("sign-in accepts existing passwords without imposing registration-only length rules", () => {
+  assert.match(adapter, /minLength = reg \? 12 : 1/);
+  assert.match(adapter, /autocomplete = reg \? "new-password" : "current-password"/);
+});
+
+test("sign-in exposes accessible password visibility and keeps server settings out of the main flow", () => {
+  assert.match(adapter, /founderosPasswordToggle/);
+  assert.match(adapter, /aria-pressed/);
+  assert.match(adapter, /founderosApiSettings/);
+  assert.match(adapter, /This address is saved on this device; your password is never saved here/);
+});
