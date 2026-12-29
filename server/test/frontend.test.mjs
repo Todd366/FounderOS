@@ -131,3 +131,13 @@ test("all navigation destinations resolve to an existing workspace page", () => 
   const pages = [...html.matchAll(/data-page="([^"]+)"/g)].map(match => match[1]);
   for (const page of new Set(pages)) assert.match(html, new RegExp(`id="${page}"`));
 });
+
+
+test("mobile navigation keeps visible icons and accessible names at narrow widths", () => {
+  for (const page of ["dashboard","businesses","team","audit","clients","projects","invoices","expenses","finance","tax","personal","tasks","calendar","documents","reports","settings"]) {
+    assert.match(html, new RegExp(`data-page="${page}"[^>]*aria-label=`));
+  }
+  assert.match(html, /nav button span:not\(\.nav-icon\)/);
+  assert.match(html, /nav button \.nav-icon\{display:inline-block\}/);
+  assert.match(html, /flex-wrap:wrap/);
+});
