@@ -141,3 +141,17 @@ test("mobile navigation keeps visible icons and accessible names at narrow width
   assert.match(html, /nav button \.nav-icon\{display:inline-block\}/);
   assert.match(html, /flex-wrap:wrap/);
 });
+
+
+test("sign-in connection settings provide a non-authenticated readiness check", () => {
+  assert.match(adapter, /founderosTestConnection/);
+  assert.match(adapter, /\/health\/ready/);
+  assert.match(adapter, /Connected and ready/);
+  assert.match(adapter, /credentials:"omit"/);
+});
+
+test("registration explains its password rule without imposing it on sign-in", () => {
+  assert.match(adapter, /founderosPasswordHint/);
+  assert.match(adapter, /Use at least 12 characters for a new account/);
+  assert.match(adapter, /minLength = reg \? 12 : 1/);
+});
