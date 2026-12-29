@@ -192,3 +192,11 @@ test("invoice list exposes controlled void action only for eligible unpaid invoi
 test("voided invoices are excluded from outstanding receivables", () => {
   assert.match(adapter, /inv\.filter\(x=>!\["Paid","Void"\]\.includes\(x\.status\)\)/);
 });
+
+ 
+test("Team and Access renders role controls through safe delegated actions", () => {
+  assert.match(adapter, /data-member-role-user/);
+  assert.match(adapter, /window\.updateTeamMemberRole/);
+  assert.match(adapter, /Only the business owner can grant administrator access/);
+  assert.match(adapter, /membership\.role_changed/);
+});
