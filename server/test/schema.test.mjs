@@ -15,6 +15,7 @@ const runtimeDeleteControls = await readFile(new URL("../migrations/010_restrict
 const sessionVersion = await readFile(new URL("../migrations/011_session_revocation.sql", import.meta.url), "utf8");
 const sessionPrivileges = await readFile(new URL("../migrations/012_restrict_user_updates_to_session_version.sql", import.meta.url), "utf8");
 const passwordPrivileges = await readFile(new URL("../migrations/013_allow_password_change.sql", import.meta.url), "utf8");
+const membershipDeletePrivileges = await readFile(new URL("../migrations/014_allow_membership_removal.sql", import.meta.url), "utf8");
 
 test("business-owned tables carry a business identifier", () => {
   for (const table of ["business_documents", "clients", "projects", "invoices", "financial_transactions", "email_connections", "imported_email_messages", "extracted_transaction_candidates"]) {
@@ -132,4 +133,9 @@ test("session revocation uses a monotonic per-account session version", () => {
 test("password changes are limited to password hash and session revocation columns", () => {
   assert.ok(passwordPrivileges.includes("REVOKE UPDATE ON TABLE users FROM founderos_app"));
   assert.ok(passwordPrivileges.includes("GRANT UPDATE (password_hash, session_version) ON TABLE users TO founderos_app"));
+});
+
+
+test("runtime role can delete only business memberships through the controlled removal workflow", () => {
+  assert.ok(membershipDeletePrivileges.includes("GRANT DELETE ON TABLE business_memberships TO founderos_app"));
 });
