@@ -179,3 +179,11 @@ test("multi-business workspace synchronization uses bounded parallel batches", (
   assert.match(adapter, /for \(let offset=0; offset<businesses\.length; offset\+=3\)/);
   assert.match(adapter, /businesses\.slice\(offset,offset\+3\)\.map\(async b =>/);
 });
+
+ 
+test("invoice list exposes controlled void action only for eligible unpaid invoices", () => {
+  assert.match(adapter, /voidInvoice/);
+  assert.match(adapter, /\["Pending","Overdue"\]\.includes\(x\.status\)/);
+  assert.match(adapter, /\["Paid","Void"\]\.includes\(x\.status\)/);
+  assert.match(html, /\.status\.void/);
+});
