@@ -220,6 +220,10 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.equal(protectedOwnerRole.status, 409, "business owner role cannot be changed");
   const roleAudit = await request("/api/businesses/" + businessId + "/audit-events", "GET", ownerToken);
   assert.ok(roleAudit.body.events.some(x => x.event_type === "membership.role_changed" && x.entity_id === second.body.user.id));
+  assert.equal((await request("/api/businesses/" + businessId + "/members/" + second.body.user.id, "PATCH", ownerToken, { role: "operator" })).status, 200);
+  const memberEvent = await request("/api/events", "POST", otherToken, { businessId, title: "Member planning block", category: "Operations", day: "Wednesday", start: "09:00", end: "10:00" });
+  assert.equal(memberEvent.status, 201);
+
   assert.equal((await request("/api/businesses/" + businessId + "/members/" + second.body.user.id, "PATCH", ownerToken, { role: "viewer" })).status, 200, "owner can restore viewer access after role testing");
 
   const foreignProject = await request(`/api/businesses/${businessId}/projects`, "POST", ownerToken, {
@@ -469,6 +473,9 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   const rosterAfterRemoval = await request(`/api/businesses/${businessId}/members`, "GET", ownerToken);
   assert.equal(rosterAfterRemoval.body.members.some(x => x.user_id === second.body.user.id), false);
   assert.equal((await request(`/api/businesses/${businessId}/invoices`, "GET", otherToken)).status, 404, "removed member immediately loses access to the business");
+  const eventsAfterRemoval = await request("/api/events", "GET", otherToken);
+  assert.equal(eventsAfterRemoval.body.events.some(x => x.id === memberEvent.body.event.id), false, "revoked member cannot view business events");
+  assert.equal((await request("/api/events/" + memberEvent.body.event.id, "DELETE", otherToken)).status, 404, "revoked member cannot delete business events");
   const removalAudit = await request(`/api/businesses/${businessId}/audit-events`, "GET", ownerToken);
   assert.ok(removalAudit.body.events.some(x => x.event_type === "membership.removed" && x.entity_id === second.body.user.id));
   const reInvitation = await request("/api/businesses/" + businessId + "/invitations", "POST", ownerToken, { email: second.body.user.email, role: "viewer" });
@@ -476,6 +483,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   const reAccepted = await request("/api/invitations/accept", "POST", otherToken, { token: reInvitation.body.inviteToken });
   assert.equal(reAccepted.status, 200, "accepting a new invitation reactivates the membership");
   assert.equal((await request("/api/businesses/" + businessId + "/invoices", "GET", otherToken)).status, 200);
+  const eventsAfterReactivation = await request("/api/events", "GET", otherToken);
+  assert.ok(eventsAfterReactivation.body.events.some(x => x.id === memberEvent.body.event.id), "reactivated member can view business events again");
 
   const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   try {
