@@ -268,6 +268,10 @@ test("tenant-scoped business operations, transaction review and invoice settleme
     dueDate: "2027-01-31",
   });
   assert.equal(businessTask.status, 201);
+  const taskDetailsUpdate = await request(`/api/tasks/${businessTask.body.task.id}`, "PATCH", ownerToken, { title: "Updated business task", category: "Delivery", priority: "Urgent", dueDate: "2027-01-15" });
+  assert.equal(taskDetailsUpdate.status, 200);
+  assert.equal(taskDetailsUpdate.body.task.title, "Updated business task");
+  assert.equal(taskDetailsUpdate.body.task.priority, "Urgent");
   const taskDone = await request(`/api/tasks/${businessTask.body.task.id}`, "PATCH", ownerToken, { isDone: true });
   assert.equal(taskDone.status, 200);
   assert.equal(taskDone.body.task.is_done, true);
