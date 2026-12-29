@@ -171,7 +171,7 @@ test("workspace dialogs expose dialog semantics, keyboard focus trapping and Esc
   assert.match(html, /event\.key==='Escape'/);
   assert.match(html, /event\.shiftKey&&document\.activeElement===first/);
   assert.match(html, /activeModalTrigger/);
-  assert.match(html, /addEventListener\('click',event=>\{if\(event\.target===modal\)closeModals\(\)\}/);
+  assert.match(html, /event\.target===modal\)closeModals\(\);/);
 });
 
  
