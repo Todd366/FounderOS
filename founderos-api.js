@@ -3,7 +3,7 @@
   const API_KEY = "founderos_api_base_v1", TOKEN_KEY = "founderos_session_v1", LOCAL_DOCS_KEY = "founderos_local_documents_v1";
   const $ = (s, r = document) => r.querySelector(s);
   let token = sessionStorage.getItem(TOKEN_KEY) || "", busy = false;
-  const base = () => (localStorage.getItem(API_KEY) || "").replace(/\/+$/, "");
+  const base = () => (localStorage.getItem(API_KEY) || ((location.hostname === "localhost" || location.hostname === "127.0.0.1") ? "http://localhost:4000" : "")).replace(/\/+$/, "");
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function notifyStatus(text, tone) {
     const el = $("#founderosConnectionStatus");
