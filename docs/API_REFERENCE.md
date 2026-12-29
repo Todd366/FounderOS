@@ -90,6 +90,7 @@ Only business members can read that business. Resource identifiers are always pa
   - Evidence must be a verified income transaction from the same business, in the same currency, for the exact payment amount.
   - Each evidence transaction can be allocated to only one payment.
   - Payments cannot exceed the remaining invoice balance; invoice status becomes partially_paid or paid based on recorded payments.
+- POST /api/businesses/{businessId}/invoices/{invoiceId}/void — void an unpaid issued or overdue invoice with a required 5-500 character reason and append-only audit event. Paid or partially paid invoices cannot be voided; a reviewed credit-note workflow is required.
 
 ### Financial transactions and review
 
