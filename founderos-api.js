@@ -204,7 +204,7 @@
       const r=await Promise.all([api("/api/businesses/"+id+"/clients"),api("/api/businesses/"+id+"/projects"),api("/api/businesses/"+id+"/invoices"),api("/api/businesses/"+id+"/transactions"),api("/api/businesses/"+id+"/documents"),api("/api/businesses/"+id+"/document-requirements"),api("/api/businesses/"+id+"/audit-events?limit=100").catch(()=>({events:[]})),api("/api/businesses/"+id+"/members").catch(()=>({members:[]})),api("/api/businesses/"+id+"/invitations").catch(()=>({invitations:[]}))]);
       (r[0].clients||[]).forEach(x=>clients.push({id:x.id,businessId:b.id,name:x.name,contact:x.contact_label||x.email||x.phone||"",project:x.relationship||""}));
       (r[1].projects||[]).forEach(x=>projects.push({id:x.id,businessId:b.id,name:x.name,client:x.client_label||x.client_name||"",deadline:x.due_date?String(x.due_date).slice(0,10):"",status:({planning:"Planning",active:"Active",on_hold:"On Hold",completed:"Completed",cancelled:"Cancelled"})[x.status]||x.status}));
-      (r[2].invoices||[]).forEach(x=>{const paid=num(x.paid_amount,0),sub=num(x.subtotal,0),tax=num(x.tax_amount,0),subText=String(x.subtotal||"0.00"),taxText=String(x.tax_amount||"0.00"),paidText=String(x.paid_amount||"0.00"),remaining=decimalOfCents(centsOf(subText)+centsOf(taxText)-centsOf(paidText));invoices.push({id:x.id,businessId:b.id,number:x.invoice_number,client:x.client_name||"Client",amount:sub,taxAmount:tax,totalAmount:sub+tax,paidAmount:paid,amountDecimal:subText,taxAmountDecimal:taxText,paidAmountDecimal:paidText,remainingAmount:remaining,currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),status:x.status==="paid"?"Paid":x.status==="overdue"?"Overdue":x.status==="partially_paid"?"Partially Paid":"Pending",vat:x.vat_applicable?"yes":"no",description:x.description||"",evidenceTransactionIds:x.evidence_transaction_ids||[]});});
+      (r[2].invoices||[]).forEach(x=>{const paid=num(x.paid_amount,0),sub=num(x.subtotal,0),tax=num(x.tax_amount,0),subText=String(x.subtotal||"0.00"),taxText=String(x.tax_amount||"0.00"),paidText=String(x.paid_amount||"0.00"),remaining=decimalOfCents(centsOf(subText)+centsOf(taxText)-centsOf(paidText));invoices.push({id:x.id,businessId:b.id,number:x.invoice_number,client:x.client_name||"Client",amount:sub,taxAmount:tax,totalAmount:sub+tax,paidAmount:paid,amountDecimal:subText,taxAmountDecimal:taxText,paidAmountDecimal:paidText,remainingAmount:remaining,currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),status:x.status==="paid"?"Paid":x.status==="void"?"Void":x.status==="overdue"?"Overdue":x.status==="partially_paid"?"Partially Paid":"Pending",vat:x.vat_applicable?"yes":"no",description:x.description||"",evidenceTransactionIds:x.evidence_transaction_ids||[]});});
       (r[3].transactions||[]).forEach(x=>{const item={id:x.id,businessId:b.id,description:x.description,category:x.category||"Other",amount:num(x.amount),amountDecimal:String(x.amount),currency:x.currency,date:String(x.occurred_on).slice(0,10),vat:x.vat_included?"yes":"no",type:x.transaction_type==="owner_drawing"?"Owner Drawing":"Business Expense",verificationStatus:x.review_status,transactionType:x.transaction_type};if(x.transaction_type==="income")income.push(item);if(["expense","owner_drawing"].includes(x.transaction_type))expenses.push(item);});
       (r[4].documents||[]).forEach(x=>documents.push({
         id:x.id,businessId:b.id,name:x.name,category:x.category,type:x.document_type,
@@ -369,9 +369,22 @@
     $("#invoicesTable").innerHTML=list.map(x=>{
       const total=x.totalAmount??x.amount;
       const canSettle=["owner","admin","finance"].includes(db.businesses.find(b=>b.id===x.businessId)?.role);
-      const settle=x.status!=="Paid"&&canSettle?" <button class=\"btn small\" onclick=\"markPaid('"+x.id+"')\">Record payment</button>":"";
-      return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.number)+"</td><td>"+esc(x.client)+"</td><td>"+window.money(window.convert(total,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+window.statusHTML(x.status)+"</td><td><button class=\"btn secondary small\" onclick=\"printInvoice('"+x.id+"')\">Print</button>"+settle+"</td></tr>";
+      const settle=!["Paid","Void"].includes(x.status)&&canSettle?" <button class="btn small" onclick="markPaid('"+x.id+"')">Record payment</button>":"";
+      const voidAction=["Pending","Overdue"].includes(x.status)&&canSettle?" <button class="btn danger small" onclick="voidInvoice('"+x.id+"')">Void</button>":"";
+      return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.number)+"</td><td>"+esc(x.client)+"</td><td>"+window.money(window.convert(total,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+window.statusHTML(x.status)+"</td><td><button class=\"btn secondary small\" onclick=\"printInvoice('"+x.id+"')\">Print</button>"+settle+voidAction+"</td></tr>";
     }).join("")||window.emptyRow(7);
+  };
+  window.voidInvoice=async function(id){
+    const invoice=db.invoices.find(x=>x.id===id);if(!invoice)return;
+    const role=db.businesses.find(b=>b.id===invoice.businessId)?.role;
+    if(!["owner","admin","finance"].includes(role))return notify("Your business role cannot void invoices.");
+    if(!["Pending","Overdue"].includes(invoice.status))return notify("Only unpaid issued or overdue invoices can be voided.");
+    const reason=prompt("Enter the reason for voiding invoice "+invoice.number+" (at least 5 characters):");
+    if(reason===null)return;
+    if(reason.trim().length<5)return notify("A meaningful void reason is required.");
+    if(!confirm("Void invoice "+invoice.number+"? This action is recorded in the audit trail and cannot be undone."))return;
+    try{await api("/api/businesses/"+encodeURIComponent(invoice.businessId)+"/invoices/"+encodeURIComponent(id)+"/void",{method:"POST",body:{reason:reason.trim()}});await loadWorkspace();notify("Invoice voided and audit-recorded.");}
+    catch(error){notify(error.message);}
   };
   window.markPaid=async function(id){
     const inv=db.invoices.find(x=>x.id===id);if(!inv)return;
