@@ -50,6 +50,7 @@ const registerSchema = z.object({
   displayName: z.string().trim().min(1).max(120),
 });
 const loginSchema = z.object({ email: z.string().email().max(254).transform(v => v.trim().toLowerCase()), password: z.string().min(1).max(128) });
+const passwordChangeSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(12).max(128) });
 const businessSchema = z.object({
   name: z.string().trim().min(2).max(180),
   legalName: z.string().trim().max(180).optional(),
@@ -273,6 +274,20 @@ app.post("/api/auth/login", rateLimit({ windowMs: 60_000, limit: 10 }), asyncRou
     return res.status(401).json({ error: "Email or password is incorrect" });
   }
   return res.json({ user: { id: user.id, email: user.email, display_name: user.display_name }, token: issueToken(user.id, user.session_version) });
+}));
+
+app.post("/api/auth/password", requireAuth, rateLimit({ windowMs: 60_000, limit: 5 }), asyncRoute(async (req, res) => {
+  const parsed = passwordChangeSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "New password must contain between 12 and 128 characters." });
+  if (parsed.data.currentPassword === parsed.data.newPassword) return res.status(400).json({ error: "Choose a new password different from your current password." });
+  const current = await pool.query("SELECT password_hash FROM users WHERE id=$1 AND disabled_at IS NULL", [req.userId]);
+  if (!current.rowCount || !(await bcrypt.compare(parsed.data.currentPassword, current.rows[0].password_hash))) {
+    return res.status(401).json({ error: "Current password is incorrect." });
+  }
+  const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
+  const updated = await pool.query("UPDATE users SET password_hash=$1,session_version=session_version+1 WHERE id=$2 AND disabled_at IS NULL RETURNING id", [passwordHash, req.userId]);
+  if (!updated.rowCount) return res.status(401).json({ error: "Account unavailable." });
+  return res.status(204).end();
 }));
 
 app.get("/api/auth/me", requireAuth, asyncRoute(async (req, res) => {
