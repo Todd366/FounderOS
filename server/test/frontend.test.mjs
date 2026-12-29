@@ -155,3 +155,12 @@ test("registration explains its password rule without imposing it on sign-in", (
   assert.match(adapter, /Use at least 12 characters for a new account/);
   assert.match(adapter, /minLength = reg \? 12 : 1/);
 });
+
+
+test("account security form performs authenticated password changes and signs out after success", () => {
+  assert.match(html, /id="passwordChangeForm"/);
+  assert.match(adapter, /\/api\/auth\/password/);
+  assert.match(adapter, /newPassword !== confirmation/);
+  assert.match(adapter, /Password changed\. Sign in again with your new password/);
+  assert.match(adapter, /signOut\("Your password was changed/);
+});
