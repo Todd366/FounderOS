@@ -97,6 +97,7 @@ The API and database ports are bound to localhost in the development compose con
 | GET | `/api/businesses/:businessId/invoices` | List business invoices |
 | POST | `/api/businesses/:businessId/invoices` | Issue an invoice (owner/admin/finance) |
 | POST | `/api/businesses/:businessId/invoices/:invoiceId/payments` | Record a matching-currency payment; prevent overpayment |
+| POST | `/api/businesses/:businessId/invoices/:invoiceId/void` | Void an unpaid issued/overdue invoice with a reason and audit event |
 | GET | `/api/businesses/:businessId/transactions` | List transactions for a member business |
 | POST | `/api/businesses/:businessId/transactions` | Record a finance-role transaction with audit event |
 | PATCH | `/api/businesses/:businessId/transactions/:transactionId/review` | Verify or reject a pending transaction with an audit event |
