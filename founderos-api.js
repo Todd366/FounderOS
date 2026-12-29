@@ -243,6 +243,18 @@
     notifyStatus("Connected · "+businesses.length+" business workspace(s)","success");
   }
   window.loadWorkspace=loadWorkspace;
+  window.editClient=function(id){
+    const item=db.clients.find(x=>x.id===id);if(!item)return;
+    window.showModal("clientModal");
+    const form=$("#clientForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.contact.value=item.contact||"";form.elements.project.value=item.project||"";
+    $("#clientModalTitle").textContent="Edit Client";
+  };
+  window.editProject=function(id){
+    const item=db.projects.find(x=>x.id===id);if(!item)return;
+    window.showModal("projectModal");
+    const form=$("#projectForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.client.value=item.client||"";form.elements.deadline.value=item.deadline||"";form.elements.status.value=item.status||"Planning";
+    $("#projectModalTitle").textContent="Edit Project";
+  };
   function values(form){return Object.fromEntries(new FormData(form).entries());}
   function businessPayload(x){return {name:x.name.trim(),legalName:x.name,registrationNumber:x.registration||"",currency:x.currency||"BWP",countryCode:"BW",status:(x.status||"Active").toLowerCase(),businessType:x.type||"Other",legalStructure:x.legal||"Other",email:x.email||"",phone:x.phone||"",vatRegistered:x.vatRegistered==="yes",vatRate:num(x.vatRate,14),incomeTaxRate:num(x.taxRate,10)};}
   function contactPayload(v){const t=(v||"").trim();return {email:t.includes("@")?t:undefined,phone:t&&!t.includes("@")?t:undefined,contactLabel:t};}
@@ -306,8 +318,8 @@
     const x=values(form);
     if(form.id==="documentForm"){await saveDocumentForm(form);return;}
     if(form.id==="businessForm"){const body=businessPayload(x);await api(x.id?"/api/businesses/"+encodeURIComponent(x.id):"/api/businesses",{method:x.id?"PATCH":"POST",body});}
-    else if(form.id==="clientForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/clients",{method:"POST",body:{name:x.name,...contactPayload(x.contact),relationship:x.project||""}});}
-    else if(form.id==="projectForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/projects",{method:"POST",body:{name:x.name,clientLabel:x.client||"",status:({"Planning":"planning","Active":"active","On Hold":"on_hold","Completed":"completed"})[x.status]||"planning",dueDate:x.deadline||undefined}});}
+    else if(form.id==="clientForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/clients"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,...contactPayload(x.contact),relationship:x.project||""}});}
+    else if(form.id==="projectForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/projects"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,clientLabel:x.client||"",status:({"Planning":"planning","Active":"active","On Hold":"on_hold","Completed":"completed"})[x.status]||"planning",dueDate:x.deadline||undefined}});}
     else if(form.id==="invoiceForm"){
       const b=db.businesses.find(v=>v.id===x.businessId),amount=normalizedAmount(x.amount);
       const vat=x.vat==="yes"&&b&&b.vatRegistered==="yes",tax=vat?taxForAmount(amount,b.vatRate):"0.00";
