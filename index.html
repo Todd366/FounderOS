@@ -902,6 +902,7 @@ th{font-size:10px;color:var(--muted)}
 <div class="modal-box" tabindex="-1">
 <div class="modal-head"><h3>Schedule Time Block</h3><button class="close" onclick="closeModals()">×</button></div>
 <form id="eventForm">
+<input type="hidden" name="id">
 <div class="field"><label>Activity</label><input name="title" required></div>
 <div class="field"><label>Category</label><select name="category"><option>Business</option><option>Personal</option><option>Study</option><option>Family</option><option>Faith</option><option>Rest</option></select></div>
 <div class="field"><label>Business (optional)</label><select name="businessId" class="business-options"><option value="">No specific business</option></select></div>
@@ -1544,6 +1545,7 @@ function showModal(id,workspace){
  const form=document.querySelector('#'+id+' form');
  if(form)form.reset();
  if(id==='businessModal')document.getElementById('businessModalTitle').textContent='Register New Business';
+ if(id==='eventModal'){document.getElementById('eventModalTitle').textContent='Add Time Block';document.getElementById('eventForm').elements.businessId.disabled=false;}
  if(id==='taskModal')document.getElementById('taskModalTitle').textContent='Add Task';
  if(id==='clientModal')document.getElementById('clientModalTitle').textContent='Add Client';
  if(id==='projectModal')document.getElementById('projectModalTitle').textContent='Create Project';
