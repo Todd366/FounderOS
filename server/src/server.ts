@@ -144,6 +144,7 @@ const eventSchema = z.object({
   start: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   end: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
 }).refine(value => value.end > value.start, { path: ["end"], message: "End time must be after start time" });
+const eventUpdateSchema = eventSchema.omit({ businessId: true });
 const preferencesSchema = z.object({
   founderName: z.string().trim().max(120).optional(),
   defaultCurrency: z.enum(["BWP","USD"]).optional(),
@@ -1274,7 +1275,7 @@ app.delete("/api/tasks/:taskId", requireAuth, asyncRoute(async (req,res)=>{
 
 app.get("/api/events", requireAuth, asyncRoute(async (req,res)=>{
   const result=await pool.query(
-    `SELECT e.id,e.business_id,e.title,e.category,e.day_name,e.starts_at,e.ends_at,e.created_at
+    `SELECT e.id,e.business_id,e.owner_user_id,e.title,e.category,e.day_name,e.starts_at,e.ends_at,e.created_at
      FROM founder_events e
      WHERE e.owner_user_id=$1 OR (e.business_id IS NOT NULL AND EXISTS(
        SELECT 1 FROM business_memberships m WHERE m.business_id=e.business_id AND m.user_id=$1 AND m.revoked_at IS NULL))
@@ -1296,6 +1297,27 @@ app.post("/api/events", requireAuth, asyncRoute(async (req,res)=>{
     [req.userId,parsed.data.businessId??null,parsed.data.title,parsed.data.category,parsed.data.day,parsed.data.start,parsed.data.end],
   );
   return res.status(201).json({event:result.rows[0]});
+}));
+
+app.patch("/api/events/:eventId", requireAuth, asyncRoute(async (req,res)=>{
+  const eventId=z.string().uuid().safeParse(req.params.eventId);
+  const parsed=eventUpdateSchema.safeParse(req.body);
+  if(!eventId.success)return res.status(400).json({error:"Invalid event identifier"});
+  if(!parsed.success)return res.status(400).json({error:"Invalid calendar event",issues:parsed.error.flatten()});
+  const updated=await withTransaction(async client=>{
+    const current=await client.query("SELECT id,business_id,owner_user_id FROM founder_events WHERE id=$1 FOR UPDATE",[eventId.data]);
+    if(!current.rowCount||current.rows[0].owner_user_id!==req.userId)return null;
+    const businessId=current.rows[0].business_id;
+    if(businessId){
+      const role=await membershipRole(client,req.userId!,businessId);
+      if(!role||!["owner","admin","operator"].includes(role))return null;
+    }
+    const result=await client.query("UPDATE founder_events SET title=$1,category=$2,day_name=$3,starts_at=$4,ends_at=$5,updated_at=now() WHERE id=$6 RETURNING id,business_id,owner_user_id,title,category,day_name,starts_at,ends_at,created_at,updated_at",[parsed.data.title,parsed.data.category,parsed.data.day,parsed.data.start,parsed.data.end,eventId.data]);
+    if(businessId)await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'event.updated','founder_event',$3,$4)",[businessId,req.userId,eventId.data,JSON.stringify(parsed.data)]);
+    return result.rows[0];
+  });
+  if(!updated)return res.status(404).json({error:"Event not found"});
+  return res.json({event:updated});
 }));
 
 app.delete("/api/events/:eventId", requireAuth, asyncRoute(async (req,res)=>{
