@@ -115,3 +115,8 @@ test("sign-in exposes accessible password visibility and keeps server settings o
   assert.match(adapter, /founderosApiSettings/);
   assert.match(adapter, /This address is saved on this device; your password is never saved here/);
 });
+
+
+test("local development sign-in defaults to the documented local API without guessing hosted endpoints", () => {
+  assert.match(adapter, /location\.hostname === "localhost" \|\| location\.hostname === "127\.0\.0\.1"\) \? "http:\/\/localhost:4000" : ""/);
+});
