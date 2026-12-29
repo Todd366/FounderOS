@@ -857,7 +857,7 @@ app.patch("/api/businesses/:businessId/clients/:clientId", requireAuth, asyncRou
     const role = await membershipRole(client, req.userId!, businessId.data);
     if (!role || !["owner", "admin", "operator"].includes(role)) return null;
     const result = await client.query(
-      "UPDATE clients SET name=$1,email=$2,phone=$3,contact_label=$4,relationship=$5,updated_at=now() WHERE id=$6 AND business_id=$7 RETURNING id,name,email,phone,contact_label,relationship,created_at,updated_at",
+      "UPDATE clients SET name=$1,email=$2,phone=$3,contact_label=$4,relationship=$5 WHERE id=$6 AND business_id=$7 RETURNING id,name,email,phone,contact_label,relationship,created_at",
       [parsed.data.name, parsed.data.email ?? null, parsed.data.phone ?? null, parsed.data.contactLabel || null, parsed.data.relationship || null, clientId.data, businessId.data],
     );
     if (!result.rowCount) return null;
@@ -897,7 +897,7 @@ app.patch("/api/businesses/:businessId/projects/:projectId", requireAuth, asyncR
     const role = await membershipRole(client, req.userId!, businessId.data);
     if (!role || !["owner", "admin", "operator"].includes(role)) return null;
     const result = await client.query(
-      "UPDATE projects SET name=$1,status=$2,due_date=$3,client_label=$4,updated_at=now() WHERE id=$5 AND business_id=$6 RETURNING id,name,status,due_date,client_label,created_at,updated_at",
+      "UPDATE projects SET name=$1,status=$2,due_date=$3,client_label=$4 WHERE id=$5 AND business_id=$6 RETURNING id,name,status,due_date,client_label,created_at",
       [parsed.data.name, parsed.data.status, parsed.data.dueDate ?? null, parsed.data.clientLabel ?? null, projectId.data, businessId.data],
     );
     if (!result.rowCount) return null;
