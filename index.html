@@ -728,7 +728,7 @@ th{font-size:10px;color:var(--muted)}
 
 <!-- ADD BUSINESS -->
 <div class="modal" id="businessModal">
-<div class="modal-box">
+<div class="modal-box" tabindex="-1">
 <div class="modal-head"><h3 id="businessModalTitle">Register New Business</h3><button class="close" onclick="closeModals()">×</button></div>
 <form id="businessForm">
 <input type="hidden" name="id">
@@ -774,7 +774,7 @@ th{font-size:10px;color:var(--muted)}
 
 <!-- DOCUMENT UPLOAD / METADATA -->
 <div class="modal" id="documentModal">
- <div class="modal-box">
+ <div class="modal-box" tabindex="-1">
   <div class="modal-head"><h3>Register Business Document</h3><button class="close" onclick="closeModals()">×</button></div>
   <form id="documentForm">
    <input type="hidden" name="id">
@@ -806,7 +806,7 @@ th{font-size:10px;color:var(--muted)}
 <input type="file" id="documentVersionInput" class="hidden" onchange="addDocumentVersion(this)">
 <!-- CLIENT -->
 <div class="modal" id="clientModal">
-<div class="modal-box">
+<div class="modal-box" tabindex="-1">
 <div class="modal-head"><h3>Add Client</h3><button class="close" onclick="closeModals()">×</button></div>
 <form id="clientForm">
 <div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
@@ -820,7 +820,7 @@ th{font-size:10px;color:var(--muted)}
 
 <!-- PROJECT -->
 <div class="modal" id="projectModal">
-<div class="modal-box">
+<div class="modal-box" tabindex="-1">
 <div class="modal-head"><h3>Create Project</h3><button class="close" onclick="closeModals()">×</button></div>
 <form id="projectForm">
 <div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
@@ -837,7 +837,7 @@ th{font-size:10px;color:var(--muted)}
 
 <!-- INVOICE -->
 <div class="modal" id="invoiceModal">
-<div class="modal-box">
+<div class="modal-box" tabindex="-1">
 <div class="modal-head"><h3>Create Invoice</h3><button class="close" onclick="closeModals()">×</button></div>
 <form id="invoiceForm">
 <div class="form-grid">
@@ -858,7 +858,7 @@ th{font-size:10px;color:var(--muted)}
 
 <!-- EXPENSE -->
 <div class="modal" id="expenseModal">
-<div class="modal-box">
+<div class="modal-box" tabindex="-1">
 <div class="modal-head"><h3>Record Transaction</h3><button class="close" onclick="closeModals()">×</button></div>
 <form id="expenseForm">
 <div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
@@ -878,7 +878,7 @@ th{font-size:10px;color:var(--muted)}
 
 <!-- TASK -->
 <div class="modal" id="taskModal">
-<div class="modal-box">
+<div class="modal-box" tabindex="-1">
 <div class="modal-head"><h3>Add Task</h3><button class="close" onclick="closeModals()">×</button></div>
 <form id="taskForm">
 <div class="field"><label>Task</label><input name="title" required></div>
@@ -896,7 +896,7 @@ th{font-size:10px;color:var(--muted)}
 
 <!-- EVENT -->
 <div class="modal" id="eventModal">
-<div class="modal-box">
+<div class="modal-box" tabindex="-1">
 <div class="modal-head"><h3>Schedule Time Block</h3><button class="close" onclick="closeModals()">×</button></div>
 <form id="eventForm">
 <div class="field"><label>Activity</label><input name="title" required></div>
@@ -1527,8 +1527,10 @@ function navigate(page){
 document.querySelectorAll('.nav button').forEach(b=>{
  b.addEventListener('click',()=>navigate(b.dataset.page));
 });
+let activeModalTrigger=null;
 function showModal(id,workspace){
  closeModals();
+ activeModalTrigger=document.activeElement;
  renderBusinessOptions();
  const form=document.querySelector('#'+id+' form');
  if(form)form.reset();
@@ -1546,11 +1548,29 @@ function showModal(id,workspace){
  if(id==='expenseModal'){
   document.querySelector('#expenseModal input[name=date]').value=new Date().toISOString().slice(0,10);
  }
- document.getElementById(id).classList.add('open');
+ const modal=document.getElementById(id),heading=modal.querySelector('.modal-head h3');
+ modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
+ if(heading){if(!heading.id)heading.id=id+'Title';modal.setAttribute('aria-labelledby',heading.id);}
+ modal.classList.add('open');
+ const first=modal.querySelector('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])');
+ (first||modal.querySelector('.modal-box')).focus();
 }
 function closeModals(){
- document.querySelectorAll('.modal').forEach(x=>x.classList.remove('open'));
+ document.querySelectorAll('.modal.open').forEach(x=>x.classList.remove('open'));
+ if(activeModalTrigger&&typeof activeModalTrigger.focus==='function')activeModalTrigger.focus();
+ activeModalTrigger=null;
 }
+document.addEventListener('keydown',event=>{
+ const modal=document.querySelector('.modal.open');if(!modal)return;
+ if(event.key==='Escape'){event.preventDefault();closeModals();return;}
+ if(event.key!=='Tab')return;
+ const items=[...modal.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(x=>x.offsetParent!==null);
+ if(!items.length){event.preventDefault();modal.querySelector('.modal-box').focus();return;}
+ const first=items[0],last=items[items.length-1];
+ if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+ else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+});
+document.querySelectorAll('.modal').forEach(modal=>modal.addEventListener('click',event=>{if(event.target===modal)closeModals();}));
 function toggleTaskBusiness(){
  const personal=document.getElementById('taskWorkspace').value==='personal';
  document.getElementById('taskBusinessField').classList.toggle('hidden',personal);
