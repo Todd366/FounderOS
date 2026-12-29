@@ -91,9 +91,11 @@ The API and database ports are bound to localhost in the development compose con
 | DELETE | `/api/businesses/:businessId/invitations/:invitationId` | Revoke an unaccepted invitation |
 | GET | `/api/businesses/:businessId/clients` | List business clients |
 | POST | `/api/businesses/:businessId/clients` | Create a client (owner/admin/operator) |
+| PATCH | `/api/businesses/:businessId/clients/:clientId` | Update a client (owner/admin/operator) |
 | DELETE | `/api/businesses/:businessId/clients/:clientId` | Delete an unreferenced client |
 | GET | `/api/businesses/:businessId/projects` | List business projects |
 | POST | `/api/businesses/:businessId/projects` | Create a project (owner/admin/operator) |
+| PATCH | `/api/businesses/:businessId/projects/:projectId` | Update a project (owner/admin/operator) |
 | DELETE | `/api/businesses/:businessId/projects/:projectId` | Delete a project with audit history |
 | GET | `/api/businesses/:businessId/invoices` | List business invoices |
 | POST | `/api/businesses/:businessId/invoices` | Issue an invoice (owner/admin/finance) |
