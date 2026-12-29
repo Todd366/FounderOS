@@ -137,5 +137,6 @@ test("password changes are limited to password hash and session revocation colum
 
 
 test("runtime role can delete only business memberships through the controlled removal workflow", () => {
-  assert.ok(membershipDeletePrivileges.includes("GRANT DELETE ON TABLE business_memberships TO founderos_app"));
+  assert.ok(membershipDeletePrivileges.includes("ADD COLUMN IF NOT EXISTS revoked_at timestamptz"));
+  assert.ok(!membershipDeletePrivileges.includes("GRANT DELETE"));
 });
