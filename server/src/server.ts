@@ -220,7 +220,7 @@ async function removeDocumentFile(storageKey: string) {
 }
 async function membershipRole(client: import("pg").PoolClient, userId: string, businessId: string) {
   const result = await client.query(
-    "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
+    "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL AND revoked_at IS NULL FOR SHARE",
     [userId, businessId],
   );
   return result.rows[0]?.role as string | undefined;
@@ -308,7 +308,7 @@ app.post("/api/auth/logout", requireAuth, asyncRoute(async (req, res) => {
 app.get("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
   const result = await pool.query(
     `SELECT b.id,b.name,b.legal_name,b.registration_number,b.currency,b.country_code,b.status,b.business_type,b.legal_structure,b.email,b.phone,b.vat_registered,b.vat_rate,b.income_tax_rate,m.role,m.created_at
-     FROM businesses b JOIN business_memberships m ON m.business_id=b.id
+     FROM businesses b JOIN business_memberships m ON m.business_id=b.id AND m.revoked_at IS NULL
      WHERE m.user_id=$1 ORDER BY b.created_at DESC`,
     [req.userId],
   );
@@ -347,7 +347,7 @@ app.get("/api/businesses/:businessId/members", requireAuth, asyncRoute(async (re
     if (!role || !["owner", "admin"].includes(role)) return null;
     const result = await client.query(
       `SELECT u.id AS user_id,u.email,u.display_name,m.role,m.created_at AS joined_at
-       FROM business_memberships m JOIN users u ON u.id=m.user_id
+       FROM business_memberships m JOIN users u ON u.id=m.user_id WHERE m.revoked_at IS NULL
        WHERE m.business_id=$1 ORDER BY m.created_at`,
       [businessId.data],
     );
@@ -367,7 +367,7 @@ app.patch("/api/businesses/:businessId/members/:memberId", requireAuth, asyncRou
     const actorRole = await membershipRole(client, req.userId!, businessId.data);
     if (!actorRole || !["owner", "admin"].includes(actorRole)) return "not_allowed" as const;
     if (parsed.data.role === "admin" && actorRole !== "owner") return "not_allowed" as const;
-    const current = await client.query("SELECT role FROM business_memberships WHERE business_id=$1 AND user_id=$2 FOR UPDATE", [businessId.data, memberId.data]);
+    const current = await client.query("SELECT role FROM business_memberships WHERE business_id=$1 AND user_id=$2 AND revoked_at IS NULL FOR UPDATE", [businessId.data, memberId.data]);
     if (!current.rowCount) return "not_found" as const;
     if (current.rows[0].role === "owner") return "owner_protected" as const;
     const updated = await client.query("UPDATE business_memberships SET role=$1 WHERE business_id=$2 AND user_id=$3 RETURNING role", [parsed.data.role, businessId.data, memberId.data]);
@@ -392,11 +392,11 @@ app.delete("/api/businesses/:businessId/members/:memberId", requireAuth, asyncRo
     const actorRole = await membershipRole(client, req.userId!, businessId.data);
     if (!actorRole || !["owner", "admin"].includes(actorRole)) return "not_allowed" as const;
     if (memberId.data === req.userId) return "self_removal" as const;
-    const target = await client.query("SELECT role FROM business_memberships WHERE business_id=$1 AND user_id=$2 FOR UPDATE", [businessId.data, memberId.data]);
+    const target = await client.query("SELECT role FROM business_memberships WHERE business_id=$1 AND user_id=$2 AND revoked_at IS NULL FOR UPDATE", [businessId.data, memberId.data]);
     if (!target.rowCount) return "not_found" as const;
     if (target.rows[0].role === "owner") return "owner_protected" as const;
     if (actorRole === "admin" && target.rows[0].role === "admin") return "admin_protected" as const;
-    const removed = await client.query("DELETE FROM business_memberships WHERE business_id=$1 AND user_id=$2 RETURNING user_id", [businessId.data, memberId.data]);
+    const removed = await client.query("UPDATE business_memberships SET revoked_at=now() WHERE business_id=$1 AND user_id=$2 AND revoked_at IS NULL RETURNING user_id", [businessId.data, memberId.data]);
     if (!removed.rowCount) return "not_found" as const;
     await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'membership.removed','business_membership',$3,$4)", [businessId.data, req.userId, memberId.data, JSON.stringify({ previous_role: target.rows[0].role, reason: parsed.data.reason })]);
     return "removed" as const;
@@ -443,7 +443,7 @@ app.post("/api/businesses/:businessId/invitations", requireAuth, asyncRoute(asyn
       [businessId.data, parsed.data.email],
     );
     const existingMember = await client.query(
-      "SELECT 1 FROM business_memberships m JOIN users u ON u.id=m.user_id WHERE m.business_id=$1 AND lower(u.email)=$2",
+      "SELECT 1 FROM business_memberships m JOIN users u ON u.id=m.user_id WHERE m.revoked_at IS NULL WHERE m.business_id=$1 AND lower(u.email)=$2",
       [businessId.data, parsed.data.email],
     );
     if (existingMember.rowCount) return { kind: "already_member" as const };
@@ -492,12 +492,12 @@ app.post("/api/invitations/accept", requireAuth, asyncRoute(async (req, res) => 
     );
     if (active.rows[0].accepted_at || active.rows[0].revoked_at || new Date(active.rows[0].expires_at).getTime() <= Date.now()) return { kind: "expired" as const };
     const member = await client.query(
-      "SELECT 1 FROM business_memberships WHERE business_id=$1 AND user_id=$2",
+      "SELECT 1 FROM business_memberships WHERE business_id=$1 AND user_id=$2 AND revoked_at IS NULL",
       [item.business_id, req.userId],
     );
     if (member.rowCount) return { kind: "already_member" as const };
     await client.query(
-      "INSERT INTO business_memberships (business_id,user_id,role) VALUES ($1,$2,$3)",
+      "INSERT INTO business_memberships (business_id,user_id,role) VALUES ($1,$2,$3) ON CONFLICT (business_id,user_id) DO UPDATE SET role=EXCLUDED.role,revoked_at=NULL",
       [item.business_id, req.userId, item.role],
     );
     await client.query("UPDATE business_invitations SET accepted_at=now() WHERE id=$1", [item.id]);
@@ -762,7 +762,7 @@ app.get("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(asyn
   if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
   const transactions = await withTransaction(async client => {
     const membership = await client.query(
-      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
+      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL AND revoked_at IS NULL FOR SHARE",
       [req.userId, businessId.data],
     );
     if (!membership.rowCount) return null;
@@ -786,7 +786,7 @@ app.patch("/api/businesses/:businessId/transactions/:transactionId/review", requ
   if (!parsed.success) return res.status(400).json({ error: "Invalid review decision", issues: parsed.error.flatten() });
   const reviewed = await withTransaction(async client => {
     const membership = await client.query(
-      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
+      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL AND revoked_at IS NULL FOR SHARE",
       [req.userId, businessId.data],
     );
     if (!membership.rowCount || !["owner", "admin", "finance"].includes(membership.rows[0].role)) return { kind: "not_allowed" as const };
@@ -822,7 +822,7 @@ app.post("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(asy
   if (!parsed.success) return res.status(400).json({ error: "Invalid transaction details", issues: parsed.error.flatten() });
   const created = await withTransaction(async client => {
     const membership = await client.query(
-      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 FOR SHARE",
+      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL AND revoked_at IS NULL FOR SHARE",
       [req.userId, businessId.data],
     );
     if (!membership.rowCount || !["owner", "admin", "finance"].includes(membership.rows[0].role)) return null;
@@ -983,7 +983,7 @@ app.post("/api/businesses/:businessId/documents", requireAuth, express.raw({type
   if(!Buffer.isBuffer(req.body)||req.body.length===0)return res.status(400).json({error:"A non-empty document file is required"});
   if(req.body.length>config.DOCUMENT_MAX_FILE_BYTES)return res.status(413).json({error:"Document exceeds the configured upload limit"});
   if(!validDocumentBytes(req.body,parsed.data.mimeType))return res.status(415).json({error:"File content does not match an allowed document type"});
-  const allowed=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2",[req.userId,businessId.data]);
+  const allowed=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL",[req.userId,businessId.data]);
   if(!allowed.rowCount||!["owner","admin","operator"].includes(allowed.rows[0].role))return res.status(404).json({error:"Business not found"});
   const scanStatus=config.DOCUMENT_SCAN_REQUIRED?await scanDocumentBytes(req.body,config.CLAMAV_HOST,config.CLAMAV_PORT):"not_scanned";
   const documentId=randomUUID(),versionId=randomUUID(),storageKey=businessId.data+"/"+randomUUID();
@@ -1076,7 +1076,7 @@ app.post("/api/businesses/:businessId/documents/:documentId/versions", requireAu
   if(!Buffer.isBuffer(req.body)||req.body.length===0)return res.status(400).json({error:"A non-empty document file is required"});
   if(req.body.length>config.DOCUMENT_MAX_FILE_BYTES)return res.status(413).json({error:"Document exceeds the configured upload limit"});
   if(!validDocumentBytes(req.body,parsed.data.mimeType))return res.status(415).json({error:"File content does not match an allowed document type"});
-  const role=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2",[req.userId,businessId.data]);
+  const role=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL",[req.userId,businessId.data]);
   if(!role.rowCount||!["owner","admin","operator"].includes(role.rows[0].role))return res.status(404).json({error:"Document not found"});
   const scanStatus=config.DOCUMENT_SCAN_REQUIRED?await scanDocumentBytes(req.body,config.CLAMAV_HOST,config.CLAMAV_PORT):"not_scanned";
   const storageKey=businessId.data+"/"+randomUUID(),digest=createHash("sha256").update(req.body).digest("hex");
@@ -1208,7 +1208,7 @@ app.get("/api/tasks", requireAuth, asyncRoute(async (req,res)=>{
     `SELECT t.id,t.business_id,t.workspace,t.title,t.category,t.priority,t.due_date,t.is_done,t.completed_at,t.created_at
      FROM founder_tasks t
      WHERE t.owner_user_id=$1 OR (t.business_id IS NOT NULL AND EXISTS(
-       SELECT 1 FROM business_memberships m WHERE m.business_id=t.business_id AND m.user_id=$1))
+       SELECT 1 FROM business_memberships m WHERE m.business_id=t.business_id AND m.user_id=$1 AND m.revoked_at IS NULL))
      ORDER BY t.is_done,t.due_date NULLS LAST,t.created_at DESC LIMIT 500`,
     [req.userId],
   );
@@ -1277,7 +1277,7 @@ app.get("/api/events", requireAuth, asyncRoute(async (req,res)=>{
     `SELECT e.id,e.business_id,e.title,e.category,e.day_name,e.starts_at,e.ends_at,e.created_at
      FROM founder_events e
      WHERE e.owner_user_id=$1 OR (e.business_id IS NOT NULL AND EXISTS(
-       SELECT 1 FROM business_memberships m WHERE m.business_id=e.business_id AND m.user_id=$1))
+       SELECT 1 FROM business_memberships m WHERE m.business_id=e.business_id AND m.user_id=$1 AND m.revoked_at IS NULL))
      ORDER BY e.day_name,e.starts_at LIMIT 500`,
     [req.userId],
   );
@@ -1288,7 +1288,7 @@ app.post("/api/events", requireAuth, asyncRoute(async (req,res)=>{
   const parsed=eventSchema.safeParse(req.body);
   if(!parsed.success)return res.status(400).json({error:"Invalid calendar event",issues:parsed.error.flatten()});
   if(parsed.data.businessId){
-    const role=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2",[req.userId,parsed.data.businessId]);
+    const role=await pool.query("SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL",[req.userId,parsed.data.businessId]);
     if(!role.rowCount||!["owner","admin","operator"].includes(role.rows[0].role))return res.status(404).json({error:"Business not found"});
   }
   const result=await pool.query(
