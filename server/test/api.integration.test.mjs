@@ -524,3 +524,20 @@ test("readiness fails closed when required malware scanning is unavailable", asy
     if (probe && probe.exitCode === null) probe.kill("SIGTERM");
   }
 });
+
+ 
+test("unpaid invoices can be voided with a required reason and an audit event", async () => {
+  const suffix = randomUUID();
+  const account = await request("/api/auth/register", "POST", undefined, { email: "void-" + suffix + "@example.test", password: "correct-horse-battery-staple-2026", displayName: "Void Test" });
+  const business = await request("/api/businesses", "POST", account.body.token, { name: "Void Test " + suffix, currency: "BWP", countryCode: "BW" });
+  const invoice = await request("/api/businesses/" + business.body.business.id + "/invoices", "POST", account.body.token, { invoiceNumber: "VOID-" + suffix.slice(0,8), currency: "BWP", subtotal: "100.00", issuedOn: "2026-12-29" });
+  assert.equal(invoice.status, 201);
+  const invalid = await request("/api/businesses/" + business.body.business.id + "/invoices/" + invoice.body.invoice.id + "/void", "POST", account.body.token, { reason: "no" });
+  assert.equal(invalid.status, 400);
+  const voided = await request("/api/businesses/" + business.body.business.id + "/invoices/" + invoice.body.invoice.id + "/void", "POST", account.body.token, { reason: "Customer cancelled the order." });
+  assert.equal(voided.status, 200);
+  const listed = await request("/api/businesses/" + business.body.business.id + "/invoices", "GET", account.body.token);
+  assert.equal(listed.body.invoices.find(x => x.id === invoice.body.invoice.id).status, "void");
+  const audit = await request("/api/businesses/" + business.body.business.id + "/audit-events", "GET", account.body.token);
+  assert.ok(audit.body.events.some(x => x.event_type === "invoice.voided" && x.entity_id === invoice.body.invoice.id));
+});
