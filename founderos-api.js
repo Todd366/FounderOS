@@ -375,7 +375,7 @@
       const canSettle=["owner","admin","finance"].includes(db.businesses.find(b=>b.id===x.businessId)?.role);
       const settle=!["Paid","Void"].includes(x.status)&&canSettle?" <button class=\"btn small\" onclick=\"markPaid('"+x.id+"')\">Record payment</button>":"";
       const voidAction=["Pending","Overdue"].includes(x.status)&&canSettle?" <button class=\"btn danger small\" onclick=\"voidInvoice('"+x.id+"')\">Void</button>":"";
-      const voidAction=["Pending","Overdue"].includes(x.status)&&canSettle?" <button class="btn danger small" onclick="voidInvoice('"+x.id+"')">Void</button>":"";
+
       return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.number)+"</td><td>"+esc(x.client)+"</td><td>"+window.money(window.convert(total,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+window.statusHTML(x.status)+"</td><td><button class=\"btn secondary small\" onclick=\"printInvoice('"+x.id+"')\">Print</button>"+settle+voidAction+"</td></tr>";
     }).join("")||window.emptyRow(7);
   };
