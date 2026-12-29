@@ -349,7 +349,7 @@
     const revenue=invoiceReceipts===null||otherIncome===null?null:invoiceReceipts+otherIncome;
     const costs=sumConverted(exp.filter(x=>x.type==="Business Expense"),x=>x.amount);
     const drawings=sumConverted(exp.filter(x=>x.type==="Owner Drawing"),x=>x.amount);
-    const outstanding=sumConverted(inv.filter(x=>x.status!=="Paid"),x=>(x.totalAmount||x.amount)-(x.paidAmount||0));
+    const outstanding=sumConverted(inv.filter(x=>!["Paid","Void"].includes(x.status)),x=>(x.totalAmount||x.amount)-(x.paidAmount||0));
     const vat=sumConverted(inv.filter(x=>x.status==="Paid"&&x.vat==="yes"),x=>x.taxAmount||0);
     const taxRate=Number(db.businesses.find(x=>x.id===id)?.taxRate||0)/100;
     return {revenue,costs,drawings,outstanding,vat,incomeReserve:revenue===null?null:revenue*taxRate,profit:revenue===null||costs===null?null:revenue-costs};
