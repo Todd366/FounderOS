@@ -472,10 +472,15 @@ test("tenant-scoped business operations, transaction review and invoice settleme
 
   const secondOwnerSession = await request("/api/auth/login", "POST", undefined, { email: first.body.user.email, password: "correct-horse-battery-staple-2026" });
   assert.equal(secondOwnerSession.status, 200);
-  assert.equal((await request("/api/auth/logout", "POST", ownerToken)).status, 204);
-  assert.equal((await request("/api/auth/me", "GET", ownerToken)).status, 401);
-  assert.equal((await request("/api/auth/me", "GET", secondOwnerSession.body.token)).status, 401);
-  assert.equal((await request("/api/auth/login", "POST", undefined, { email: first.body.user.email, password: "correct-horse-battery-staple-2026" })).status, 200);
+  const passwordChange = await request("/api/auth/password", "POST", ownerToken, { currentPassword: "correct-horse-battery-staple-2026", newPassword: "a-new-strong-founder-password-2026" });
+  assert.equal(passwordChange.status, 204);
+  assert.equal((await request("/api/auth/me", "GET", ownerToken)).status, 401, "password change revokes the current session");
+  assert.equal((await request("/api/auth/me", "GET", secondOwnerSession.body.token)).status, 401, "password change revokes other active sessions");
+  assert.equal((await request("/api/auth/login", "POST", undefined, { email: first.body.user.email, password: "correct-horse-battery-staple-2026" })).status, 401, "old password no longer works");
+  const newOwnerSession = await request("/api/auth/login", "POST", undefined, { email: first.body.user.email, password: "a-new-strong-founder-password-2026" });
+  assert.equal(newOwnerSession.status, 200, "new password authenticates");
+  assert.equal((await request("/api/auth/logout", "POST", newOwnerSession.body.token)).status, 204);
+  assert.equal((await request("/api/auth/me", "GET", newOwnerSession.body.token)).status, 401);
   assert.equal((await request("/api/auth/logout", "POST")).status, 401);
 });
 
