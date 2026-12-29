@@ -219,3 +219,9 @@ test("client and project modals reset to create labels and hide edit/delete acti
   assert.match(html, /editClient/);
   assert.match(html, /editProject/);
 });
+
+ 
+test("business modal title resets correctly between create and edit", () => {
+  assert.match(html, /businessModalTitle.*Register New Business/);
+  assert.match(html, /document\.getElementById\('businessModalTitle'\)\.textContent='Edit Business'/);
+});
