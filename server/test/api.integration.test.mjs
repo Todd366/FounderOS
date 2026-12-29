@@ -242,6 +242,9 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(client.status, 201);
   const clientId = client.body.client.id;
+  const clientUpdate = await request(`/api/businesses/${businessId}/clients/${clientId}`, "PATCH", ownerToken, { name: "Updated Example Client", email: "updated-client@example.test", contactLabel: "updated-client@example.test", relationship: "Strategic account" });
+  assert.equal(clientUpdate.status, 200);
+  assert.equal(clientUpdate.body.client.name, "Updated Example Client");
 
   const project = await request(`/api/businesses/${businessId}/projects`, "POST", ownerToken, {
     name: "Integration Project",
@@ -250,6 +253,9 @@ test("tenant-scoped business operations, transaction review and invoice settleme
     dueDate: "2027-01-31",
   });
   assert.equal(project.status, 201);
+  const projectUpdate = await request(`/api/businesses/${businessId}/projects/${project.body.project.id}`, "PATCH", ownerToken, { name: "Updated Integration Project", status: "completed", dueDate: "2027-02-28", clientLabel: "Updated Example Client" });
+  assert.equal(projectUpdate.status, 200);
+  assert.equal(projectUpdate.body.project.status, "completed");
   const deleteProject = await request(`/api/businesses/${businessId}/projects/${project.body.project.id}`, "DELETE", ownerToken);
   assert.equal(deleteProject.status, 204, "runtime role retains delete permission for operational projects");
 
