@@ -1277,7 +1277,7 @@ app.get("/api/events", requireAuth, asyncRoute(async (req,res)=>{
   const result=await pool.query(
     `SELECT e.id,e.business_id,e.owner_user_id,e.title,e.category,e.day_name,e.starts_at,e.ends_at,e.created_at
      FROM founder_events e
-     WHERE e.owner_user_id=$1 OR (e.business_id IS NOT NULL AND EXISTS(
+     WHERE (e.business_id IS NULL AND e.owner_user_id=$1) OR (e.business_id IS NOT NULL AND EXISTS(
        SELECT 1 FROM business_memberships m WHERE m.business_id=e.business_id AND m.user_id=$1 AND m.revoked_at IS NULL))
      ORDER BY e.day_name,e.starts_at LIMIT 500`,
     [req.userId],
@@ -1323,8 +1323,17 @@ app.patch("/api/events/:eventId", requireAuth, asyncRoute(async (req,res)=>{
 app.delete("/api/events/:eventId", requireAuth, asyncRoute(async (req,res)=>{
   const eventId=z.string().uuid().safeParse(req.params.eventId);
   if(!eventId.success)return res.status(400).json({error:"Invalid event identifier"});
-  const result=await pool.query("DELETE FROM founder_events WHERE id=$1 AND owner_user_id=$2 RETURNING id",[eventId.data,req.userId]);
-  if(!result.rowCount)return res.status(404).json({error:"Event not found"});
+  const deleted=await withTransaction(async client=>{
+    const current=await client.query("SELECT business_id,owner_user_id FROM founder_events WHERE id=$1 FOR UPDATE",[eventId.data]);
+    if(!current.rowCount||current.rows[0].owner_user_id!==req.userId)return false;
+    if(current.rows[0].business_id){
+      const role=await membershipRole(client,req.userId!,current.rows[0].business_id);
+      if(!role||!["owner","admin","operator"].includes(role))return false;
+    }
+    const result=await client.query("DELETE FROM founder_events WHERE id=$1 AND owner_user_id=$2 RETURNING id",[eventId.data,req.userId]);
+    return Boolean(result.rowCount);
+  });
+  if(!deleted)return res.status(404).json({error:"Event not found"});
   return res.status(204).end();
 }));
 
