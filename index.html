@@ -881,8 +881,9 @@ th{font-size:10px;color:var(--muted)}
 <!-- TASK -->
 <div class="modal" id="taskModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3>Add Task</h3><button class="close" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3 id="taskModalTitle">Add Task</h3><button class="close" onclick="closeModals()">×</button></div>
 <form id="taskForm">
+<input type="hidden" name="id">
 <div class="field"><label>Task</label><input name="title" required></div>
 <div class="field"><label>Workspace</label><select name="workspace" id="taskWorkspace" onchange="toggleTaskBusiness()"><option value="business">Business</option><option value="personal">Personal</option></select></div>
 <div class="field" id="taskBusinessField"><label>Business</label><select name="businessId" class="business-options"></select></div>
@@ -1219,7 +1220,7 @@ function renderTasks(){
  · ${escapeHTML(x.category)} · ${escapeHTML(x.date||'No deadline')}
  </small></span>
  <span class="tag">${escapeHTML(x.priority)}</span>
- <button class="btn danger small" onclick="removeItem('tasks','${x.id}')">×</button>
+ ${x.workspace==="personal"||["owner","admin","operator"].includes(db.businesses.find(b=>b.id===x.businessId)?.role)?`<button class="btn secondary small" onclick="editTask('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('tasks','${x.id}')">×</button>`:""}
  </div>`).join('')||'<div class="empty">No tasks found.</div>';
 }
 function renderCalendar(){
@@ -1543,6 +1544,7 @@ function showModal(id,workspace){
  const form=document.querySelector('#'+id+' form');
  if(form)form.reset();
  if(id==='businessModal')document.getElementById('businessModalTitle').textContent='Register New Business';
+ if(id==='taskModal')document.getElementById('taskModalTitle').textContent='Add Task';
  if(id==='clientModal')document.getElementById('clientModalTitle').textContent='Add Client';
  if(id==='projectModal')document.getElementById('projectModalTitle').textContent='Create Project';
  if(workspace){
