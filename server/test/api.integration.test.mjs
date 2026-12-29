@@ -456,6 +456,13 @@ test("tenant-scoped business operations, transaction review and invoice settleme
     description: "Viewer write must be denied",
   });
   assert.equal(viewerTransactionWrite.status, 404, "viewer cannot write financial records");
+  const removedMember = await request(`/api/businesses/${businessId}/members/${second.body.user.id}`, "DELETE", ownerToken, { reason: "Contract ended and access is no longer required." });
+  assert.equal(removedMember.status, 204);
+  const rosterAfterRemoval = await request(`/api/businesses/${businessId}/members`, "GET", ownerToken);
+  assert.equal(rosterAfterRemoval.body.members.some(x => x.user_id === second.body.user.id), false);
+  assert.equal((await request(`/api/businesses/${businessId}/invoices`, "GET", otherToken)).status, 404, "removed member immediately loses access to the business");
+  const removalAudit = await request(`/api/businesses/${businessId}/audit-events`, "GET", ownerToken);
+  assert.ok(removalAudit.body.events.some(x => x.event_type === "membership.removed" && x.entity_id === second.body.user.id));
 
   const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   try {
