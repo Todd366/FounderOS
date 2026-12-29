@@ -238,7 +238,7 @@
     const taskRows=results[2].tasks||[],eventRows=results[3].events||[],prefs=results[4].preferences||{};
     db.businesses=businesses; db.clients=clients; db.projects=projects; db.invoices=invoices; db.expenses=expenses; db.income=income; db.documents=documents; db.documentAudit=documentAudit; db.documentRequirements=documentRequirements; db.members=members; db.invitations=invitations; db.auditEvents=auditEvents;
     db.tasks=taskRows.map(x=>({id:x.id,workspace:x.workspace,businessId:x.business_id,title:x.title,category:x.category,priority:x.priority,date:x.due_date?String(x.due_date).slice(0,10):"",done:x.is_done}));
-    db.events=eventRows.map(x=>({id:x.id,businessId:x.business_id,title:x.title,category:x.category,day:x.day_name,start:String(x.starts_at).slice(0,5),end:String(x.ends_at).slice(0,5)}));
+    db.currentUserId=results[0].user.id;db.events=eventRows.map(x=>({id:x.id,businessId:x.business_id,ownerUserId:x.owner_user_id,title:x.title,category:x.category,day:x.day_name,start:String(x.starts_at).slice(0,5),end:String(x.ends_at).slice(0,5)}));
     db.settings={...db.settings,founderName:prefs.founderName||me.display_name||"",defaultCurrency:prefs.defaultCurrency||"BWP",exchangeRate:num(prefs.exchangeRate,0)};
     if(db.selectedBusiness!=="all"&&!businesses.some(x=>x.id===db.selectedBusiness))db.selectedBusiness="all";
     window.render(); if(window.renderTeam)window.renderTeam(); if(window.renderAuditTrail)window.renderAuditTrail(); window.loadGlobalSettings();
@@ -341,7 +341,7 @@
       await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/transactions",{method:"POST",body:{transactionType:kind,amount:normalizedAmount(x.amount),currency:x.currency||"BWP",occurredOn:x.date,description:x.description,category:x.category||"Other",vatIncluded:x.vat==="yes"}});
     }
     else if(form.id==="taskForm"){await api(x.id?"/api/tasks/"+encodeURIComponent(x.id):"/api/tasks",{method:x.id?"PATCH":"POST",body:{workspace:x.workspace,businessId:x.workspace==="business"?x.businessId:undefined,title:x.title,category:x.category,priority:x.priority,dueDate:x.date||(x.id?null:undefined)}});}
-    else if(form.id==="eventForm"){await api("/api/events",{method:"POST",body:{title:x.title,category:x.category,businessId:x.businessId||undefined,day:x.day,start:x.start,end:x.end}});}
+    else if(form.id==="eventForm"){await api(x.id?"/api/events/"+encodeURIComponent(x.id):"/api/events",{method:x.id?"PATCH":"POST",body:{title:x.title,category:x.category,businessId:x.businessId||undefined,day:x.day,start:x.start,end:x.end}});}
     else throw new Error("This form is not connected to the server.");
     form.reset();window.closeModals();await loadWorkspace();notify("Saved to FounderOS.");
   }
@@ -463,7 +463,13 @@
   };
   window.renderCalendar=function(){
     const days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-    $("#weekGrid").innerHTML=days.map(day=>"<div class=\"day\"><h4>"+day+"</h4>"+db.events.filter(x=>x.day===day&&(!x.businessId||db.selectedBusiness==="all"||x.businessId===db.selectedBusiness)).map(x=>"<div class=\"event\">"+esc(x.title)+"<small>"+esc(x.start)+" – "+esc(x.end)+"</small><small>"+esc(x.businessId?window.businessName(x.businessId):x.category)+"</small><small><button class=\"btn danger small\" onclick=\"deleteFounderEvent('"+x.id+"')\">Remove</button></small></div>").join("")+"</div>").join("");
+    $("#weekGrid").innerHTML=days.map(day=>"<div class=\\"day\\"><h4>"+day+"</h4>"+db.events.filter(x=>x.day===day&&(!x.businessId||db.selectedBusiness==="all"||x.businessId===db.selectedBusiness)).map(x=>"<div class=\\"event\\">"+esc(x.title)+"<small>"+esc(x.start)+" – "+esc(x.end)+"</small><small>"+esc(x.businessId?window.businessName(x.businessId):x.category)+"</small>"+(x.ownerUserId===db.currentUserId?"<small><button class=\\"btn secondary small\\" onclick=\\"editFounderEvent('"+x.id+"')\\">Edit</button> <button class=\\"btn danger small\\" onclick=\\"deleteFounderEvent('"+x.id+"')\\">Remove</button></small>":"")+"</div>").join("")+"</div>").join("");
+  };
+  window.editFounderEvent=function(id){
+    const item=db.events.find(x=>x.id===id);if(!item||item.ownerUserId!==db.currentUserId)return;
+    window.showModal("eventModal");
+    const form=$("#eventForm");form.elements.id.value=item.id;form.elements.title.value=item.title;form.elements.category.value=item.category;form.elements.businessId.value=item.businessId||"";form.elements.businessId.disabled=true;form.elements.day.value=item.day;form.elements.start.value=item.start;form.elements.end.value=item.end;
+    $("#eventModalTitle").textContent="Edit Time Block";
   };
   window.deleteFounderEvent=async function(id){if(!confirm("Remove this calendar event?"))return;try{await api("/api/events/"+encodeURIComponent(id),{method:"DELETE"});await loadWorkspace();}catch(err){notify(err.message);}};
   window.renderAuditTrail=function(){
