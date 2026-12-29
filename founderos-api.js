@@ -463,7 +463,7 @@
   };
   window.renderCalendar=function(){
     const days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-    $("#weekGrid").innerHTML=days.map(day=>"<div class=\\"day\\"><h4>"+day+"</h4>"+db.events.filter(x=>x.day===day&&(!x.businessId||db.selectedBusiness==="all"||x.businessId===db.selectedBusiness)).map(x=>"<div class=\\"event\\">"+esc(x.title)+"<small>"+esc(x.start)+" – "+esc(x.end)+"</small><small>"+esc(x.businessId?window.businessName(x.businessId):x.category)+"</small>"+(x.ownerUserId===db.currentUserId?"<small><button class=\\"btn secondary small\\" onclick=\\"editFounderEvent('"+x.id+"')\\">Edit</button> <button class=\\"btn danger small\\" onclick=\\"deleteFounderEvent('"+x.id+"')\\">Remove</button></small>":"")+"</div>").join("")+"</div>").join("");
+    $("#weekGrid").innerHTML=days.map(day=>"<div class=\"day\"><h4>"+day+"</h4>"+db.events.filter(x=>x.day===day&&(!x.businessId||db.selectedBusiness==="all"||x.businessId===db.selectedBusiness)).map(x=>"<div class=\"event\">"+esc(x.title)+"<small>"+esc(x.start)+" – "+esc(x.end)+"</small><small>"+esc(x.businessId?window.businessName(x.businessId):x.category)+"</small>"+(x.ownerUserId===db.currentUserId?"<small><button class=\"btn secondary small\" onclick=\"editFounderEvent('"+x.id+"')\">Edit</button> <button class=\"btn danger small\" onclick=\"deleteFounderEvent('"+x.id+"')\">Remove</button></small>":"")+"</div>").join("")+"</div>").join("");
   };
   window.editFounderEvent=function(id){
     const item=db.events.find(x=>x.id===id);if(!item||item.ownerUserId!==db.currentUserId)return;
