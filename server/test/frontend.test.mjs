@@ -120,3 +120,14 @@ test("sign-in exposes accessible password visibility and keeps server settings o
 test("local development sign-in defaults to the documented local API without guessing hosted endpoints", () => {
   assert.match(adapter, /location\.hostname === "localhost" \|\| location\.hostname === "127\.0\.0\.1"\) \? "http:\/\/localhost:4000" : ""/);
 });
+
+
+test("main workspace supports visible keyboard focus and reduced-motion preferences", () => {
+  assert.match(html, /:focus-visible/);
+  assert.match(html, /prefers-reduced-motion:reduce/);
+});
+
+test("all navigation destinations resolve to an existing workspace page", () => {
+  const pages = [...html.matchAll(/data-page="([^"]+)"/g)].map(match => match[1]);
+  for (const page of new Set(pages)) assert.match(html, new RegExp(`id="${page}"`));
+});
