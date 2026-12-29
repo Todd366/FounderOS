@@ -296,6 +296,10 @@ test("tenant-scoped business operations, transaction review and invoice settleme
     end: "10:00",
   });
   assert.equal(events.status, 201);
+  const eventUpdate = await request("/api/events/" + events.body.event.id, "PATCH", ownerToken, { title: "Updated planning block", category: "Operations", day: "Tuesday", start: "10:00", end: "11:30" });
+  assert.equal(eventUpdate.status, 200);
+  assert.equal(eventUpdate.body.event.title, "Updated planning block");
+  assert.equal(eventUpdate.body.event.day_name, "Tuesday");
   assert.equal(events.body.event.title, "Weekly planning");
   const savedEvent = await request("/api/events", "GET", ownerToken);
   assert.ok(savedEvent.body.events.some(event => event.id === events.body.event.id));
