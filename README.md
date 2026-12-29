@@ -22,11 +22,13 @@ The main HTML interface now loads businesses, clients, projects, invoices, finan
 - Authenticated main interface with explicit API endpoint configuration and session-only token storage.
 - Business profile creation and update, membership-scoped listing, role-gated member invitations and acceptance.
 - Persistent personal and business tasks, calendar events and founder preferences.
-- Team & Access workspace for membership visibility, one-time invitation creation, manual secure token delivery, revocation and email-bound acceptance.
+- Team & Access workspace for membership visibility, role management, reasoned member removal, one-time invitation creation, manual secure token delivery, revocation and email-bound acceptance.
 - Private document upload, historical versioning, SHA-256 checksums, membership-authorized downloads, archive retention and ClamAV fail-closed scanning in Docker Compose.
-- Financial transaction review, exact-decimal invoice settlement, verified income evidence and one-time payment-evidence allocation.
+- Financial transaction review, exact-decimal invoice settlement, controlled voiding of unpaid invoices, verified income evidence and one-time payment-evidence allocation.
+- Authenticated account password changes with current-password verification and account-wide session revocation.
 - Fourteen ordered PostgreSQL migrations, restricted runtime database privileges, column-scoped session revocation and append-only audit controls.
-- Owner/admin Audit Trail workspace showing the latest 100 append-only server-side events with actor, entity, timestamp and metadata.
+- Owner/admin Audit Trail workspace showing the latest 100 append-only server-side events with actor, entity, timestamp and metadata, including member-role, membership-removal and invoice-void events.
+- Client and project editing with role-gated, audited API updates.
 - PostgreSQL schema for businesses, memberships, audit events, documents, clients, projects, invoices, financial transactions, mailbox connections, imported messages and extraction candidates.
 - Health and readiness endpoints.
 - HTTP security headers, explicit CORS, input validation and request rate limits.
