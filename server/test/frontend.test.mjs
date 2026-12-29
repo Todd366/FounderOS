@@ -164,3 +164,12 @@ test("account security form performs authenticated password changes and signs ou
   assert.match(adapter, /Password changed\. Sign in again with your new password/);
   assert.match(adapter, /signOut\("Your password was changed/);
 });
+
+ 
+test("workspace dialogs expose dialog semantics, keyboard focus trapping and Escape dismissal", () => {
+  assert.match(html, /aria-modal/);
+  assert.match(html, /event\.key==='Escape'/);
+  assert.match(html, /event\.shiftKey&&document\.activeElement===first/);
+  assert.match(html, /activeModalTrigger/);
+  assert.match(html, /addEventListener\('click',event=>\{if\(event\.target===modal\)closeModals\(\)\}/);
+});
