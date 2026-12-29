@@ -58,6 +58,7 @@ Only business members can read that business. Resource identifiers are always pa
 ### Team membership
 
 - GET /api/businesses/{businessId}/members — owner/admin only.
+- PATCH /api/businesses/{businessId}/members/{memberId} — change a non-owner member's role to admin, finance, operator or viewer. Only the business owner can grant admin; every change is audited.
 - GET /api/businesses/{businessId}/invitations — list active pending invitations; owner/admin only.
 - POST /api/businesses/{businessId}/invitations
   - Body: { "email": "teammate@example.test", "role": "viewer" }
