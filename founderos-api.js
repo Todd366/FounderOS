@@ -198,7 +198,8 @@
     const me=results[0].user, businesses=(results[1].businesses||[]).map(mapBusiness);
     $("#founderosUserLabel").textContent=me.display_name||me.email;
     const clients=[],projects=[],invoices=[],expenses=[],income=[],documents=[],documentAudit=[],documentRequirements={},members={},invitations={},auditEvents={};
-    for (const b of businesses) {
+    for (let offset=0; offset<businesses.length; offset+=3) {
+      await Promise.all(businesses.slice(offset,offset+3).map(async b => {
       const id=encodeURIComponent(b.id);
       const r=await Promise.all([api("/api/businesses/"+id+"/clients"),api("/api/businesses/"+id+"/projects"),api("/api/businesses/"+id+"/invoices"),api("/api/businesses/"+id+"/transactions"),api("/api/businesses/"+id+"/documents"),api("/api/businesses/"+id+"/document-requirements"),api("/api/businesses/"+id+"/audit-events?limit=100").catch(()=>({events:[]})),api("/api/businesses/"+id+"/members").catch(()=>({members:[]})),api("/api/businesses/"+id+"/invitations").catch(()=>({invitations:[]}))]);
       (r[0].clients||[]).forEach(x=>clients.push({id:x.id,businessId:b.id,name:x.name,contact:x.contact_label||x.email||x.phone||"",project:x.relationship||""}));
@@ -226,6 +227,7 @@
         action:x.event_type,actor:x.actor_name||x.actor_email||"Authorized user",details:JSON.stringify(x.metadata||{}),at:x.occurred_at
       }));
 
+      }));
     }
     const taskRows=results[2].tasks||[],eventRows=results[3].events||[],prefs=results[4].preferences||{};
     db.businesses=businesses; db.clients=clients; db.projects=projects; db.invoices=invoices; db.expenses=expenses; db.income=income; db.documents=documents; db.documentAudit=documentAudit; db.documentRequirements=documentRequirements; db.members=members; db.invitations=invitations; db.auditEvents=auditEvents;
