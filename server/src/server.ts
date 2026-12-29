@@ -110,6 +110,7 @@ const invoiceSchema = z.object({
   path: ["dueOn"],
   message: "Due date cannot be before the issue date",
 });
+const invoiceVoidSchema = z.object({ reason: z.string().trim().min(5).max(500) });
 const paymentSchema = z.object({
   amount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Payment must be greater than zero"),
   currency: z.enum(["BWP", "USD"]),
@@ -615,6 +616,30 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
   if (!created) return res.status(404).json({ error: "Business or client not found" });
   if (created.kind === "duplicate") return res.status(409).json({ error: "Invoice number already exists for this business" });
   return res.status(201).json({ invoice: created.record });
+}));
+
+app.post("/api/businesses/:businessId/invoices/:invoiceId/void", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const invoiceId = z.string().uuid().safeParse(req.params.invoiceId);
+  const parsed = invoiceVoidSchema.safeParse(req.body);
+  if (!businessId.success || !invoiceId.success) return res.status(400).json({ error: "Invalid resource identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "A void reason of 5 to 500 characters is required." });
+  const outcome = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin", "finance"].includes(role)) return "not_allowed" as const;
+    const invoice = await client.query("SELECT id,status FROM invoices WHERE id=$1 AND business_id=$2 FOR UPDATE", [invoiceId.data, businessId.data]);
+    if (!invoice.rowCount) return "not_found" as const;
+    if (!["issued", "overdue"].includes(invoice.rows[0].status)) return "not_voidable" as const;
+    const payments = await client.query("SELECT 1 FROM invoice_payments WHERE invoice_id=$1 AND business_id=$2 LIMIT 1", [invoiceId.data, businessId.data]);
+    if (payments.rowCount) return "has_payments" as const;
+    await client.query("UPDATE invoices SET status='void' WHERE id=$1 AND business_id=$2", [invoiceId.data, businessId.data]);
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'invoice.voided','invoice',$3,$4)", [businessId.data, req.userId, invoiceId.data, JSON.stringify({ reason: parsed.data.reason })]);
+    return "voided" as const;
+  });
+  if (outcome === "not_allowed" || outcome === "not_found") return res.status(404).json({ error: "Business or invoice not found" });
+  if (outcome === "not_voidable") return res.status(409).json({ error: "Only unpaid issued or overdue invoices can be voided. Paid or partially paid invoices require a separately reviewed credit-note workflow." });
+  if (outcome === "has_payments") return res.status(409).json({ error: "An invoice with recorded payments cannot be voided. Use a separately reviewed credit-note workflow." });
+  return res.status(200).json({ status: "void" });
 }));
 
 app.post("/api/businesses/:businessId/invoices/:invoiceId/payments", requireAuth, asyncRoute(async (req, res) => {
