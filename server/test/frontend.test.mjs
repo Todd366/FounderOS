@@ -117,7 +117,7 @@ test("task edit controls and update requests preserve task completion workflow",
  
 test("calendar supports owner-only event editing and resets the event modal", () => {
   assert.ok(html.includes('id="eventModalTitle"'));
-  assert.ok(html.includes("eventModalTitle').textContent='Add Time Block'"));
+  assert.ok(html.includes("eventModalTitle').textContent='Schedule Time Block'"));
   assert.ok(adapter.includes("window.editFounderEvent"));
   assert.ok(adapter.includes("ownerUserId===db.currentUserId"));
   assert.ok(adapter.includes('x.id?"/api/events/"+encodeURIComponent(x.id)'));
