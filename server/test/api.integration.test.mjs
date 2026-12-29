@@ -384,6 +384,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(firstPayment.status, 201);
   assert.equal(firstPayment.body.invoiceStatus, "partially_paid");
+  const voidPartiallyPaid = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/void`, "POST", ownerToken, { reason: "Customer cancelled the remaining work." });
+  assert.equal(voidPartiallyPaid.status, 409, "partially paid invoices cannot be voided");
 
   const reusedEvidence = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/payments`, "POST", ownerToken, { amount: "25.00", currency: "BWP", paidOn: "2026-12-27", evidenceTransactionId: transactionId });
   assert.equal(reusedEvidence.status, 409, "evidence cannot be allocated twice");
@@ -416,6 +418,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(finalPayment.status, 201);
   assert.equal(finalPayment.body.invoiceStatus, "paid");
+  const voidPaid = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/void`, "POST", ownerToken, { reason: "Attempt to void a paid invoice." });
+  assert.equal(voidPaid.status, 409, "paid invoices cannot be voided");
 
   const invoices = await request(`/api/businesses/${businessId}/invoices`, "GET", ownerToken);
   assert.equal(invoices.status, 200);
