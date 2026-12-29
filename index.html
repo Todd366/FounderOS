@@ -651,6 +651,17 @@ th{font-size:10px;color:var(--muted)}
     <button class="btn" onclick="saveGlobalSettings()">Save Settings</button>
   </div>
   <div class="card" style="margin-top:18px">
+    <h3>Account security</h3>
+    <p class="subtitle" style="margin:8px 0 14px">Change your password. Saving a new password signs out all active sessions, including this device.</p>
+    <form id="passwordChangeForm" class="form-grid" autocomplete="off">
+      <div class="field full"><label for="currentAccountPassword">Current password</label><input id="currentAccountPassword" name="currentPassword" type="password" minlength="1" maxlength="128" autocomplete="current-password" required></div>
+      <div class="field full"><label for="newAccountPassword">New password</label><input id="newAccountPassword" name="newPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><span class="doc-meta">Use at least 12 characters.</span></div>
+      <div class="field full"><label for="confirmAccountPassword">Confirm new password</label><input id="confirmAccountPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></div>
+      <div class="form-actions full"><button class="btn" type="submit">Change password and sign out</button></div>
+    </form>
+    <p id="passwordChangeStatus" class="subtitle" role="status" aria-live="polite"></p>
+  </div>
+  <div class="card" style="margin-top:18px">
     <h3>Data protection</h3>
     <p class="subtitle" style="margin:10px 0 15px">Business, finance, task, calendar and new document records are stored on the authenticated server. The JSON export contains metadata, not document file contents; use the approved database and document-volume backup process.</p>
     <button class="btn secondary" onclick="exportData()">Export metadata backup (files excluded)</button>
