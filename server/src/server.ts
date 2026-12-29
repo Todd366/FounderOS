@@ -220,7 +220,7 @@ async function removeDocumentFile(storageKey: string) {
 }
 async function membershipRole(client: import("pg").PoolClient, userId: string, businessId: string) {
   const result = await client.query(
-    "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL AND revoked_at IS NULL FOR SHARE",
+    "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL FOR SHARE",
     [userId, businessId],
   );
   return result.rows[0]?.role as string | undefined;
@@ -347,8 +347,8 @@ app.get("/api/businesses/:businessId/members", requireAuth, asyncRoute(async (re
     if (!role || !["owner", "admin"].includes(role)) return null;
     const result = await client.query(
       `SELECT u.id AS user_id,u.email,u.display_name,m.role,m.created_at AS joined_at
-       FROM business_memberships m JOIN users u ON u.id=m.user_id WHERE m.revoked_at IS NULL
-       WHERE m.business_id=$1 ORDER BY m.created_at`,
+       FROM business_memberships m JOIN users u ON u.id=m.user_id
+       WHERE m.business_id=$1 AND m.revoked_at IS NULL ORDER BY m.created_at`,
       [businessId.data],
     );
     return result.rows;
@@ -443,7 +443,7 @@ app.post("/api/businesses/:businessId/invitations", requireAuth, asyncRoute(asyn
       [businessId.data, parsed.data.email],
     );
     const existingMember = await client.query(
-      "SELECT 1 FROM business_memberships m JOIN users u ON u.id=m.user_id WHERE m.revoked_at IS NULL WHERE m.business_id=$1 AND lower(u.email)=$2",
+      "SELECT 1 FROM business_memberships m JOIN users u ON u.id=m.user_id WHERE m.business_id=$1 AND m.revoked_at IS NULL AND lower(u.email)=$2",
       [businessId.data, parsed.data.email],
     );
     if (existingMember.rowCount) return { kind: "already_member" as const };
@@ -762,7 +762,7 @@ app.get("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(asyn
   if (!businessId.success) return res.status(400).json({ error: "Invalid business identifier" });
   const transactions = await withTransaction(async client => {
     const membership = await client.query(
-      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL AND revoked_at IS NULL FOR SHARE",
+      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL FOR SHARE",
       [req.userId, businessId.data],
     );
     if (!membership.rowCount) return null;
@@ -786,7 +786,7 @@ app.patch("/api/businesses/:businessId/transactions/:transactionId/review", requ
   if (!parsed.success) return res.status(400).json({ error: "Invalid review decision", issues: parsed.error.flatten() });
   const reviewed = await withTransaction(async client => {
     const membership = await client.query(
-      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL AND revoked_at IS NULL FOR SHARE",
+      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL FOR SHARE",
       [req.userId, businessId.data],
     );
     if (!membership.rowCount || !["owner", "admin", "finance"].includes(membership.rows[0].role)) return { kind: "not_allowed" as const };
@@ -822,7 +822,7 @@ app.post("/api/businesses/:businessId/transactions", requireAuth, asyncRoute(asy
   if (!parsed.success) return res.status(400).json({ error: "Invalid transaction details", issues: parsed.error.flatten() });
   const created = await withTransaction(async client => {
     const membership = await client.query(
-      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL AND revoked_at IS NULL FOR SHARE",
+      "SELECT role FROM business_memberships WHERE user_id=$1 AND business_id=$2 AND revoked_at IS NULL FOR SHARE",
       [req.userId, businessId.data],
     );
     if (!membership.rowCount || !["owner", "admin", "finance"].includes(membership.rows[0].role)) return null;
