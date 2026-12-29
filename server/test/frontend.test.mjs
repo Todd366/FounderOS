@@ -173,3 +173,9 @@ test("workspace dialogs expose dialog semantics, keyboard focus trapping and Esc
   assert.match(html, /activeModalTrigger/);
   assert.match(html, /addEventListener\('click',event=>\{if\(event\.target===modal\)closeModals\(\)\}/);
 });
+
+ 
+test("multi-business workspace synchronization uses bounded parallel batches", () => {
+  assert.match(adapter, /for \(let offset=0; offset<businesses\.length; offset\+=3\)/);
+  assert.match(adapter, /businesses\.slice\(offset,offset\+3\)\.map\(async b =>/);
+});
