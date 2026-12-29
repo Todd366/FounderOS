@@ -12,7 +12,7 @@ Registration and login return an eight-hour signed bearer token containing the a
 Authorization: Bearer <token>
 ~~~
 
-Tokens are checked for signature, issuer, audience, expiry, active account status and the current per-account session version. POST /api/auth/logout increments that version and revokes every previously issued session for the account. Refresh-token rotation, MFA, verified email and account recovery are not implemented yet.
+Tokens are checked for signature, issuer, audience, expiry, active account status and the current per-account session version. POST /api/auth/logout increments that version and revokes every previously issued session for the account. POST /api/auth/password verifies the current password, requires a new password of 12-128 characters, updates the bcrypt verifier and increments the session version, revoking all active sessions. Refresh-token rotation, MFA, verified email and email-based account recovery are not implemented yet.
 
 ## Role model
 
@@ -41,6 +41,7 @@ Only business members can read that business. Resource identifiers are always pa
   - Body: { "email": "owner@example.test", "password": "..." }
 - GET /api/auth/me
 - POST /api/auth/logout — revoke every active bearer session for the signed-in account. A new login issues a token with the new session version.
+- POST /api/auth/password — authenticated password change; body: `{ "currentPassword": "...", "newPassword": "at-least-12-characters" }`. The operation revokes all active sessions; sign in again with the new password.
 
 ### Businesses
 
@@ -144,4 +145,4 @@ Only business members can read that business. Resource identifiers are always pa
 
 ## Not implemented
 
-This API does not yet provide mailbox OAuth/synchronization, attachment ingestion, managed object storage, off-site document backup and retention automation, invoice line-item routes, member role changes/removal, bank reconciliation, formal accounting statements, tax filing, MFA, session refresh/revocation, password reset, email verification or complete row-level security. Do not treat this reference as a claim that those capabilities are available. The current private Docker volume is not a managed object-storage service and does not by itself provide off-site backup or disaster recovery.
+This API does not yet provide mailbox OAuth/synchronization, attachment ingestion, managed object storage, off-site document backup and retention automation, invoice line-item routes, member role changes/removal, bank reconciliation, formal accounting statements, tax filing, MFA, session refresh, email-based password reset, email verification or complete row-level security. Do not treat this reference as a claim that those capabilities are available. The current private Docker volume is not a managed object-storage service and does not by itself provide off-site backup or disaster recovery.
