@@ -580,3 +580,11 @@ test("Team and Access provides controlled member removal actions", () => {
   assert.match(adapter, /window\.removeTeamMember/);
   assert.match(adapter, /Their access to this business will end immediately/);
 });
+
+ 
+test("task edit controls and update requests preserve task completion workflow", () => {
+  assert.match(html, /id="taskModalTitle"/);
+  assert.match(html, /onclick="editTask\('\$\{x\.id\}'\)"/);
+  assert.match(adapter, /window\.editTask/);
+  assert.match(adapter, /\/api\/tasks\/\+encodeURIComponent\(x\.id\)/);
+});
