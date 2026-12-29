@@ -807,8 +807,9 @@ th{font-size:10px;color:var(--muted)}
 <!-- CLIENT -->
 <div class="modal" id="clientModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3>Add Client</h3><button class="close" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3 id="clientModalTitle">Add Client</h3><button class="close" onclick="closeModals()">×</button></div>
 <form id="clientForm">
+<input type="hidden" name="id">
 <div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
 <div class="field"><label>Client Name</label><input name="name" required></div>
 <div class="field"><label>Email / Phone</label><input name="contact"></div>
@@ -821,8 +822,9 @@ th{font-size:10px;color:var(--muted)}
 <!-- PROJECT -->
 <div class="modal" id="projectModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3>Create Project</h3><button class="close" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3 id="projectModalTitle">Create Project</h3><button class="close" onclick="closeModals()">×</button></div>
 <form id="projectForm">
+<input type="hidden" name="id">
 <div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
 <div class="field"><label>Project Name</label><input name="name" required></div>
 <div class="field"><label>Client</label><input name="client"></div>
@@ -1134,7 +1136,7 @@ function renderClients(){
  <tr><td>${escapeHTML(businessName(x.businessId))}</td>
  <td>${escapeHTML(x.name)}</td><td>${escapeHTML(x.contact)}</td>
  <td>${escapeHTML(x.project)}</td>
- <td><button class="btn danger small" onclick="removeItem('clients','${x.id}')">Delete</button></td></tr>
+ <td><button class="btn secondary small" onclick="editClient('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('clients','${x.id}')">Delete</button></td></tr>
  `).join('')||emptyRow(5);
 }
 function renderProjects(){
@@ -1142,7 +1144,7 @@ function renderProjects(){
  <tr><td>${escapeHTML(businessName(x.businessId))}</td>
  <td>${escapeHTML(x.name)}</td><td>${escapeHTML(x.client)}</td>
  <td>${escapeHTML(x.deadline)}</td><td>${escapeHTML(x.status)}</td>
- <td><button class="btn danger small" onclick="removeItem('projects','${x.id}')">Delete</button></td></tr>
+ <td><button class="btn secondary small" onclick="editProject('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('projects','${x.id}')">Delete</button></td></tr>
  `).join('')||emptyRow(6);
 }
 function renderInvoices(){
