@@ -210,3 +210,12 @@ test("client and project edit actions are wired to authenticated update routes",
   assert.match(adapter, /\/clients\"\+\(x\.id\?/);
   assert.match(adapter, /\/projects\"\+\(x\.id\?/);
 });
+
+ 
+test("client and project modals reset to create labels and hide edit/delete actions from read-only roles", () => {
+  assert.match(html, /clientModalTitle.*Add Client/);
+  assert.match(html, /projectModalTitle.*Create Project/);
+  assert.match(html, /canManage=\["owner","admin","operator"\]/);
+  assert.match(html, /editClient/);
+  assert.match(html, /editProject/);
+});
