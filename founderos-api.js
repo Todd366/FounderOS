@@ -340,7 +340,7 @@
       const kind=x.type==="Owner Drawing"?"owner_drawing":x.type==="Business Income"?"income":"expense";
       await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/transactions",{method:"POST",body:{transactionType:kind,amount:normalizedAmount(x.amount),currency:x.currency||"BWP",occurredOn:x.date,description:x.description,category:x.category||"Other",vatIncluded:x.vat==="yes"}});
     }
-    else if(form.id==="taskForm"){await api(x.id?"/api/tasks/"+encodeURIComponent(x.id):"/api/tasks",{method:x.id?"PATCH":"POST",body:{workspace:x.workspace,businessId:x.workspace==="business"?x.businessId:undefined,title:x.title,category:x.category,priority:x.priority,dueDate:x.date||null}});}
+    else if(form.id==="taskForm"){await api(x.id?"/api/tasks/"+encodeURIComponent(x.id):"/api/tasks",{method:x.id?"PATCH":"POST",body:{workspace:x.workspace,businessId:x.workspace==="business"?x.businessId:undefined,title:x.title,category:x.category,priority:x.priority,dueDate:x.date||(x.id?null:undefined)}});}
     else if(form.id==="eventForm"){await api("/api/events",{method:"POST",body:{title:x.title,category:x.category,businessId:x.businessId||undefined,day:x.day,start:x.start,end:x.end}});}
     else throw new Error("This form is not connected to the server.");
     form.reset();window.closeModals();await loadWorkspace();notify("Saved to FounderOS.");
