@@ -187,3 +187,8 @@ test("invoice list exposes controlled void action only for eligible unpaid invoi
   assert.match(adapter, /\["Paid","Void"\]\.includes\(x\.status\)/);
   assert.match(html, /\.status\.void/);
 });
+
+ 
+test("voided invoices are excluded from outstanding receivables", () => {
+  assert.match(adapter, /inv\.filter\(x=>!\["Paid","Void"\]\.includes\(x\.status\)\)/);
+});
