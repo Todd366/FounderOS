@@ -1412,6 +1412,7 @@ function renderDocumentAudit(){
 document.getElementById('documentForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const form=e.target,data=Object.fromEntries(new FormData(form).entries()),file=form.elements.file.files[0];
+ data.verificationStatus=data.verificationStatus||'Unverified';
  try{
   validateLocalDocumentFile(file);
   if(!getBusiness(data.businessId))throw Error('Select a valid business.');
@@ -1505,12 +1506,17 @@ function removeDocument(id){
  documentAudit(doc,'Document archived','Metadata and all stored versions retained');
  save();notify('Document archived. Its files and version history were preserved.');
 }
+function csvCell(value){
+ const raw=String(value??'');
+ const safe=/^[\\s]*[=+\\-@]/.test(raw)?"'"+raw:raw;
+ return '"'+safe.replace(/"/g,'""')+'"';
+}
 function exportDocumentRegister(){
  const id=currentBusinessId();
  if(!id){notify('Select one business before exporting its document register.');return;}
  const b=getBusiness(id),rows=[['Document ID','Business','Name','Category','Type','Issue date','Expiry date','Issuing authority','Version','Status','Verification','File name','Source','Email provider','Extraction status','Email message ID','Email URL','Notes']];
  db.documents.filter(d=>d.businessId===id).forEach(d=>rows.push([d.id,b.name,d.name,d.category,d.type,d.issueDate,d.expiryDate,d.issuingAuthority,d.currentVersion,d.status,d.verificationStatus,d.fileName,d.source,d.sourceProvider,d.extractionStatus,d.sourceMessageId,d.sourceEmailLink,d.notes]));
- const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+ const csv=rows.map(r=>r.map(csvCell).join(',')).join('\\n');
  const blob=new Blob([csv],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='founderos-'+b.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-document-register.csv';a.click();URL.revokeObjectURL(url);
 }
@@ -1544,6 +1550,21 @@ function removeTeamMember(){notify('Team membership management requires the auth
 function revokeTeamInvitation(){notify('Invitation management requires the authenticated shared service.');}
 function copyTeamInvitationToken(){notify('No server-backed invitation token is available.');}
 function verifyDocument(){notify('Document verification requires an authenticated reviewer and a server-side audit record. Browser-local mode cannot mark a document as verified.');}
+function enhanceFieldLabels(){
+ let sequence=0;
+ document.querySelectorAll('.field,.form-group').forEach(container=>{
+  const label=container.querySelector(':scope > label');
+  const control=container.querySelector('input:not([type=hidden]),select,textarea');
+  if(!label||!control)return;
+  if(!control.id){
+   const stem=(control.name||'control').replace(/[^a-z0-9_-]/gi,'-');
+   let id='founderos-field-'+stem+'-'+sequence++;
+   while(document.getElementById(id))id+='-x';
+   control.id=id;
+  }
+  if(!label.htmlFor)label.htmlFor=control.id;
+ });
+}
 function render(){
  renderBusinessOptions();
  renderTeam();
@@ -1633,6 +1654,8 @@ document.querySelectorAll('.modal').forEach(modal=>modal.addEventListener('click
 function toggleTaskBusiness(){
  const personal=document.getElementById('taskWorkspace').value==='personal';
  document.getElementById('taskBusinessField').classList.toggle('hidden',personal);
+ const businessSelect=document.querySelector('#taskForm select[name=businessId]');
+ if(businessSelect){businessSelect.disabled=personal;if(personal)businessSelect.value='';}
 }
 function canManageBusiness(businessId,allowed=['owner','admin','operator']){
  const role=db.businesses.find(b=>b.id===businessId)?.role;
@@ -1656,7 +1679,7 @@ function editTask(id){
  const item=db.tasks.find(x=>x.id===id);if(!item)return;
  showModal('taskModal');const form=document.getElementById('taskForm');
  form.elements.id.value=item.id;form.elements.title.value=item.title||'';form.elements.workspace.value=item.workspace||'business';
- toggleTaskBusiness();form.elements.businessId.value=item.businessId||'';form.elements.category.value=item.category||'Business';
+ toggleTaskBusiness();form.elements.businessId.value=item.workspace==='business'?item.businessId||'':'';form.elements.category.value=item.category||'Business';
  form.elements.priority.value=item.priority||'Normal';form.elements.date.value=item.date||'';
  document.getElementById('taskModalTitle').textContent='Edit Task';
 }
@@ -1725,7 +1748,7 @@ attachForm('expenseForm',x=>{
 attachForm('taskForm',x=>{
  if(x.workspace==='business'&&!getBusiness(x.businessId))throw Error('Select a valid business.');
  const existing=x.id?db.tasks.find(item=>item.id===x.id):null;
- if(existing)Object.assign(existing,x);else{x.id=uid();x.done=false;db.tasks.push(x);}
+ if(existing)Object.assign(existing,{...x,businessId:x.workspace==='business'?x.businessId:''});else{x.id=uid();x.done=false;x.businessId=x.workspace==='business'?x.businessId:'';db.tasks.push(x);}
 });
 attachForm('eventForm',x=>{
  if(x.end<=x.start)throw Error('End time must be after start time.');
@@ -1813,7 +1836,7 @@ function exportCSV(){
  db.invoices.forEach(x=>rows.push([
   businessName(x.businessId),x.number,x.client,x.amount,x.currency,x.date,x.status
  ]));
- const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+ const csv=rows.map(r=>r.map(csvCell).join(',')).join('\\n');
  const blob=new Blob([csv],{type:'text/csv'});
  const url=URL.createObjectURL(blob);
  const a=document.createElement('a');a.href=url;a.download='founderos-invoices.csv';a.click();
@@ -1822,6 +1845,7 @@ function exportCSV(){
 function resetData(){
  notify('This control does not delete records. Export your metadata backup first; document originals are stored separately in browser IndexedDB.');
 }
+enhanceFieldLabels();
 loadGlobalSettings();
 render();
 </script>
