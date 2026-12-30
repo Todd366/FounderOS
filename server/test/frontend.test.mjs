@@ -99,7 +99,8 @@ test("client and project edit actions are wired to authenticated update routes",
 test("client and project modals reset to create labels and hide actions from read-only roles", () => {
   assert.ok(html.includes("clientModalTitle').textContent='Add Client'"));
   assert.ok(html.includes("projectModalTitle').textContent='Create Project'"));
-  assert.ok(html.includes('["owner","admin","operator"].includes(db.businesses.find(b=>b.id===x.businessId)?.role)'));
+  assert.ok(html.includes("function canManageBusiness(businessId,allowed=['owner','admin','operator'])"));
+  assert.ok(html.includes('return !role||allowed.includes(role)'));
 });
 
 test("business modal title resets correctly between create and edit", () => {
@@ -121,4 +122,31 @@ test("calendar supports owner-only event editing and resets the event modal", ()
   assert.ok(adapter.includes("window.editFounderEvent"));
   assert.ok(adapter.includes("ownerUserId===db.currentUserId"));
   assert.ok(adapter.includes('x.id?"/api/events/"+encodeURIComponent(x.id)'));
+});
+
+test("browser-local mode opens without login while preserving the API adapter source", () => {
+  assert.ok(html.includes("Browser-local workspace:"));
+  assert.ok(!html.includes("Authenticated workspace:"));
+  assert.ok(!html.includes('<script src="./founderos-api.js"'));
+  assert.ok(adapter.includes("function loadWorkspace()"));
+});
+
+test("local finance keeps unavailable currency conversion and payment evidence explicit", () => {
+  assert.ok(html.includes("FX rate required"));
+  assert.ok(html.includes("paymentVerification='user_recorded_unverified'"));
+  assert.ok(html.includes("Settlement has not been independently verified"));
+  assert.ok(html.includes("Business income is added to recorded revenue"));
+});
+
+test("local document archive preserves original versions and supports restore", () => {
+  assert.ok(html.includes("doc.status='Archived'"));
+  assert.ok(html.includes("function restoreDocument(id)"));
+  assert.ok(html.includes("Metadata and all stored versions retained"));
+  assert.ok(!html.includes("db.documents=db.documents.filter(d=>d.id!==id)"));
+});
+
+test("local document requirement selections are independent from on-file status", () => {
+  assert.ok(html.includes("selected=new Set(required)"));
+  assert.ok(html.includes("selected.has(label)?'checked':''"));
+  assert.ok(html.includes("found?'<span class=\"status\">On file</span>'"));
 });
