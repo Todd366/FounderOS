@@ -167,7 +167,7 @@ test("new and edited local documents retain an explicit unverified state", () =>
 test("CSV exports escape spreadsheet formula prefixes and preserve line breaks", () => {
   assert.ok(html.includes("function csvCell(value)"));
   assert.ok(html.includes("const safe=/^[\\s]*[=+\\-@]/.test(raw)"));
-  assert.equal([...html.matchAll(/rows\.map\(r=>r\.map\(csvCell\)\.join\(','\)\)\.join\('\\\\n'\)/g)].length, 2);
+  assert.equal([...html.matchAll(/rows\.map\(r=>r\.map\(csvCell\)\.join\(','\)\)\.join\('\\n'\)/g)].length, 2);
 });
 
 test("form controls receive programmatic label associations", () => {
