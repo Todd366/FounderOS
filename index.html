@@ -733,7 +733,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <!-- ADD BUSINESS -->
 <div class="modal" id="businessModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3 id="businessModalTitle">Register New Business</h3><button class="close" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3 id="businessModalTitle">Register New Business</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
 <form id="businessForm">
 <input type="hidden" name="id">
 <div class="form-grid">
@@ -779,7 +779,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <!-- DOCUMENT UPLOAD / METADATA -->
 <div class="modal" id="documentModal">
  <div class="modal-box" tabindex="-1">
-  <div class="modal-head"><h3>Register Business Document</h3><button class="close" onclick="closeModals()">×</button></div>
+  <div class="modal-head"><h3>Register Business Document</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
   <form id="documentForm">
    <input type="hidden" name="id">
    <div class="field"><label>Business workspace</label><select name="businessId" class="business-options" required></select></div>
@@ -811,7 +811,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <!-- CLIENT -->
 <div class="modal" id="clientModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3 id="clientModalTitle">Add Client</h3><button class="close" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3 id="clientModalTitle">Add Client</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
 <form id="clientForm">
 <input type="hidden" name="id">
 <div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
@@ -826,7 +826,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <!-- PROJECT -->
 <div class="modal" id="projectModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3 id="projectModalTitle">Create Project</h3><button class="close" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3 id="projectModalTitle">Create Project</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
 <form id="projectForm">
 <input type="hidden" name="id">
 <div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
@@ -844,7 +844,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <!-- INVOICE -->
 <div class="modal" id="invoiceModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3>Create Invoice</h3><button class="close" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3>Create Invoice</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
 <form id="invoiceForm">
 <div class="form-grid">
 <div class="field full"><label>Business</label><select name="businessId" class="business-options" required></select></div>
@@ -865,7 +865,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <!-- EXPENSE -->
 <div class="modal" id="expenseModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3>Record Transaction</h3><button class="close" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3>Record Transaction</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
 <form id="expenseForm">
 <div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
 <div class="field"><label>Description</label><input name="description" required></div>
@@ -885,7 +885,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <!-- TASK -->
 <div class="modal" id="taskModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3 id="taskModalTitle">Add Task</h3><button class="close" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3 id="taskModalTitle">Add Task</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
 <form id="taskForm">
 <input type="hidden" name="id">
 <div class="field"><label>Task</label><input name="title" required></div>
@@ -904,7 +904,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <!-- EVENT -->
 <div class="modal" id="eventModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3 id="eventModalTitle">Schedule Time Block</h3><button class="close" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3 id="eventModalTitle">Schedule Time Block</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
 <form id="eventForm">
 <input type="hidden" name="id">
 <div class="field"><label>Activity</label><input name="title" required></div>
@@ -1209,7 +1209,7 @@ function renderTasks(){
  });
  document.getElementById('taskList').innerHTML=list.map(x=>`
  <div class="task ${x.done?'done':''}">
- <input type="checkbox" ${x.done?'checked':''} onchange="toggleTask('${x.id}')">
+ <input type="checkbox" aria-label="Mark ${escapeHTML(x.title)} complete" ${x.done?'checked':''} onchange="toggleTask('${x.id}')">
  <span style="flex:1">${escapeHTML(x.title)}
  <small style="display:block;color:var(--muted)">
  ${x.workspace==='personal'?'Personal':escapeHTML(businessName(x.businessId))}
@@ -1463,11 +1463,13 @@ async function viewDocumentVersions(id){
 }
 function promptDocumentVersion(id){
  const doc=db.documents.find(d=>d.id===id);if(!doc)return;
+ if(doc.status==='Archived')return notify('Restore this document before adding a new version.');
  const input=document.getElementById('documentVersionInput');input.value='';input.dataset.documentId=id;input.click();
 }
 async function addDocumentVersion(input){
  const id=input.dataset.documentId,file=input.files[0];if(!id||!file)return;
  const doc=db.documents.find(d=>d.id===id);if(!doc)return;
+ if(doc.status==='Archived')return notify('Restore this document before adding a new version.');
  try{
   validateLocalDocumentFile(file);
   const version=Number(doc.currentVersion||1)+1,key=id+'-v'+version;
