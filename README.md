@@ -2,11 +2,13 @@
 
 FounderOS is a multi-business operating workspace being developed for business administration, governance records, finance evidence and founder operations.
 
-**Repository status (27 December 2026): development foundation; not production approved.**
+**Repository status (30 December 2026): browser-local UI plus a separately implemented API foundation; not production approved.**
 
 ## Repository structure
 
-- `index.html` and `founderos-api.js` — authenticated browser interface and API adapter.
+- `index.html` — browser-local application interface; records use localStorage and document files use IndexedDB.
+- `founderos-api.js` — retained authenticated API adapter source; it is not loaded by the current `index.html` browser-local mode.
+- `server/` — TypeScript/Express API foundation and PostgreSQL schema.
 - `server/` — TypeScript/Express API foundation and PostgreSQL schema.
 - `docs/PRODUCTION_READINESS.md` — evidence-based delivery gates and release decision.
 - `docs/SECURITY_MODEL.md` — trust boundaries and security requirements.
@@ -14,12 +16,12 @@ FounderOS is a multi-business operating workspace being developed for business a
 - `docs/API_REFERENCE.md` — implemented API routes, role matrix and known gaps.
 - `docker-compose.yml` — local PostgreSQL development service.
 
-The main HTML interface now loads businesses, clients, projects, invoices, financial transactions, tasks, calendar events and founder preferences from the authenticated API. Authentication tokens are held in sessionStorage. Existing browser-local data is not automatically migrated. Document files use a private server volume in the current Compose deployment; managed object storage, off-site file backup, retention automation and disaster-recovery testing remain outstanding.
+The current main HTML interface opens without an account login and stores business, client, project, invoice, transaction, task, calendar and preference records in the current browser. Document files are stored in browser IndexedDB. This is device/browser-local storage, not a shared server, encrypted vault, malware-scanned document store or off-device backup. The Team & Access, server Audit Trail and account-password controls are explicitly unavailable in this mode. The authenticated API and adapter source remain in the repository, but the current page does not load that adapter. No automatic migration between browser-local and PostgreSQL records is implemented.
 
 ## Current API foundation
 
 - Account registration and login with bcrypt password hashing; eight-hour signed bearer sessions and server-side account-wide session revocation on sign-out.
-- Authenticated main interface with explicit API endpoint configuration and session-only token storage.
+- The API adapter source retains the authenticated interface workflow, but it is currently disconnected from the main page while the browser-local no-login mode is active.
 - Business profile creation and update, membership-scoped listing, role-gated member invitations and acceptance.
 - Persistent personal and business tasks, calendar events and founder preferences.
 - Team & Access workspace for membership visibility, role management, reasoned member removal, one-time invitation creation, manual secure token delivery, revocation and email-bound acceptance.
@@ -53,9 +55,9 @@ These components are a foundation, not a complete security or compliance certifi
 7. Run tests with `npm test`.
 8. Start the API with `npm run dev`.
 9. In a second terminal, serve the repository root with `python -m http.server 5173`.
-10. Open `http://localhost:5173`, enter `http://localhost:4000` as the API address, then register or sign in.
+10. Open `http://localhost:5173`. The browser-local workspace is available immediately; no API address or login is required.
 
-The API defaults to `http://localhost:4000`. The API runtime uses the restricted database account; run migrations through the separate migration credential. Production mode refuses to start unless malware scanning is explicitly required; the Compose API enforces this setting. When using `npm run dev`, document scanning defaults to disabled for local development. Do not use that mode for confidential documents. The Docker Compose API requires ClamAV and fails closed when scanning is unavailable. For a hosted frontend, set `CORS_ORIGIN` to the exact frontend origin and deploy the API separately over HTTPS before connecting it.
+The browser-local UI does not require PostgreSQL or an API process. To work on the API foundation separately, start it at `http://localhost:4000` using the configured database and migration credentials. The API runtime uses the restricted database account; run migrations through the separate migration credential. Production mode refuses to start unless malware scanning is explicitly required; the Compose API enforces this setting. When using `npm run dev`, document scanning defaults to disabled for local development. Do not use that mode for confidential documents. The Docker Compose API requires ClamAV and fails closed when scanning is unavailable. For a hosted frontend, set `CORS_ORIGIN` to the exact frontend origin and deploy the API separately over HTTPS before connecting it.
 
 ### Run the API in Docker
 
@@ -125,13 +127,13 @@ Send authenticated requests with `Authorization: Bearer <token>`. Transaction en
 
 ## Important boundaries
 
-- Business, client, project, invoice, transaction, task, calendar, preference and document screens now use the authenticated API. New document files are stored in a private persistent Docker volume, versioned, checksummed and scanned with ClamAV in the Compose runtime. Existing browser-local document files are not automatically migrated.
+- The current browser UI uses browser-local persistence only. The server API independently implements authenticated routes for the same broad business domains, but those routes are not connected to the current main page. The Docker API document store and ClamAV scanning apply only when using the API directly; they do not protect browser-local IndexedDB files.
 - Gmail and Outlook OAuth, mailbox synchronization, attachment ingestion and automatic extraction are not yet implemented in the API.
 - Invitation tokens are hashed at rest; email delivery is not configured and must be handled through an approved secure channel.
 - The schema stores encrypted-token bytes but no production key-management or OAuth flow is implemented.
 - New document uploads use a private Docker volume, server-generated storage keys, SHA-256 checksums, immutable versions, membership-authorized downloads and ClamAV fail-closed scanning in Compose. Managed object storage, off-site backups, retention automation and a production file-volume restore rehearsal remain pending.
 - Financial extraction candidates require human review. An email notification is not independent proof that funds settled.
-- Cross-currency reporting requires a manually configured rate. Without one, the UI does not apply an illustrative or stale fallback.
+- Cross-currency reporting requires a manually configured rate. If the rate is blank or unavailable, the browser UI now displays `FX rate required` instead of silently treating missing conversion as zero.
 - The application is not a certified accounting, tax, legal, or compliance system.
 - Never use the sample values in `.env.example` as production secrets.
 - Do not place real confidential or financial records into a deployment until the production release gates are completed; the current hosted API has not been provisioned or independently security-tested.
