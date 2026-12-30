@@ -400,7 +400,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
   <div class="heading">
     <div>
       <h1>Team & Access</h1>
-      <p class="subtitle">Manage business membership and securely issue or accept invitations.</p>
+      <p class="subtitle">Shared membership and invitations require an authenticated server connection; they are disabled in browser-local mode.</p>
     </div>
   </div>
   <div class="card">
@@ -452,7 +452,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
   <div class="heading">
     <div>
       <h1>Audit Trail</h1>
-      <p class="subtitle">Append-only server records of business activity, review decisions and administrative changes.</p>
+      <p class="subtitle">Server-side audit records require an authenticated shared service. Browser-local document activity is shown separately and is not tamper-proof.</p>
     </div>
     <button class="btn secondary" onclick="window.loadWorkspace()">Refresh records</button>
   </div>
@@ -676,7 +676,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <!-- BUSINESS DOCUMENTATION -->
 <section class="page" id="documents">
   <div class="heading">
-    <div><h1>Business Documentation & Records</h1><p class="subtitle">A separate, auditable document workspace for each business.</p></div>
+    <div><h1>Business Documentation & Records</h1><p class="subtitle">Document metadata and version history stored in this browser, organized by business.</p></div>
     <button class="btn" onclick="showDocumentModal()">+ Upload Document</button>
   </div>
   <div class="grid metrics">
