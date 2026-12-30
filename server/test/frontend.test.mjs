@@ -194,3 +194,12 @@ test("calendar actions remain compatible with local and authenticated adapters",
   assert.ok(adapter.includes("window.editFounderEvent"));
   assert.ok(adapter.includes("window.deleteFounderEvent"));
 });
+
+test("local financial transactions can be archived and restored without deletion", () => {
+  assert.ok(html.includes("function archiveTransaction(id)"));
+  assert.ok(html.includes("function restoreTransaction(id)"));
+  assert.ok(html.includes("expenses=db.expenses.filter(x=>x.businessId===businessId&&!x.archivedAt)"));
+  assert.ok(html.includes("Transaction archived. Its original record was preserved."));
+  assert.ok(html.includes("delete item.archivedAt;delete item.archiveReason;"));
+  assert.ok(!html.includes("removeItem('expenses'"));
+});
