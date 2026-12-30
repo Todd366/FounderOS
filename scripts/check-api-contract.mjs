@@ -23,6 +23,6 @@ for (const [method, route] of [
 
 assert.match(adapter, /document-requirements",\{method:"PUT"/, "Document requirement updates must use the implemented PUT route.");
 assert.match(adapter, /\/api\/preferences",\{method:"PUT"/, "Preference updates must use the implemented PUT route.");
-assert.match(adapter, /\/api\/events\/"\+encodeURIComponent\(x\.id\),\{method:x\.id\?"PATCH":"POST"/, "Calendar edits must use the implemented PATCH route.");
+assert.ok(adapter.includes('api(x.id?"/api/events/"+encodeURIComponent(x.id):"/api/events",{method:x.id?"PATCH":"POST"'), "Calendar edits must use the implemented PATCH route.");
 
 console.log("FounderOS API route and CORS contract checks passed.");
