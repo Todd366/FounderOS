@@ -60,8 +60,8 @@
 
 ## Known authorization gaps
 
-- No business membership role-change or member-removal endpoint.
-- No MFA, email verification, password recovery or explicit session revocation.
+- No MFA, email verification or email-based password recovery.
+- Membership role changes and reasoned member removal are implemented in the API; verify their route-level tests before release.
 - No complete PostgreSQL row-level security policy set.
 - No independent authorization penetration test.
 - No enforced maker-checker separation between the person who creates and the person who approves a financial or document record.
