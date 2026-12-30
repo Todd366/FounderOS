@@ -185,3 +185,12 @@ test("archived documents cannot be edited or receive new versions", () => {
   assert.ok(html.includes("if(doc.status==='Archived')return notify('Restore this document before adding a new version.')"));
   assert.ok(html.includes("if(!doc||doc.status==='Archived')return;"));
 });
+
+test("calendar actions remain compatible with local and authenticated adapters", () => {
+  assert.ok(html.includes('onclick="editFounderEvent('));
+  assert.ok(html.includes('onclick="deleteFounderEvent('));
+  assert.ok(html.includes("function editFounderEvent(id){editEvent(id);}"));
+  assert.ok(html.includes("function deleteFounderEvent(id){removeItem('events',id);}"));
+  assert.ok(adapter.includes("window.editFounderEvent"));
+  assert.ok(adapter.includes("window.deleteFounderEvent"));
+});
