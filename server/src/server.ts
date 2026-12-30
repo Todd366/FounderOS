@@ -15,7 +15,7 @@ import { pool, withTransaction } from "./db.js";
 const app = express();
 app.disable("x-powered-by");
 app.use(helmet());
-app.use(cors({ origin: config.CORS_ORIGIN, credentials: false, methods: ["GET", "POST", "PATCH", "DELETE"] }));
+app.use(cors({ origin: config.CORS_ORIGIN, credentials: false, methods: ["GET", "POST", "PUT", "PATCH", "DELETE"] }));
 app.use(express.json({ limit: "1mb", strict: true }));
 app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false }));
 
