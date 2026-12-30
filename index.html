@@ -1219,6 +1219,8 @@ function renderTasks(){
  ${x.workspace==="personal"||canManageBusiness(x.businessId)?`<button class="btn secondary small" onclick="editTask('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('tasks','${x.id}')">×</button>`:""}
  </div>`).join('')||'<div class="empty">No tasks found.</div>';
 }
+function editFounderEvent(id){editEvent(id);}
+function deleteFounderEvent(id){removeItem('events',id);}
 function renderCalendar(){
  const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
  document.getElementById('weekGrid').innerHTML=days.map(day=>`
@@ -1228,7 +1230,7 @@ function renderCalendar(){
  ${escapeHTML(x.title)}
  <small>${escapeHTML(x.start)} – ${escapeHTML(x.end)}</small>
  <small>${escapeHTML(x.businessId?businessName(x.businessId):x.category)}</small>
- <small><button class="btn secondary small" onclick="editEvent('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('events','${x.id}')">Remove</button></small>
+ <small><button class="btn secondary small" onclick="editFounderEvent('${x.id}')">Edit</button> <button class="btn danger small" onclick="deleteFounderEvent('${x.id}')">Remove</button></small>
  </div>`).join('')}
  </div>`).join('');
 }
