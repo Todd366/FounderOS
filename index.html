@@ -442,7 +442,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
   </div>
   <div class="card" style="margin-top:18px">
     <h3>Accept an invitation</h3>
-    <p class="doc-meta">Sign in with the exact email address the invitation was issued to. The server validates the token, expiry and account email.</p>
+    <p class="doc-meta">Invitation acceptance is unavailable in browser-local mode. A shared authenticated service is required to validate identity, expiry and membership.</p>
     <div class="form-group"><label for="teamAcceptToken">Invitation token</label><input id="teamAcceptToken" autocomplete="off" maxlength="128" placeholder="Paste the invitation token"></div>
     <button class="btn secondary" onclick="acceptTeamInvitation()">Accept invitation</button>
   </div>
@@ -1143,28 +1143,22 @@ function renderProjects(){
  }).join('')||emptyRow(6);
 }
 function renderInvoices(){
- const c=selectedCurrency();
- document.getElementById('invoicesTable').innerHTML=filtered(db.invoices).map(x=>`
- <tr>
- <td>${escapeHTML(businessName(x.businessId))}</td>
- <td>${escapeHTML(x.number)}</td><td>${escapeHTML(x.client)}</td>
- <td>${money(convert(x.amount,x.currency||'BWP',c),c)}</td>
- <td>${escapeHTML(x.date)}</td><td>${statusHTML(x.status)}</td>
- <td>
- <button class="btn secondary small" onclick="printInvoice('${x.id}')">Print</button>
- <button class="btn secondary small" onclick="markPaid('${x.id}')">Paid</button>
- <button class="btn danger small" onclick="removeItem('invoices','${x.id}')">×</button>
- </td></tr>`).join('')||emptyRow(7);
+ const currency=selectedCurrency();
+ document.getElementById('invoicesTable').innerHTML=filtered(db.invoices).map(invoice=>{
+  const actions=invoice.status==='Paid'||invoice.status==='Void'
+   ?'<span class="doc-meta">'+(invoice.status==='Paid'?'Payment reference: '+escapeHTML(invoice.paymentReference||'Not recorded'):'Void reason: '+escapeHTML(invoice.voidReason||'Not recorded'))+'</span>'
+   :'<button class="btn secondary small" onclick="markPaid(\''+invoice.id+'\')">Record payment</button> <button class="btn danger small" onclick="voidInvoice(\''+invoice.id+'\')">Void</button>';
+  return `<tr><td>${escapeHTML(businessName(invoice.businessId))}</td><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.client)}</td><td>${money(convert(invoice.amount,invoice.currency||'BWP',currency),currency)}</td><td>${escapeHTML(invoice.date)}</td><td>${statusHTML(invoice.status)}</td><td><button class="btn secondary small" onclick="printInvoice('${invoice.id}')">Print</button> ${actions}</td></tr>`;
+ }).join('')||emptyRow(7);
 }
 function renderExpenses(){
  const c=selectedCurrency();
  document.getElementById('expensesTable').innerHTML=filtered(db.expenses).map(x=>`
  <tr><td>${escapeHTML(businessName(x.businessId))}</td>
  <td>${escapeHTML(x.description)}</td><td>${escapeHTML(x.category)}</td>
- <td>${escapeHTML(x.type)}</td>
+ <td>${escapeHTML(x.type)}<div class="doc-meta">Browser-local entry · not independently reviewed</div></td>
  <td>${money(convert(x.amount,x.currency||'BWP',c),c)}</td>
- <td>${escapeHTML(x.date)}</td>
- <td><button class="btn danger small" onclick="removeItem('expenses','${x.id}')">Delete</button></td></tr>
+ <td>${escapeHTML(x.date)}</td><td><span class="tag">Preserved</span></td></tr>
  `).join('')||emptyRow(7);
 }
 function renderFinance(){
@@ -1324,7 +1318,7 @@ function showDocumentModal(){
  if(db.selectedBusiness!=='all')selector.value=db.selectedBusiness;
 }
 function editDocument(id){
- const doc=db.documents.find(d=>d.id===id);if(!doc)return;
+ const doc=db.documents.find(d=>d.id===id);if(!doc||doc.status==='Archived')return;
  showModal('documentModal');
  const form=document.getElementById('documentForm');
  document.querySelector('#documentModal h3').textContent='Edit Document Details';
@@ -1369,12 +1363,12 @@ function renderDocuments(){
  const status=document.getElementById('docStatusFilter')?.value||'all';
  const filteredDocs=list.filter(d=>(!q||(d.name+' '+d.type+' '+(d.notes||'')).toLowerCase().includes(q))&&(cat==='all'||d.category===cat)&&(status==='all'||d.status===status));
  const today=new Date();today.setHours(0,0,0,0);
- const expiring=list.filter(d=>d.expiryDate&&documentExpiryState(d)==='Expiring soon');
- const expired=list.filter(d=>d.expiryDate&&documentExpiryState(d)==='Expired');
+ const expiring=list.filter(d=>d.status!=='Archived'&&d.expiryDate&&documentExpiryState(d)==='Expiring soon');
+ const expired=list.filter(d=>d.status!=='Archived'&&d.expiryDate&&documentExpiryState(d)==='Expired');
  document.getElementById('docTotal').textContent=list.length;
  document.getElementById('docExpiring').textContent=expiring.length;
  document.getElementById('docExpired').textContent=expired.length;
- document.getElementById('docUnverified').textContent=list.filter(d=>d.verificationStatus==='Unverified').length;
+ document.getElementById('docUnverified').textContent=list.filter(d=>d.status!=='Archived'&&d.verificationStatus==='Unverified').length;
  document.getElementById('docLibraryBusiness').textContent=db.selectedBusiness==='all'?'All business libraries':businessName(db.selectedBusiness);
  document.getElementById('documentsTable').innerHTML=filteredDocs.map(d=>{
   const exp=documentExpiryState(d);
@@ -1386,13 +1380,10 @@ function renderDocuments(){
    <td>${statusHTML(d.status==='Expired'?'Expired':d.status)}</td>
    <td><span class="tag">${escapeHTML(d.verificationStatus)}</span></td>
    <td><div class="doc-actions">
-    <button class="btn secondary small" onclick="downloadDocument('${d.id}')">Open</button>
-    <button class="btn secondary small" onclick="editDocument('${d.id}')">Edit</button>
-    <button class="btn secondary small" onclick="viewDocumentVersions('${d.id}')">Versions</button>
-    <button class="btn secondary small" onclick="promptDocumentVersion('${d.id}')">New version</button>
-    ${d.verificationStatus==='Unverified'&&d.canVerify?'<button class="btn small" onclick="verifyDocument(\''+d.id+'\',\'verified\')">Verify</button><button class="btn danger small" onclick="verifyDocument(\''+d.id+'\',\'rejected\')">Reject</button>':''}
-    <button class="btn secondary small" onclick="removeDocument('${d.id}')">Archive</button>
-   </div></td></tr>`;
+    ${d.status==='Archived'
+      ?'<button class="btn secondary small" onclick="restoreDocument(\''+d.id+'\')">Restore</button>'
+      :'<button class="btn secondary small" onclick="downloadDocument(\''+d.id+'\')">Open</button><button class="btn secondary small" onclick="editDocument(\''+d.id+'\')">Edit</button><button class="btn secondary small" onclick="viewDocumentVersions(\''+d.id+'\')">Versions</button><button class="btn secondary small" onclick="promptDocumentVersion(\''+d.id+'\')">New version</button>'+(d.verificationStatus==='Unverified'&&d.canVerify?'<button class="btn small" onclick="verifyDocument(\''+d.id+'\',\'verified\')">Verify</button><button class="btn danger small" onclick="verifyDocument(\''+d.id+'\',\'rejected\')">Reject</button>':'')+'<button class="btn secondary small" onclick="removeDocument(\''+d.id+'\')">Archive</button>'}
+   </div></td></tr>`
  }).join('')||emptyRow(7);
  const alertItems=[...expired,...expiring].sort((a,b)=>(a.expiryDate||'').localeCompare(b.expiryDate||''));
  document.getElementById('docAlerts').innerHTML=alertItems.map(d=>`<div class="task"><span style="flex:1"><strong>${escapeHTML(d.name)}</strong><small style="display:block;color:var(--muted)">${escapeHTML(businessName(d.businessId))} · ${escapeHTML(d.expiryDate)}</small></span><span class="status ${documentExpiryState(d)==='Expired'?'overdue':'pending'}">${documentExpiryState(d)}</span></div>`).join('')||'<div class="doc-ok">No expired documents or expiries within 30 days in this view.</div>';
@@ -1487,7 +1478,13 @@ async function downloadDocument(id){
   save();
  }catch(err){notify('Unable to retrieve the stored file.');}
 }
-async function removeDocument(id){
+async function restoreDocument(id){
+ const doc=db.documents.find(d=>d.id===id);if(!doc||doc.status!=='Archived')return;
+ doc.status='Active';doc.updatedAt=new Date().toISOString();
+ documentAudit(doc,'Document restored','Archived record and all versions retained');
+ save();notify('Document restored.');
+}
+function removeDocument(id){
  const doc=db.documents.find(d=>d.id===id);if(!doc||doc.status==='Archived')return;
  if(!confirm('Archive this document? Its metadata and every stored version will be preserved.'))return;
  doc.status='Archived';doc.updatedAt=new Date().toISOString();
@@ -1513,6 +1510,10 @@ function renderTeam(){
  const invitations=document.getElementById('teamInvitationsList');if(invitations)invitations.innerHTML='<p class="doc-meta">No server-backed invitation service is connected in browser-local mode.</p>';
  const tokenPanel=document.getElementById('teamInviteTokenPanel');if(tokenPanel)tokenPanel.hidden=true;
  section.querySelectorAll('input,select,button').forEach(control=>{control.disabled=true;});
+ const passwordForm=document.getElementById('passwordChangeForm');
+ if(passwordForm)passwordForm.querySelectorAll('input,button').forEach(control=>{control.disabled=true;});
+ const passwordStatus=document.getElementById('passwordChangeStatus');
+ if(passwordStatus)passwordStatus.textContent='Unavailable in browser-local mode; no authenticated account session exists.';
 }
 function renderAuditTrail(){
  const notice=document.getElementById('auditAccessNotice');
@@ -1695,6 +1696,11 @@ attachForm('projectForm',x=>{
 attachForm('invoiceForm',x=>{
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
  if(db.invoices.some(i=>i.businessId===x.businessId&&i.number===x.number))throw Error('Invoice number already exists for this business.');
+ if(x.status==='Paid'){
+  const reference=prompt('Enter the payment evidence reference. This local entry is user-recorded and not independently verified:');
+  if(reference===null||reference.trim().length<3)throw Error('A meaningful payment reference is required before recording payment.');
+  x.paymentReference=reference.trim();x.paidAt=new Date().toISOString();x.paymentVerification='user_recorded_unverified';
+ }
  x.id=uid();db.invoices.push(x);
 });
 attachForm('expenseForm',x=>{
@@ -1725,12 +1731,21 @@ function removeItem(collection,id){
  save();notify('Record deleted.');
 }
 function markPaid(id){
- const invoice=db.invoices.find(item=>item.id===id);if(!invoice)return;
+ const invoice=db.invoices.find(item=>item.id===id);if(!invoice||['Paid','Void'].includes(invoice.status))return;
  const reference=prompt('Enter the payment evidence reference (bank statement, receipt or transaction reference). This local entry is user-recorded and is not independently verified:');
  if(reference===null)return;
  if(reference.trim().length<3)return notify('A meaningful payment reference is required.');
  invoice.status='Paid';invoice.paymentReference=reference.trim();invoice.paidAt=new Date().toISOString();invoice.paymentVerification='user_recorded_unverified';
  save();notify('Payment reference recorded locally. Settlement has not been independently verified.');
+}
+function voidInvoice(id){
+ const invoice=db.invoices.find(item=>item.id===id);if(!invoice||['Paid','Void'].includes(invoice.status))return;
+ const reason=prompt('Enter the reason for voiding invoice '+invoice.number+' (at least 5 characters):');
+ if(reason===null)return;
+ if(reason.trim().length<5)return notify('A meaningful void reason is required.');
+ if(!confirm('Void invoice '+invoice.number+'? The record will be preserved.'))return;
+ invoice.status='Void';invoice.voidReason=reason.trim();invoice.voidedAt=new Date().toISOString();
+ save();notify('Invoice voided locally. The original record and reason were preserved.');
 }
 function printInvoice(id){
  const x=db.invoices.find(i=>i.id===id);
