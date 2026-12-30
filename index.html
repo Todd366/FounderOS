@@ -1122,7 +1122,7 @@ function renderBusinesses(){
 }
 function renderClients(){
  document.getElementById('clientsTable').innerHTML=filtered(db.clients).map(x=>{
-  const canManage=["owner","admin","operator"].includes(db.businesses.find(b=>b.id===x.businessId)?.role);
+  const canManage=canManageBusiness(x.businessId);
   return `
  <tr><td>${escapeHTML(businessName(x.businessId))}</td>
  <td>${escapeHTML(x.name)}</td><td>${escapeHTML(x.contact)}</td>
@@ -1133,7 +1133,7 @@ function renderClients(){
 }
 function renderProjects(){
  document.getElementById('projectsTable').innerHTML=filtered(db.projects).map(x=>{
-  const canManage=["owner","admin","operator"].includes(db.businesses.find(b=>b.id===x.businessId)?.role);
+  const canManage=canManageBusiness(x.businessId);
   return `
  <tr><td>${escapeHTML(businessName(x.businessId))}</td>
  <td>${escapeHTML(x.name)}</td><td>${escapeHTML(x.client)}</td>
@@ -1208,7 +1208,7 @@ function renderTasks(){
  · ${escapeHTML(x.category)} · ${escapeHTML(x.date||'No deadline')}
  </small></span>
  <span class="tag">${escapeHTML(x.priority)}</span>
- ${x.workspace==="personal"||["owner","admin","operator"].includes(db.businesses.find(b=>b.id===x.businessId)?.role)?`<button class="btn secondary small" onclick="editTask('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('tasks','${x.id}')">×</button>`:""}
+ ${x.workspace==="personal"||canManageBusiness(x.businessId)?`<button class="btn secondary small" onclick="editTask('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('tasks','${x.id}')">×</button>`:""}
  </div>`).join('')||'<div class="empty">No tasks found.</div>';
 }
 function renderCalendar(){
@@ -1489,8 +1489,34 @@ function exportDocumentRegister(){
  a.href=url;a.download='founderos-'+b.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-document-register.csv';a.click();URL.revokeObjectURL(url);
 }
 
+function renderTeam(){
+ const section=document.getElementById('team');if(!section)return;
+ const notice=document.getElementById('teamAccessNotice');
+ if(notice){notice.hidden=false;notice.textContent='Team membership and invitations require an authenticated shared service. This browser-local workspace does not provide account identity or secure multi-user access.';}
+ const panel=document.getElementById('teamInvitePanel');if(panel)panel.hidden=true;
+ const members=document.getElementById('teamMembersList');if(members)members.innerHTML='<p class="doc-meta">No server-backed member register is connected in browser-local mode.</p>';
+ const invitations=document.getElementById('teamInvitationsList');if(invitations)invitations.innerHTML='<p class="doc-meta">No server-backed invitation service is connected in browser-local mode.</p>';
+ const tokenPanel=document.getElementById('teamInviteTokenPanel');if(tokenPanel)tokenPanel.hidden=true;
+ section.querySelectorAll('input,select,button').forEach(control=>{control.disabled=true;});
+}
+function renderAuditTrail(){
+ const notice=document.getElementById('auditAccessNotice');
+ if(notice){notice.hidden=false;notice.textContent='This browser-local workspace has no authenticated server audit register. Document actions are recorded in the separate local document history, which is not tamper-proof.';}
+ const count=document.getElementById('auditEventCount');if(count)count.textContent='Server-side audit events are unavailable in browser-local mode.';
+ const rows=document.getElementById('auditEventRows');if(rows)rows.innerHTML=emptyRow(6);
+ const select=document.getElementById('auditBusinessSelect');if(select)select.disabled=true;
+}
+function loadWorkspace(){render();notify('Browser-local workspace refreshed.');}
+function createTeamInvitation(){notify('Team invitations require the authenticated shared service.');}
+function acceptTeamInvitation(){notify('Invitation acceptance requires the authenticated shared service.');}
+function updateTeamMemberRole(){notify('Team role management requires the authenticated shared service.');}
+function removeTeamMember(){notify('Team membership management requires the authenticated shared service.');}
+function revokeTeamInvitation(){notify('Invitation management requires the authenticated shared service.');}
+function copyTeamInvitationToken(){notify('No server-backed invitation token is available.');}
 function render(){
  renderBusinessOptions();
+ renderTeam();
+ renderAuditTrail();
  renderDashboard();
  renderBusinesses();
  renderClients();
@@ -1511,7 +1537,7 @@ function navigate(page){
  document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
  document.getElementById(page).classList.add('active');
  const names={
- dashboard:'Group Command Center',businesses:'My Businesses',
+ dashboard:'Group Command Center',businesses:'My Businesses',team:'Team & Access',audit:'Audit Trail',
  clients:'Clients',projects:'Projects',invoices:'Invoices',
  expenses:'Expenses & Drawings',finance:'Financial Reports',
  tax:'Tax & Savings',personal:'Personal Workspace',
@@ -1577,6 +1603,32 @@ function toggleTaskBusiness(){
  const personal=document.getElementById('taskWorkspace').value==='personal';
  document.getElementById('taskBusinessField').classList.toggle('hidden',personal);
 }
+function canManageBusiness(businessId,allowed=['owner','admin','operator']){
+ const role=db.businesses.find(b=>b.id===businessId)?.role;
+ return !role||allowed.includes(role);
+}
+function editClient(id){
+ const item=db.clients.find(x=>x.id===id);if(!item)return;
+ showModal('clientModal');const form=document.getElementById('clientForm');
+ form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name||'';
+ form.elements.contact.value=item.contact||'';form.elements.project.value=item.project||'';
+ document.getElementById('clientModalTitle').textContent='Edit Client';
+}
+function editProject(id){
+ const item=db.projects.find(x=>x.id===id);if(!item)return;
+ showModal('projectModal');const form=document.getElementById('projectForm');
+ form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name||'';
+ form.elements.client.value=item.client||'';form.elements.deadline.value=item.deadline||'';form.elements.status.value=item.status||'Planning';
+ document.getElementById('projectModalTitle').textContent='Edit Project';
+}
+function editTask(id){
+ const item=db.tasks.find(x=>x.id===id);if(!item)return;
+ showModal('taskModal');const form=document.getElementById('taskForm');
+ form.elements.id.value=item.id;form.elements.title.value=item.title||'';form.elements.workspace.value=item.workspace||'business';
+ toggleTaskBusiness();form.elements.businessId.value=item.businessId||'';form.elements.category.value=item.category||'Business';
+ form.elements.priority.value=item.priority||'Normal';form.elements.date.value=item.date||'';
+ document.getElementById('taskModalTitle').textContent='Edit Task';
+}
 function editBusiness(id){
  const b=getBusiness(id);
  if(!b)return;
@@ -1617,11 +1669,13 @@ attachForm('businessForm',x=>{
 });
 attachForm('clientForm',x=>{
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
- x.id=uid();db.clients.push(x);
+ const existing=x.id?db.clients.find(item=>item.id===x.id):null;
+ if(existing)Object.assign(existing,x);else{x.id=uid();db.clients.push(x);}
 });
 attachForm('projectForm',x=>{
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
- x.id=uid();db.projects.push(x);
+ const existing=x.id?db.projects.find(item=>item.id===x.id):null;
+ if(existing)Object.assign(existing,x);else{x.id=uid();db.projects.push(x);}
 });
 attachForm('invoiceForm',x=>{
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
@@ -1634,8 +1688,8 @@ attachForm('expenseForm',x=>{
 });
 attachForm('taskForm',x=>{
  if(x.workspace==='business'&&!getBusiness(x.businessId))throw Error('Select a valid business.');
- x.id=uid();x.done=false;
- db.tasks.push(x);
+ const existing=x.id?db.tasks.find(item=>item.id===x.id):null;
+ if(existing)Object.assign(existing,x);else{x.id=uid();x.done=false;db.tasks.push(x);}
 });
 attachForm('eventForm',x=>{
  if(x.end<=x.start)throw Error('End time must be after start time.');
@@ -1648,13 +1702,19 @@ function toggleTask(id){
  save();
 }
 function removeItem(collection,id){
+ if(['invoices','expenses'].includes(collection))return notify('Financial records are preserved. Use a documented correction or void process instead of deleting evidence.');
+ if(collection==='events'){if(!confirm('Remove this time block?'))return;db.events=db.events.filter(x=>x.id!==id);save();notify('Time block removed.');return;}
  if(!confirm('Delete this record?'))return;
  db[collection]=db[collection].filter(x=>x.id!==id);
  save();notify('Record deleted.');
 }
 function markPaid(id){
- const x=db.invoices.find(i=>i.id===id);
- if(x){x.status='Paid';save();notify('Invoice marked paid.');}
+ const invoice=db.invoices.find(item=>item.id===id);if(!invoice)return;
+ const reference=prompt('Enter the payment evidence reference (bank statement, receipt or transaction reference). This local entry is user-recorded and is not independently verified:');
+ if(reference===null)return;
+ if(reference.trim().length<3)return notify('A meaningful payment reference is required.');
+ invoice.status='Paid';invoice.paymentReference=reference.trim();invoice.paidAt=new Date().toISOString();invoice.paymentVerification='user_recorded_unverified';
+ save();notify('Payment reference recorded locally. Settlement has not been independently verified.');
 }
 function printInvoice(id){
  const x=db.invoices.find(i=>i.id===id);
@@ -1684,13 +1744,10 @@ function printInvoice(id){
  w.document.close();w.print();
 }
 function saveGlobalSettings(){
- const name=document.getElementById('founderName').value;
- const currency=document.getElementById('defaultCurrency').value;
- const rate=Number(document.getElementById('exchangeRate').value);
- if(!Number.isFinite(rate)||rate<=0){notify('Enter a valid exchange rate.');return;}
- db.settings.founderName=name;
- db.settings.defaultCurrency=currency;
- db.settings.exchangeRate=rate;
+ const name=document.getElementById('founderName').value,currency=document.getElementById('defaultCurrency').value;
+ const rateText=document.getElementById('exchangeRate').value.trim(),rate=rateText===''?0:Number(rateText);
+ if(rateText!==''&&(!Number.isFinite(rate)||rate<=0)){notify('Enter a positive exchange rate or leave it blank to disable conversion.');return;}
+ db.settings.founderName=name;db.settings.defaultCurrency=currency;db.settings.exchangeRate=rate;
  save();notify('Settings saved.');
 }
 function loadGlobalSettings(){
@@ -1717,9 +1774,7 @@ function exportCSV(){
  URL.revokeObjectURL(url);
 }
 function resetData(){
- if(!confirm('This will permanently erase all FounderOS records in this browser. Continue?'))return;
- db=structuredClone(defaults);
- save();loadGlobalSettings();notify('Application data reset.');
+ notify('This control does not delete records. Export your metadata backup first; document originals are stored separately in browser IndexedDB.');
 }
 loadGlobalSettings();
 render();
