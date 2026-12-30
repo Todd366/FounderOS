@@ -1508,7 +1508,7 @@ function removeDocument(id){
 }
 function csvCell(value){
  const raw=String(value??'');
- const safe=/^[\\s]*[=+\\-@]/.test(raw)?"'"+raw:raw;
+ const safe=/^[\s]*[=+\-@]/.test(raw)?"'"+raw:raw;
  return '"'+safe.replace(/"/g,'""')+'"';
 }
 function exportDocumentRegister(){
@@ -1516,7 +1516,7 @@ function exportDocumentRegister(){
  if(!id){notify('Select one business before exporting its document register.');return;}
  const b=getBusiness(id),rows=[['Document ID','Business','Name','Category','Type','Issue date','Expiry date','Issuing authority','Version','Status','Verification','File name','Source','Email provider','Extraction status','Email message ID','Email URL','Notes']];
  db.documents.filter(d=>d.businessId===id).forEach(d=>rows.push([d.id,b.name,d.name,d.category,d.type,d.issueDate,d.expiryDate,d.issuingAuthority,d.currentVersion,d.status,d.verificationStatus,d.fileName,d.source,d.sourceProvider,d.extractionStatus,d.sourceMessageId,d.sourceEmailLink,d.notes]));
- const csv=rows.map(r=>r.map(csvCell).join(',')).join('\\n');
+ const csv=rows.map(r=>r.map(csvCell).join(',')).join('\n');
  const blob=new Blob([csv],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='founderos-'+b.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-document-register.csv';a.click();URL.revokeObjectURL(url);
 }
@@ -1836,7 +1836,7 @@ function exportCSV(){
  db.invoices.forEach(x=>rows.push([
   businessName(x.businessId),x.number,x.client,x.amount,x.currency,x.date,x.status
  ]));
- const csv=rows.map(r=>r.map(csvCell).join(',')).join('\\n');
+ const csv=rows.map(r=>r.map(csvCell).join(',')).join('\n');
  const blob=new Blob([csv],{type:'text/csv'});
  const url=URL.createObjectURL(blob);
  const a=document.createElement('a');a.href=url;a.download='founderos-invoices.csv';a.click();
