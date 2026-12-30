@@ -10,7 +10,8 @@
     "build": "npm run build -w server",
     "start": "npm run start -w server",
     "db:migrate": "npm run db:migrate -w server",
-    "test": "npm test -w server"
+    "test": "npm run test:frontend && npm test -w server",
+    "test:frontend": "node scripts/check-frontend.mjs"
   },
   "engines": {
     "node": ">=24"
