@@ -1176,13 +1176,11 @@ function renderFinance(){
  }).join('')||emptyRow(5);
 }
 function renderTax(){
- const c=selectedCurrency();
+ const currency=selectedCurrency();
  document.getElementById('taxTable').innerHTML=filtered(db.businesses).map(b=>{
-  const t=getBusinessTotals(b.id);
-  return `<tr><td>${escapeHTML(b.name)}</td>
-  <td>${money(b.vatRegistered==='yes'?t.vat:0,c)}</td>
-  <td>${money(t.incomeReserve,c)}</td>
-  <td>${money((b.vatRegistered==='yes'?t.vat:0)+t.incomeReserve,c)}</td></tr>`;
+  const totals=getBusinessTotals(b.id),vat=b.vatRegistered==='yes'?totals.vat:0;
+  const combined=vat===null||totals.incomeReserve===null?null:vat+totals.incomeReserve;
+  return `<tr><td>${escapeHTML(b.name)}</td><td>${money(vat,currency)}</td><td>${money(totals.incomeReserve,currency)}</td><td>${money(combined,currency)}</td></tr>`;
  }).join('')||emptyRow(4);
 }
 function renderTasks(){
@@ -1529,6 +1527,7 @@ function updateTeamMemberRole(){notify('Team role management requires the authen
 function removeTeamMember(){notify('Team membership management requires the authenticated shared service.');}
 function revokeTeamInvitation(){notify('Invitation management requires the authenticated shared service.');}
 function copyTeamInvitationToken(){notify('No server-backed invitation token is available.');}
+function verifyDocument(){notify('Document verification requires an authenticated reviewer and a server-side audit record. Browser-local mode cannot mark a document as verified.');}
 function render(){
  renderBusinessOptions();
  renderTeam();
