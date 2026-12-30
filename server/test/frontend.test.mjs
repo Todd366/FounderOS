@@ -175,3 +175,13 @@ test("form controls receive programmatic label associations", () => {
   assert.ok(html.includes("label.htmlFor=control.id"));
   assert.ok(html.includes("enhanceFieldLabels();"));
 });
+
+test("modal close and task completion controls expose accessible names", () => {
+  assert.equal([...html.matchAll(/<button class="close"[^>]*aria-label="Close dialog"/g)].length, 8);
+  assert.ok(html.includes('aria-label="Mark ${escapeHTML(x.title)} complete"'));
+});
+
+test("archived documents cannot be edited or receive new versions", () => {
+  assert.ok(html.includes("if(doc.status==='Archived')return notify('Restore this document before adding a new version.')"));
+  assert.ok(html.includes("if(!doc||doc.status==='Archived')return;"));
+});
