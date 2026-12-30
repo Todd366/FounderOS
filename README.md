@@ -44,7 +44,19 @@ These components are a foundation, not a complete security or compliance certifi
 - npm 10 or compatible
 - PostgreSQL 14 or newer
 
-## Local setup
+## Run the browser-local workspace
+
+The current main UI requires no account, API address, database or environment file:
+
+~~~bash
+python -m http.server 5173
+~~~
+
+Open `http://localhost:5173`. Records stay in this browser using localStorage and IndexedDB; use the metadata export and keep separate copies of original document files.
+
+## Local API development setup
+
+The following steps prepare the separately implemented server API. They do not connect the current browser-local UI to that API.
 
 1. Copy `.env.example` to `.env`.
 2. Generate separate URL-safe hexadecimal secrets for `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` and `JWT_SECRET` (for example, `openssl rand -hex 32`). Keep administrator and runtime passwords different; `DATABASE_URL` must use `founderos_app` and `MIGRATION_DATABASE_URL` must use `founderos_admin`.
