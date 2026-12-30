@@ -208,6 +208,9 @@ th{font-size:10px;color:var(--muted)}
   border-radius:8px;font-size:12px;z-index:100;
 }
 .hidden{display:none!important}
+.skip-link{position:fixed;left:12px;top:-60px;z-index:2000;padding:10px 14px;background:var(--navy);color:#fff;border-radius:7px}.skip-link:focus{top:12px}
+button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40px;border-radius:7px}.table-wrap{overscroll-behavior-x:contain}
+@media(max-width:700px){.modal{padding:8px;align-items:flex-end}.modal-box{max-height:94dvh;border-radius:14px 14px 0 0;padding:17px}.form-actions{position:sticky;bottom:-17px;background:#fff;padding:12px 0 4px;z-index:2}.doc-toolbar input,.doc-toolbar select{max-width:none;flex:1 1 100%}.doc-actions .btn{min-height:38px}}
 
 /* BUSINESS DOCUMENTATION */
 .doc-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:17px}
@@ -263,6 +266,7 @@ th{font-size:10px;color:var(--muted)}
 </head>
 
 <body>
+<a class="skip-link" href="#mainContent">Skip to main content</a>
 <div class="app" id="founderosAppShell">
 
 <!-- SIDEBAR -->
@@ -270,7 +274,7 @@ th{font-size:10px;color:var(--muted)}
   <div class="brand">FOUNDER<span>OS</span></div>
   <div class="tagline">MULTI-BUSINESS COMMAND CENTER</div>
 
-  <nav class="nav">
+  <nav class="nav" aria-label="Main navigation">
     <div class="nav-label">Overview</div>
     <button class="active" data-page="dashboard" aria-label="Group Dashboard" title="Group Dashboard"><span class="nav-icon">◫</span><span>Group Dashboard</span></button>
     <button data-page="businesses" aria-label="My Businesses" title="My Businesses"><span class="nav-icon">▦</span><span>My Businesses</span></button>
@@ -303,12 +307,12 @@ th{font-size:10px;color:var(--muted)}
   </div>
 </aside>
 
-<main class="main">
+<main class="main" id="mainContent" tabindex="-1">
 
 <header class="topbar">
   <h2 id="pageTitle">Group Command Center</h2>
   <div class="top-right">
-    <select id="businessFilter" onchange="setBusiness(this.value)">
+    <select id="businessFilter" aria-label="Filter by business" onchange="setBusiness(this.value)">
       <option value="all">All Businesses</option>
     </select>
     <button class="btn small" onclick="showModal('businessModal')">+ Business</button>
@@ -327,7 +331,7 @@ th{font-size:10px;color:var(--muted)}
     <button class="btn" onclick="showModal('businessModal')">+ Add Business</button>
   </div>
   <div class="doc-alert" role="status" aria-live="polite">
-    Authenticated workspace: business, client, project, invoice, transaction, task and calendar records are loaded from the configured FounderOS API. Browser-only legacy records are not automatically merged.
+    Browser-local workspace: records are saved on this device in this browser. No account login or shared server is active in this mode. Export regular backups; browser storage is not a substitute for secure, off-device backup.
   </div>
 
   <div class="grid metrics">
@@ -652,7 +656,7 @@ th{font-size:10px;color:var(--muted)}
   </div>
   <div class="card" style="margin-top:18px">
     <h3>Account security</h3>
-    <p class="subtitle" style="margin:8px 0 14px">Change your password. Saving a new password signs out all active sessions, including this device.</p>
+    <p class="subtitle" style="margin:8px 0 14px">Account password management requires the authenticated server service. This browser-local mode has no account identity or server session.</p>
     <form id="passwordChangeForm" class="form-grid" autocomplete="off">
       <div class="field full"><label for="currentAccountPassword">Current password</label><input id="currentAccountPassword" name="currentPassword" type="password" minlength="1" maxlength="128" autocomplete="current-password" required></div>
       <div class="field full"><label for="newAccountPassword">New password</label><input id="newAccountPassword" name="newPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><span class="doc-meta">Use at least 12 characters.</span></div>
@@ -663,7 +667,7 @@ th{font-size:10px;color:var(--muted)}
   </div>
   <div class="card" style="margin-top:18px">
     <h3>Data protection</h3>
-    <p class="subtitle" style="margin:10px 0 15px">Business, finance, task, calendar and new document records are stored on the authenticated server. The JSON export contains metadata, not document file contents; use the approved database and document-volume backup process.</p>
+    <p class="subtitle" style="margin:10px 0 15px">Business, finance, task and calendar records are stored in this browser. The JSON export contains metadata only; document file contents remain in browser IndexedDB and are not included. Keep independent copies of important originals.</p>
     <button class="btn secondary" onclick="exportData()">Export metadata backup (files excluded)</button>
     <button class="btn secondary" onclick="resetData()">Data deletion guidance</button>
   </div>
@@ -684,7 +688,7 @@ th{font-size:10px;color:var(--muted)}
   <div class="grid two">
     <div class="card">
       <div class="card-head"><h3>Document requirements</h3><span class="tag" id="docBusinessLabel">Select a business</span></div>
-      <div class="doc-alert">Server-backed document library: new uploads, versions, verification decisions and audit events are stored through the authenticated API. Docker Compose stores files in a private volume and requires ClamAV scanning. Existing browser-local documents are not automatically imported. Managed object storage and off-site document backups are not configured.</div><p class="subtitle" style="margin-bottom:12px">Requirements are suggested by business type and can be configured independently.</p>
+      <div class="doc-alert">Browser-local document library: files are stored in this browser using IndexedDB. They are not virus-scanned, encrypted by FounderOS, or backed up off this device. Do not store confidential or irreplaceable originals here; export metadata separately and retain original files securely.</div><p class="subtitle" style="margin-bottom:12px">Requirements are suggested by business type and can be configured independently.</p>
       <div id="docRequirements"></div>
       <button class="btn secondary small" style="margin-top:13px" onclick="saveDocumentRequirements()">Save requirements</button>
     </div>
@@ -949,8 +953,8 @@ db.documents=db.documents||[];db.documentAudit=db.documentAudit||[];db.documentR
 let currentPage='dashboard';
 
 function save(){
- localStorage.setItem(STORAGE_KEY,JSON.stringify(db));
- render();
+ try{localStorage.setItem(STORAGE_KEY,JSON.stringify(db));render();return true;}
+ catch(error){render();notify("Changes are visible now but could not be saved in browser storage. Export a backup and free storage space.");return false;}
 }
 function uid(){
  return crypto.randomUUID();
@@ -967,10 +971,9 @@ function notify(message){
  setTimeout(()=>t.style.display='none',2600);
 }
 function money(amount,currency='BWP'){
+ if(amount===null||amount===undefined||!Number.isFinite(Number(amount)))return "FX rate required";
  const symbol=currency==='USD'?'$':'P';
- return symbol+Number(amount||0).toLocaleString(undefined,{
- minimumFractionDigits:2,maximumFractionDigits:2
- });
+ return symbol+Number(amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 function convert(amount,from,to){
  if(from===to)return Number(amount)||0;
@@ -999,48 +1002,32 @@ function setBusiness(value){
 function currentBusinessId(){
  return db.selectedBusiness==='all'?'':db.selectedBusiness;
 }
+function sumConverted(rows,amountOf,currency=selectedCurrency()){
+ let total=0;
+ for(const row of rows){
+  const converted=convert(amountOf(row),row.currency||'BWP',currency);
+  if(converted===null)return null;
+  total+=converted;
+ }
+ return total;
+}
 function getBusinessTotals(businessId){
- const currency=selectedCurrency();
- const invoices=db.invoices.filter(x=>x.businessId===businessId);
- const expenses=db.expenses.filter(x=>x.businessId===businessId);
-
- const revenue=invoices
- .filter(x=>x.status==='Paid')
- .reduce((s,x)=>s+convert(x.amount,x.currency||'BWP',currency),0);
-
- const costs=expenses
- .filter(x=>x.type==='Business Expense')
- .reduce((s,x)=>s+convert(x.amount,x.currency||'BWP',currency),0);
-
- const drawings=expenses
- .filter(x=>x.type==='Owner Drawing')
- .reduce((s,x)=>s+convert(x.amount,x.currency||'BWP',currency),0);
-
- const outstanding=invoices
- .filter(x=>x.status!=='Paid')
- .reduce((s,x)=>s+convert(x.amount,x.currency||'BWP',currency),0);
-
- let vat=0;
- invoices.filter(x=>x.status==='Paid'&&x.vat==='yes').forEach(x=>{
-  const b=getBusiness(x.businessId);
-  const rate=Number(b?.vatRate||0)/100;
-  const base=Number(x.amount);
-  vat+=convert(base*rate,x.currency||'BWP',currency);
- });
-
+ const currency=selectedCurrency(),invoices=db.invoices.filter(x=>x.businessId===businessId),expenses=db.expenses.filter(x=>x.businessId===businessId);
+ const revenue=sumConverted(invoices.filter(x=>x.status==='Paid'),x=>x.amount,currency);
+ const costs=sumConverted(expenses.filter(x=>x.type==='Business Expense'),x=>x.amount,currency);
+ const drawings=sumConverted(expenses.filter(x=>x.type==='Owner Drawing'),x=>x.amount,currency);
+ const outstanding=sumConverted(invoices.filter(x=>!['Paid','Void'].includes(x.status)),x=>x.amount,currency);
+ const vat=sumConverted(invoices.filter(x=>x.status==='Paid'&&x.vat==='yes'),x=>Number(x.amount)*Number(getBusiness(x.businessId)?.vatRate||0)/100,currency);
  const taxRate=Number(getBusiness(businessId)?.taxRate||0)/100;
- const incomeReserve=revenue*taxRate;
-
- return {revenue,costs,drawings,outstanding,vat,incomeReserve,profit:revenue-costs};
+ const incomeReserve=revenue===null?null:revenue*taxRate,profit=revenue===null||costs===null?null:revenue-costs;
+ return {revenue,costs,drawings,outstanding,vat,incomeReserve,profit};
 }
 function groupTotals(){
- const currency=selectedCurrency();
- let result={revenue:0,costs:0,drawings:0,outstanding:0,vat:0,incomeReserve:0};
- db.businesses.forEach(b=>{
-  const t=getBusinessTotals(b.id);
-  Object.keys(result).forEach(k=>result[k]+=t[k]);
- });
- return {...result,profit:result.revenue-result.costs};
+ const keys=['revenue','costs','drawings','outstanding','vat','incomeReserve'],totals=Object.fromEntries(keys.map(key=>[key,0])),unavailable=new Set();
+ db.businesses.forEach(b=>{const t=getBusinessTotals(b.id);keys.forEach(key=>{if(t[key]===null)unavailable.add(key);else totals[key]+=t[key];});});
+ keys.forEach(key=>{if(unavailable.has(key))totals[key]=null;});
+ totals.profit=totals.revenue===null||totals.costs===null?null:totals.revenue-totals.costs;
+ return totals;
 }
 function currentTotals(){
  if(db.selectedBusiness==='all')return groupTotals();
