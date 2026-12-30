@@ -1220,8 +1220,16 @@ function renderCalendar(){
  ${escapeHTML(x.title)}
  <small>${escapeHTML(x.start)} – ${escapeHTML(x.end)}</small>
  <small>${escapeHTML(x.businessId?businessName(x.businessId):x.category)}</small>
+ <small><button class="btn secondary small" onclick="editEvent('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('events','${x.id}')">Remove</button></small>
  </div>`).join('')}
  </div>`).join('');
+}
+function editEvent(id){
+ const item=db.events.find(x=>x.id===id);if(!item)return;
+ showModal('eventModal');const form=document.getElementById('eventForm');
+ form.elements.id.value=item.id;form.elements.title.value=item.title||'';form.elements.category.value=item.category||'Personal';
+ form.elements.businessId.value=item.businessId||'';form.elements.day.value=item.day;form.elements.start.value=item.start;form.elements.end.value=item.end;
+ document.getElementById('eventModalTitle').textContent='Edit Time Block';
 }
 function renderPersonal(){
  const tasks=db.tasks.filter(x=>x.workspace==='personal');
@@ -1255,6 +1263,12 @@ function openDocumentDB(){
   request.onerror=()=>reject(request.error);
  });
  return docDBPromise;
+}
+function validateLocalDocumentFile(file){
+ if(!file)return;
+ const extension=(file.name.split('.').pop()||'').toLowerCase();
+ if(!new Set(['pdf','png','jpg','jpeg','webp','txt','csv']).has(extension))throw new Error('Choose a PDF, PNG, JPG, WebP, TXT or CSV file.');
+ if(file.size>20*1024*1024)throw new Error('Document files must be 20 MiB or smaller.');
 }
 async function storeDocumentFile(key,file){
  const database=await openDocumentDB();
@@ -1337,16 +1351,15 @@ function documentExpiryState(doc){
  return 'Current';
 }
 function renderDocumentRequirements(){
- const id=currentBusinessId(),b=getBusiness(id);
- document.getElementById('docBusinessLabel').textContent=b?b.name:'Select one business';
- const host=document.getElementById('docRequirements');
- if(!b){host.innerHTML='<div class="empty">Select an individual business in the top selector to manage its requirements.</div>';return;}
- const required=requirementsForBusiness(b);
- const docs=db.documents.filter(d=>d.businessId===id);
- host.innerHTML=required.map(label=>{
+ const id=currentBusinessId(),business=getBusiness(id),host=document.getElementById('docRequirements');
+ document.getElementById('docBusinessLabel').textContent=business?business.name:'Select a business';
+ if(!business){host.innerHTML='<div class="empty">Select one business in the top selector to manage its requirements.</div>';return;}
+ const required=requirementsForBusiness(business),selected=new Set(required),docs=db.documents.filter(d=>d.businessId===id);
+ const labels=[...new Set([...Object.values(DOC_REQUIREMENTS).flat(),...required])];
+ host.innerHTML=labels.map(label=>{
   const found=docs.some(d=>(d.type||'').toLowerCase()===label.toLowerCase()&&d.status!=='Archived'&&d.verificationStatus!=='Rejected');
-  return `<label class="doc-check"><input type="checkbox" value="${escapeHTML(label)}" ${found?'disabled':''} ${found?'checked':''}><span>${escapeHTML(label)} ${found?'<span class="status">On file</span>':'<span class="status pending">Missing</span>'}</span></label>`;
- }).join('')||'<div class="empty">No mandatory documents configured.</div>';
+  return `<label class="doc-check"><input type="checkbox" value="${escapeHTML(label)}" ${selected.has(label)?'checked':''}><span>${escapeHTML(label)} ${found?'<span class="status">On file</span>':'<span class="status pending">Missing</span>'}</span></label>`;
+ }).join('')||'<div class="empty">No document requirements available.</div>';
 }
 function renderDocuments(){
  const all=db.documents||[];
@@ -1395,6 +1408,7 @@ document.getElementById('documentForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const form=e.target,data=Object.fromEntries(new FormData(form).entries()),file=form.elements.file.files[0];
  try{
+  validateLocalDocumentFile(file);
   if(!getBusiness(data.businessId))throw Error('Select a valid business.');
   if(data.id){
    const doc=db.documents.find(d=>d.id===data.id);if(!doc)throw Error('Document record not found.');
@@ -1437,7 +1451,7 @@ async function viewDocumentVersions(id){
   const record=await getDocumentFile(v.key);
   if(!record?.blob){notify('Stored version file is missing.');return;}
   const url=URL.createObjectURL(record.blob),a=document.createElement('a');
-  a.href=url;a.download=record.name||v.fileName||'document';a.click();URL.revokeObjectURL(url);
+  a.href=url;a.download=record.name||v.fileName||'document';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
   documentAudit(doc,'Historical version downloaded',`Version ${v.version}`);save();
  }catch(err){notify('Unable to retrieve that version.');}
 }
@@ -1449,35 +1463,36 @@ async function addDocumentVersion(input){
  const id=input.dataset.documentId,file=input.files[0];if(!id||!file)return;
  const doc=db.documents.find(d=>d.id===id);if(!doc)return;
  try{
+  validateLocalDocumentFile(file);
   const version=Number(doc.currentVersion||1)+1,key=id+'-v'+version;
   await storeDocumentFile(key,file);
   doc.versions=doc.versions||[];
   doc.versions.push({version,key,fileName:file.name,mimeType:file.type,fileSize:file.size,uploadedAt:new Date().toISOString(),uploadedBy:db.settings.founderName||'Workspace user'});
-  doc.currentVersion=version;doc.fileName=file.name;doc.mimeType=file.type;doc.fileSize=file.size;doc.updatedAt=new Date().toISOString();
-  documentAudit(doc,'New version uploaded',`Version ${version}: ${file.name}`);
+  doc.currentVersion=version;doc.fileName=file.name;doc.mimeType=file.type;doc.fileSize=file.size;doc.verificationStatus='Unverified';doc.updatedAt=new Date().toISOString();
+  documentAudit(doc,'New version uploaded',`Version ${version}: ${file.name}; previous verification reset to Unverified`);
   save();notify('New document version saved; previous version retained.');
  }catch(err){notify(err.message||'Unable to store new version.');}
 }
 async function downloadDocument(id){
  const doc=db.documents.find(d=>d.id===id);if(!doc)return;
+ if(doc.status==='Archived')return notify('This document is archived. Restore it before opening or adding versions.');
  const version=(doc.versions||[]).find(v=>v.version===doc.currentVersion);
  if(!version){notify('File metadata exists but its stored file is missing.');return;}
  try{
   const record=await getDocumentFile(version.key);
   if(!record?.blob){notify('Original file could not be found in browser storage.');return;}
   const url=URL.createObjectURL(record.blob),a=document.createElement('a');
-  a.href=url;a.download=record.name||doc.fileName||'document';a.click();URL.revokeObjectURL(url);
+  a.href=url;a.download=record.name||doc.fileName||'document';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
   documentAudit(doc,'File opened/downloaded',`Version ${version.version}`);
   save();
  }catch(err){notify('Unable to retrieve the stored file.');}
 }
 async function removeDocument(id){
- const doc=db.documents.find(d=>d.id===id);if(!doc||!confirm('Delete this document record and all stored versions?'))return;
- try{
-  await deleteDocumentFiles((doc.versions||[]).map(v=>v.key));
-  documentAudit(doc,'Document deleted','Document metadata and stored versions deleted');
-  db.documents=db.documents.filter(d=>d.id!==id);save();notify('Document and stored versions deleted.');
- }catch(err){notify('Unable to delete stored files.');}
+ const doc=db.documents.find(d=>d.id===id);if(!doc||doc.status==='Archived')return;
+ if(!confirm('Archive this document? Its metadata and every stored version will be preserved.'))return;
+ doc.status='Archived';doc.updatedAt=new Date().toISOString();
+ documentAudit(doc,'Document archived','Metadata and all stored versions retained');
+ save();notify('Document archived. Its files and version history were preserved.');
 }
 function exportDocumentRegister(){
  const id=currentBusinessId();
@@ -1694,7 +1709,8 @@ attachForm('taskForm',x=>{
 attachForm('eventForm',x=>{
  if(x.end<=x.start)throw Error('End time must be after start time.');
  if(x.businessId&&!getBusiness(x.businessId))throw Error('Select a valid business.');
- x.id=uid();db.events.push(x);
+ const existing=x.id?db.events.find(item=>item.id===x.id):null;
+ if(existing)Object.assign(existing,x);else{x.id=uid();db.events.push(x);}
 });
 function toggleTask(id){
  const x=db.tasks.find(t=>t.id===id);
