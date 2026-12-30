@@ -343,7 +343,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
     <div class="card">
       <div class="metric-label">Combined Revenue</div>
       <div class="metric-value blue" id="mRevenue">P0</div>
-      <div class="metric-note">Paid invoices only</div>
+      <div class="metric-note">Paid invoices + recorded business income</div>
     </div>
     <div class="card">
       <div class="metric-label">Business Expenses</div>
@@ -871,7 +871,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <div class="field"><label>Description</label><input name="description" required></div>
 <div class="form-grid">
 <div class="field"><label>Category</label><select name="category"><option>Software</option><option>Transport</option><option>Equipment</option><option>Marketing</option><option>Utilities</option><option>Office</option><option>Other</option></select></div>
-<div class="field"><label>Transaction Type</label><select name="type"><option>Business Expense</option><option>Owner Drawing</option><option>Business Income</option></select></div>
+<div class="field"><label>Transaction Type</label><select name="type"><option>Business Expense</option><option>Owner Drawing</option><option>Business Income</option></select><p class="doc-meta">Business income is added to recorded revenue. Do not enter the same invoice payment here as well.</p></div>
 <div class="field"><label>Amount</label><input name="amount" type="number" min="0" step=".01" required></div>
 <div class="field"><label>Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
 <div class="field"><label>Date</label><input name="date" type="date" required></div>
@@ -1013,11 +1013,17 @@ function sumConverted(rows,amountOf,currency=selectedCurrency()){
 }
 function getBusinessTotals(businessId){
  const currency=selectedCurrency(),invoices=db.invoices.filter(x=>x.businessId===businessId),expenses=db.expenses.filter(x=>x.businessId===businessId);
- const revenue=sumConverted(invoices.filter(x=>x.status==='Paid'),x=>x.amount,currency);
+ const paidInvoices=invoices.filter(x=>x.status==='Paid'),incomeEntries=expenses.filter(x=>x.type==='Business Income');
+ const revenue=sumConverted([...paidInvoices,...incomeEntries],x=>x.amount,currency);
  const costs=sumConverted(expenses.filter(x=>x.type==='Business Expense'),x=>x.amount,currency);
  const drawings=sumConverted(expenses.filter(x=>x.type==='Owner Drawing'),x=>x.amount,currency);
  const outstanding=sumConverted(invoices.filter(x=>!['Paid','Void'].includes(x.status)),x=>x.amount,currency);
- const vat=sumConverted(invoices.filter(x=>x.status==='Paid'&&x.vat==='yes'),x=>Number(x.amount)*Number(getBusiness(x.businessId)?.vatRate||0)/100,currency);
+ const invoiceVat=sumConverted(paidInvoices.filter(x=>x.vat==='yes'),x=>Number(x.amount)*Number(getBusiness(x.businessId)?.vatRate||0)/100,currency);
+ const incomeVat=sumConverted(incomeEntries.filter(x=>x.vat==='yes'),x=>{
+  const rate=Number(getBusiness(x.businessId)?.vatRate||0);
+  return rate>0?Number(x.amount)*rate/(100+rate):0;
+ },currency);
+ const vat=invoiceVat===null||incomeVat===null?null:invoiceVat+incomeVat;
  const taxRate=Number(getBusiness(businessId)?.taxRate||0)/100;
  const incomeReserve=revenue===null?null:revenue*taxRate,profit=revenue===null||costs===null?null:revenue-costs;
  return {revenue,costs,drawings,outstanding,vat,incomeReserve,profit};
@@ -1074,7 +1080,7 @@ function renderDashboard(){
  }).join('')||'<div class="empty">Add your first business to begin.</div>';
 
  document.getElementById('dashboardFinance').innerHTML=`
- <div class="setting-row"><span>Paid revenue</span><strong>${money(t.revenue,c)}</strong></div>
+ <div class="setting-row"><span>Recorded revenue</span><strong>${money(t.revenue,c)}</strong></div>
  <div class="setting-row"><span>Operating expenses</span><strong>${money(t.costs,c)}</strong></div>
  <div class="setting-row"><span>Owner drawings</span><strong>${money(t.drawings,c)}</strong></div>
  <div class="setting-row"><span>Unpaid invoices</span><strong>${money(t.outstanding,c)}</strong></div>
