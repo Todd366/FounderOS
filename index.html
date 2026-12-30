@@ -1022,7 +1022,7 @@ function sumConverted(rows,amountOf,currency=selectedCurrency()){
  return total;
 }
 function getBusinessTotals(businessId){
- const currency=selectedCurrency(),invoices=db.invoices.filter(x=>x.businessId===businessId),expenses=db.expenses.filter(x=>x.businessId===businessId);
+ const currency=selectedCurrency(),invoices=db.invoices.filter(x=>x.businessId===businessId),expenses=db.expenses.filter(x=>x.businessId===businessId&&!x.archivedAt);
  const paidInvoices=invoices.filter(x=>x.status==='Paid'),incomeEntries=expenses.filter(x=>x.type==='Business Income');
  const revenue=sumConverted([...paidInvoices,...incomeEntries],x=>x.amount,currency);
  const costs=sumConverted(expenses.filter(x=>x.type==='Business Expense'),x=>x.amount,currency);
@@ -1168,14 +1168,29 @@ function renderInvoices(){
  }).join('')||emptyRow(7);
 }
 function renderExpenses(){
- const c=selectedCurrency();
- document.getElementById('expensesTable').innerHTML=filtered(db.expenses).map(x=>`
- <tr><td>${escapeHTML(businessName(x.businessId))}</td>
- <td>${escapeHTML(x.description)}</td><td>${escapeHTML(x.category)}</td>
- <td>${escapeHTML(x.type)}<div class="doc-meta">Browser-local entry · not independently reviewed</div></td>
- <td>${money(convert(x.amount,x.currency||'BWP',c),c)}</td>
- <td>${escapeHTML(x.date)}</td><td><span class="tag">Preserved</span></td></tr>
- `).join('')||emptyRow(7);
+ const currency=selectedCurrency();
+ document.getElementById('expensesTable').innerHTML=filtered(db.expenses).map(x=>{
+  const archived=!!x.archivedAt;
+  const status=archived?'Archived · '+escapeHTML(x.archiveReason||'Reason not recorded'):'Browser-local entry · not independently reviewed';
+  const action=archived
+   ?'<button class="btn secondary small" onclick="restoreTransaction(\''+x.id+'\')">Restore</button>'
+   :'<button class="btn secondary small" onclick="archiveTransaction(\''+x.id+'\')">Archive</button>';
+  return `<tr><td>${escapeHTML(businessName(x.businessId))}</td><td>${escapeHTML(x.description)}</td><td>${escapeHTML(x.category)}</td><td>${escapeHTML(x.type)}<div class="doc-meta">${status}</div></td><td>${money(convert(x.amount,x.currency||'BWP',currency),currency)}</td><td>${escapeHTML(x.date)}</td><td>${action}</td></tr>`;
+ }).join('')||emptyRow(7);
+}
+function archiveTransaction(id){
+ const item=db.expenses.find(x=>x.id===id);if(!item||item.archivedAt)return;
+ const reason=prompt('Why is this transaction being archived? The original record will be retained (minimum 5 characters):');
+ if(reason===null)return;
+ if(reason.trim().length<5)return notify('A meaningful archive reason is required.');
+ item.archivedAt=new Date().toISOString();item.archiveReason=reason.trim();
+ save();notify('Transaction archived. Its original record was preserved.');
+}
+function restoreTransaction(id){
+ const item=db.expenses.find(x=>x.id===id);if(!item||!item.archivedAt)return;
+ if(!confirm('Restore this transaction to active financial totals?'))return;
+ delete item.archivedAt;delete item.archiveReason;
+ save();notify('Transaction restored to active financial totals.');
 }
 function renderFinance(){
  const t=currentTotals(),c=selectedCurrency();
