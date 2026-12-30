@@ -1611,7 +1611,7 @@ function showModal(id,workspace){
  if(form)form.reset();
  if(id==='businessModal')document.getElementById('businessModalTitle').textContent='Register New Business';
  if(id==='eventModal'){document.getElementById('eventModalTitle').textContent='Schedule Time Block';document.getElementById('eventForm').elements.businessId.disabled=false;}
- if(id==='taskModal')document.getElementById('taskModalTitle').textContent='Add Task';
+ if(id==='taskModal'){document.getElementById('taskModalTitle').textContent='Add Task';toggleTaskBusiness();}
  if(id==='clientModal')document.getElementById('clientModalTitle').textContent='Add Client';
  if(id==='projectModal')document.getElementById('projectModalTitle').textContent='Create Project';
  if(workspace){
