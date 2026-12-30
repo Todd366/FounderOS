@@ -42,17 +42,20 @@ docker compose logs --tail=200 clamav
 
 The API waits for PostgreSQL and a healthy ClamAV service. DOCUMENT_SCAN_REQUIRED is forced on in the Compose API service. Uploads fail closed when ClamAV is unavailable or reports an infection.
 
-Verify /health/live and /health/ready through the approved HTTPS API origin. Confirm that readiness reports PostgreSQL and required ClamAV availability, and that the browser can sign in from the exact configured CORS origin.
+Verify /health/live and /health/ready through the approved HTTPS API origin. Confirm that readiness reports PostgreSQL and required ClamAV availability. The current `index.html` browser-local mode does not sign in or call this API; API health does not imply that the browser UI is integrated.
 
 ## 4. Frontend connection
 
-Serve index.html and founderos-api.js from an approved HTTPS origin. At the sign-in gate, configure the API base URL to the HTTPS API origin. Do not use an HTTP API from an HTTPS browser page. Verify that the configured origin exactly matches CORS_ORIGIN.
+The current `index.html` intentionally runs in browser-local mode without a login gate and does not load `founderos-api.js`. It stores records in browser localStorage and document files in IndexedDB. Serving this page does not connect it to the separately implemented API.
 
-The static frontend can be hosted separately from the API. No production API host, domain, TLS certificate or frontend/API pairing is provisioned by this repository change.
+The API adapter source remains in the repository, but reactivating authenticated shared mode requires a deliberate UI integration change, a verified API origin, CORS configuration, data-migration decisions and end-to-end tests. Do not assume that deploying the API automatically enables synchronization or team access in the current UI.
+
+No production API host, domain, TLS certificate or frontend/API pairing is provisioned by this repository change.
 
 ## 5. Post-deployment acceptance
 
-- Register a controlled test account; verify sign-in, server-side sign-out, revocation of a second concurrent session, and successful fresh login.
+- Test the current browser-local experience separately from the API: verify local persistence across reloads and explicit limits on team, audit and account features.
+- For direct API acceptance only, register a controlled test account; verify sign-in, server-side sign-out, revocation of a second concurrent session, and successful fresh login.
 - Create two test businesses and verify cross-business access isolation.
 - Test each membership role, invitation acceptance, mismatch and revocation.
 - Create a test client, project, invoice and financial transaction.
