@@ -925,6 +925,10 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <script>
 const STORAGE_KEY='founderos_multibusiness_v1';
 
+function cloneData(value){
+ return typeof structuredClone==='function'?structuredClone(value):JSON.parse(JSON.stringify(value));
+}
+
 const defaults={
  businesses:[],
  clients:[],
@@ -943,10 +947,10 @@ const defaults={
 
 let db;
 try{
- db=JSON.parse(localStorage.getItem(STORAGE_KEY))||structuredClone(defaults);
-}catch(e){db=structuredClone(defaults)}
+ db=JSON.parse(localStorage.getItem(STORAGE_KEY))||cloneData(defaults);
+}catch(e){db=cloneData(defaults)}
 
-db={...structuredClone(defaults),...db};
+db={...cloneData(defaults),...db};
 db.settings={...defaults.settings,...db.settings};
 db.documents=db.documents||[];db.documentAudit=db.documentAudit||[];db.documentRequirements=db.documentRequirements||{};
 
@@ -957,7 +961,13 @@ function save(){
  catch(error){render();notify("Changes are visible now but could not be saved in browser storage. Export a backup and free storage space.");return false;}
 }
 function uid(){
- return crypto.randomUUID();
+ if(window.crypto&&typeof window.crypto.randomUUID==='function')return window.crypto.randomUUID();
+ const bytes=new Uint8Array(16);
+ if(window.crypto&&typeof window.crypto.getRandomValues==='function')window.crypto.getRandomValues(bytes);
+ else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
+ bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+ const hex=Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join('');
+ return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
 }
 function escapeHTML(value){
  return String(value??'').replace(/[&<>"']/g,c=>({
@@ -1381,7 +1391,7 @@ function renderDocuments(){
    <td>${escapeHTML(d.category)}<div class="doc-meta">${escapeHTML(d.type)}</div></td>
    <td>${escapeHTML(d.issueDate||'—')}<div class="doc-meta">${escapeHTML(d.expiryDate||'No expiry')} ${d.expiryDate?'· '+exp:''}</div></td>
    <td>v${Number(d.currentVersion||1)}</td>
-   <td>${statusHTML(d.status==='Expired'?'Expired':d.status)}</td>
+   <td>${statusHTML(d.status==='Archived'?'Archived':exp==='Expired'?'Expired':d.status)}</td>
    <td><span class="tag">${escapeHTML(d.verificationStatus)}</span></td>
    <td><div class="doc-actions">
     ${d.status==='Archived'
@@ -1437,8 +1447,8 @@ document.getElementById('documentForm').addEventListener('submit',async e=>{
 });
 async function viewDocumentVersions(id){
  const doc=db.documents.find(d=>d.id===id);if(!doc)return;
- const versions=(doc.versions||[]).map(v=>`v${v.version} — ${v.fileName} — ${new Date(v.uploadedAt).toLocaleString()}`).join('\\n');
- const choice=prompt('Stored versions for '+doc.name+':\\n'+versions+'\\n\\nEnter a version number to download it, or Cancel.');
+ const versions=(doc.versions||[]).map(v=>`v${v.version} — ${v.fileName} — ${new Date(v.uploadedAt).toLocaleString()}`).join('\n');
+ const choice=prompt('Stored versions for '+doc.name+':\n'+versions+'\n\nEnter a version number to download it, or Cancel.');
  if(choice===null||choice.trim()==='')return;
  const v=(doc.versions||[]).find(x=>String(x.version)===choice.trim());
  if(!v){notify('That version number does not exist.');return;}
