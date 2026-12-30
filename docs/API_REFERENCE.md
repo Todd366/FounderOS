@@ -138,6 +138,7 @@ Only business members can read that business. Resource identifiers are always pa
 - GET/POST /api/tasks — list and create personal or business tasks. Personal tasks are private to their owner; business tasks are shared with business members.
 - PATCH/DELETE /api/tasks/{taskId} — complete/reopen or delete; business mutations require owner/admin/operator.
 - GET/POST /api/events — list and create weekly calendar events. Business events require an authorized business member.
+- PATCH /api/events/{eventId} — update an event created by the authenticated user.
 - DELETE /api/events/{eventId} — event creator only.
 - GET/PUT /api/preferences — read and update founder-level preferences. A missing/null exchangeRate disables cross-currency conversion; the application does not invent a fallback rate.
 
