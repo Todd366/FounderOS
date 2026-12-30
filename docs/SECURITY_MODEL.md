@@ -2,13 +2,17 @@
 
 ## Trust boundaries
 
-- Browser: untrusted client. The current adapter stores short-lived bearer tokens in sessionStorage, which remains accessible to same-origin JavaScript; this is not an XSS boundary. Never store provider refresh tokens, signing secrets, or privileged credentials here.
+- Browser-local UI: the current `index.html` operates without login and stores records in localStorage and document blobs in IndexedDB. This is device/browser-scoped convenience storage, not an identity or authorization boundary; it is not encrypted by FounderOS, is accessible to same-origin JavaScript, and can be lost when browser data is cleared. Do not use it for confidential records or treat it as an off-device backup.
+- API adapter: `founderos-api.js` retains short-lived bearer-token handling in sessionStorage, but the current main page does not load this adapter. Its security properties apply only when the authenticated API workflow is explicitly connected.
+- API: validates input, authenticates users, checks business membership, and owns authorization decisions when called directly or through an authenticated client.
 - API: validates input, authenticates users, checks business membership, and owns authorization decisions.
 - PostgreSQL: durable system of record. Business-owned data carries a business identifier and is accessed only through authorized membership.
 - Document volume: private Docker-managed persistent storage outside the public web root; downloads are streamed only after business-membership authorization.
 - Mail providers: external sources. Treat message bodies, attachments, sender labels and URLs as untrusted input.
 
 ## Initial controls in the API foundation
+
+The following controls describe the separately implemented server API. They do not mean that the current browser-local UI is authenticated or connected to that API.
 
 - Helmet security headers; explicit CORS origin; JSON body size limit.
 - Rate limiting on general API traffic and stricter authentication endpoints.
