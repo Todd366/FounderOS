@@ -150,3 +150,28 @@ test("local document requirement selections are independent from on-file status"
   assert.ok(html.includes("selected.has(label)?'checked':''"));
   assert.ok(html.includes("found?'<span class=\"status\">On file</span>'"));
 });
+
+test("local task workspace switching clears and disables stale business assignment", () => {
+  assert.ok(html.includes("businessSelect.disabled=personal"));
+  assert.ok(html.includes("if(personal)businessSelect.value=''"));
+  assert.ok(html.includes("businessId:x.workspace==='business'?x.businessId:''"));
+  assert.ok(html.includes("toggleTaskBusiness();"));
+});
+
+test("new and edited local documents retain an explicit unverified state", () => {
+  assert.ok(html.includes("data.verificationStatus=data.verificationStatus||'Unverified'"));
+  assert.ok(html.includes("doc.verificationStatus='Unverified'"));
+  assert.ok(html.includes("function verifyDocument(){notify('Document verification requires an authenticated reviewer"));
+});
+
+test("CSV exports escape spreadsheet formula prefixes and preserve line breaks", () => {
+  assert.ok(html.includes("function csvCell(value)"));
+  assert.ok(html.includes("const safe=/^[\\s]*[=+\\-@]/.test(raw)"));
+  assert.equal([...html.matchAll(/rows\.map\(r=>r\.map\(csvCell\)\.join\(','\)\)\.join\('\\\\n'\)/g)].length, 2);
+});
+
+test("form controls receive programmatic label associations", () => {
+  assert.ok(html.includes("function enhanceFieldLabels()"));
+  assert.ok(html.includes("label.htmlFor=control.id"));
+  assert.ok(html.includes("enhanceFieldLabels();"));
+});
