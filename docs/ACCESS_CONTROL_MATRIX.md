@@ -34,7 +34,7 @@
 | Archive documents | Yes | Yes | No | No | No |
 | Configure document requirements | Yes | Yes | No | Yes | No |
 | Create/update business tasks | Yes | Yes | No | Yes | No |
-| Create business calendar events | Yes | Yes | No | Yes | No |
+| Create/update business calendar events | Yes | Yes | No | Yes | No |
 
 * Client deletion is rejected while the client is referenced by a project or invoice.  
 ** Verify the exact transaction read policy in the current route implementation before granting finance-only confidentiality requirements; the current API permits business members to read financial registers.
