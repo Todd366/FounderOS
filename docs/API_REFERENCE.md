@@ -4,6 +4,8 @@
 **Status:** Development API contract; not yet versioned or certified for production  
 **Base URL:** http://localhost:4000
 
+**Integration boundary (30 December 2026):** This document describes the separately implemented server API. The current `index.html` runs in browser-local mode and does not load `founderos-api.js`; API routes listed here are not currently invoked by the main browser UI. Browser-local records do not synchronize with PostgreSQL.
+
 ## Authentication
 
 Registration and login return an eight-hour signed bearer token containing the account's current session version. The API checks that version against PostgreSQL on every authenticated request. Signing out increments the account version and immediately invalidates all previously issued sessions. Send the token on protected requests:
