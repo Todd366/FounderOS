@@ -30,7 +30,7 @@
 - Each verified income evidence transaction can be allocated once.
 - A partial payment changes the invoice to partially paid; full settlement changes it to paid.
 - An email alert or invoice status alone is not independent proof that funds settled.
-- Invoice voiding, credit notes, refunds, chargebacks and formal receivables aging require dedicated controlled workflows and are not represented as complete.
+- Voiding unpaid issued/overdue invoices with a reason and append-only audit event is implemented in the server API. Credit notes, refunds, chargebacks and formal receivables aging still require dedicated controlled workflows.
 
 ## 4. Expense and owner-drawing controls
 
