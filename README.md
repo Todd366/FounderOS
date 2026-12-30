@@ -132,6 +132,7 @@ The API and database ports are bound to localhost in the development compose con
 | GET/POST | `/api/tasks` | List or create personal/business tasks |
 | PATCH/DELETE | `/api/tasks/:taskId` | Complete/reopen or delete a task |
 | GET/POST | `/api/events` | List or create calendar events |
+| PATCH | `/api/events/:eventId` | Update an event created by the user |
 | DELETE | `/api/events/:eventId` | Delete an event created by the user |
 | GET/PUT | `/api/preferences` | Read or update founder preferences |
 
