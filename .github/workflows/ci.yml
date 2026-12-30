@@ -52,11 +52,9 @@ jobs:
       - run: node --check founderos-api.js
       - name: Check inline browser application JavaScript syntax
         run: node -e "const fs=require('node:fs');const html=fs.readFileSync('index.html','utf8');const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/g)];if(!scripts.length)throw new Error('No inline scripts found');fs.writeFileSync('/tmp/founderos-inline.js',scripts[0][1]);" && node --check /tmp/founderos-inline.js
-      - name: Check browser-local UI structure and workflows
-        run: node scripts/check-frontend.mjs
       - run: npm run build
       - run: npm run db:migrate
-      - run: npm test -w server
+      - run: npm test
       - name: Verify PostgreSQL backup and restore
         run: |
           docker run --rm --network host -v "$RUNNER_TEMP:/backup" postgres:16 pg_dump --format=custom --no-owner "$MIGRATION_DATABASE_URL" --file=/backup/founderos-ci.dump
