@@ -2,9 +2,9 @@
 
 **API version:** Initial development API  
 **Status:** Development API contract; not yet versioned or certified for production  
-**Base URL:** http://localhost:4000
+**Base URL:** Development defaults to http://localhost:4000. Production uses the deployment-configured API origin or same-origin reverse proxy.
 
-**Integration boundary (30 December 2026):** This document describes the separately implemented server API. The current `index.html` runs in browser-local mode and does not load `founderos-api.js`; API routes listed here are not currently invoked by the main browser UI. Browser-local records do not synchronize with PostgreSQL.
+**Integration boundary (2 January 2027):** The main `index.html` opens in browser-local mode by default. Selecting **Connect server workspace** loads `founderos-api.js` and activates the authenticated API routes documented here. Browser-local records and PostgreSQL records remain separate; there is no automatic migration or merge.
 
 ## Authentication
 
@@ -76,8 +76,10 @@ Only business members can read that business. Resource identifiers are always pa
 ### Clients and projects
 
 - GET /api/businesses/{businessId}/clients
-- POST /api/businesses/{businessId}/clients — create a client with optional email, phone, contactLabel and relationship.
-- PATCH /api/businesses/{businessId}/clients/{clientId} — update client name and contact/relationship details; owner/admin/operator.
+- POST /api/businesses/{businessId}/clients — create a client profile with contact details, company name, billing/physical address, tax identifier, preferred currency, payment terms, notes and status. The server assigns a business-scoped CL-00001-style client reference.
+- PATCH /api/businesses/{businessId}/clients/{clientId} — update client profile and contact/relationship details; owner/admin/operator.
+- GET /api/businesses/{businessId}/clients/{clientId}/profile — returns the client profile, linked invoices with payment records and computed pending/paid/overdue/partially-paid states, projects, linked documents, activity timeline and financial summary.
+- POST /api/businesses/{businessId}/clients/{clientId}/documents/{documentId} — link an existing non-archived business document to a client in the same business; owner/admin/operator. The underlying business document remains retained.
 - DELETE /api/businesses/{businessId}/clients/{clientId} — owner/admin/operator; only clients not referenced by projects or invoices can be deleted.
 - GET /api/businesses/{businessId}/projects
 - POST /api/businesses/{businessId}/projects — create a project with optional clientId, clientLabel, status and dueDate.
@@ -85,12 +87,25 @@ Only business members can read that business. Resource identifiers are always pa
 - DELETE /api/businesses/{businessId}/projects/{projectId} — owner/admin/operator; audited.
 - The database rejects a client reference from another business.
 
+### Products and services catalogue
+
+- GET /api/businesses/{businessId}/catalog — list business-owned products and services with prices, stock/availability and discounts.
+- POST /api/businesses/{businessId}/catalog — create a product or service with SKU, description, currency, unit price, unit label, availability and optional product stock tracking.
+- PATCH /api/businesses/{businessId}/catalog/{itemId} — update catalogue details, price, stock, availability or active/archive status; owner/admin/operator.
+- POST /api/businesses/{businessId}/catalog/{itemId}/discounts — create a percentage or fixed discount with optional code and effective dates.
+- PATCH /api/businesses/{businessId}/catalog/{itemId}/discounts/{discountId} — edit discount details or deactivate a discount.
+- Catalogue item and discount references are constrained to the same business. Percentage discounts cannot exceed 100%; fixed discounts must use the catalogue item's currency.
+
 ### Invoices and payments
 
-- GET /api/businesses/{businessId}/invoices
+- GET /api/businesses/{businessId}/invoices — includes individual payment records for receipt generation. The UI can print a receipt for each payment and attach a supporting PDF receipt through Business Documentation.
 - POST /api/businesses/{businessId}/invoices
-  - Body: { "invoiceNumber": "INV-001", "clientId": "<uuid>", "currency": "BWP", "subtotal": "100.00", "taxAmount": "14.00", "issuedOn": "2026-12-27", "dueOn": "2027-01-27" }
+  - Body: { "clientId": "<uuid>", "currency": "BWP", "subtotal": "100.00", "taxAmount": "14.00", "issuedOn": "2026-12-27", "dueOn": "2027-01-27" }
+  - The server generates the invoice number as business initials, a sequential number padded to at least four digits, and client initials (for example, BSTM-0001-AM). The business row is locked while assigning the sequence to prevent concurrent duplicate numbers. When a client name or registered client is supplied, its initials are used; legacy invoices without a client use the neutral suffix NA.
   - Amounts are decimal strings, not JavaScript floating-point values. Due date cannot precede issue date.
+- PATCH /api/businesses/{businessId}/invoices/{invoiceId}
+  - Update amount, tax, currency, dates and description with a required 5-500 character reason. The action records before/after values and the reason in the append-only audit trail.
+  - Generated invoice number, business and client identity remain fixed after issue. Only issued/overdue invoices without recorded payments can be edited. Paid, void and partially paid invoices are locked; use a separately reviewed credit-note/adjustment workflow.
 - POST /api/businesses/{businessId}/invoices/{invoiceId}/payments
   - Body requires amount, currency, paidOn and evidenceTransactionId.
   - Evidence must be a verified income transaction from the same business, in the same currency, for the exact payment amount.

@@ -64,7 +64,7 @@ jobs:
           docker run --rm --network host -v "$RUNNER_TEMP:/backup" postgres:16 pg_dump --format=custom --no-owner "$MIGRATION_DATABASE_URL" --file=/backup/founderos-ci.dump
           docker run --rm --network host postgres:16 createdb --maintenance-db="$MIGRATION_DATABASE_URL" founderos_restore
           docker run --rm --network host -v "$RUNNER_TEMP:/backup" postgres:16 pg_restore --no-owner --dbname="postgresql://founderos_admin:founderos_admin_test_password@localhost:5432/founderos_restore" /backup/founderos-ci.dump
-          test "$(docker run --rm --network host postgres:16 psql "postgresql://founderos_admin:founderos_admin_test_password@localhost:5432/founderos_restore" -At -c 'SELECT count(*) FROM schema_migrations')" = "14"
+          test "$(docker run --rm --network host postgres:16 psql "postgresql://founderos_admin:founderos_admin_test_password@localhost:5432/founderos_restore" -At -c 'SELECT count(*) FROM schema_migrations')" = "15"
           docker run --rm --network host postgres:16 psql "postgresql://founderos_admin:founderos_admin_test_password@localhost:5432/founderos_restore" -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM audit_events' -c 'SELECT count(*) FROM founder_tasks'
       - run: docker build -f server/Dockerfile -t founderos-api:ci .
       - run: cp .env.example .env && docker compose config --quiet && rm .env

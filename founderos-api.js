@@ -3,7 +3,7 @@
   const API_KEY = "founderos_api_base_v1", TOKEN_KEY = "founderos_session_v1", LOCAL_DOCS_KEY = "founderos_local_documents_v1";
   const $ = (s, r = document) => r.querySelector(s);
   let token = sessionStorage.getItem(TOKEN_KEY) || "", busy = false;
-  const base = () => (localStorage.getItem(API_KEY) || ((location.hostname === "localhost" || location.hostname === "127.0.0.1") ? "http://localhost:4000" : "")).replace(/\/+$/, "");
+  const base = () => (window.FOUNDEROS_API_BASE || document.querySelector('meta[name="founderos-api-base"]')?.content || localStorage.getItem(API_KEY) || ((location.hostname === "localhost" || location.hostname === "127.0.0.1") ? "http://localhost:4000" : location.origin)).replace(/\/+$/, "");
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function notifyStatus(text, tone) {
     const el = $("#founderosConnectionStatus");
@@ -68,7 +68,7 @@
     document.head.appendChild(css);
     const gateEl = document.createElement("section");
     gateEl.id = "founderosAuthGate";
-    gateEl.innerHTML = '<div class="fo-auth-card"><div class="fo-auth-brand">FOUNDER<span>OS</span></div><div class="fo-auth-copy">Secure, multi-business founder workspace. Sign in to load records from the configured FounderOS API.</div><h2 id="founderosAuthTitle" style="font-size:18px;color:#172B45">Sign in to FounderOS</h2><div class="fo-auth-tabs"><button type="button" id="founderosModeLogin" class="active">Sign in</button><button type="button" id="founderosModeRegister">Create account</button></div><form id="founderosAuthForm" data-mode="login"><details class="fo-auth-api-settings" id="founderosApiSettings"><summary class="fo-auth-api-help">Connection settings</summary><div class="fo-auth-field"><label for="founderosApiBase">FounderOS server address</label><input id="founderosApiBase" type="url" placeholder="https://your-founder-os-api.example" required autocomplete="url" aria-describedby="founderosApiNote"><div class="fo-auth-api-note" id="founderosApiNote">Enter the HTTPS API address supplied by your FounderOS administrator. This address is saved on this device; your password is never saved here.</div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" id="founderosTestConnection" class="fo-auth-api-help">Test connection</button><span id="founderosApiTestStatus" class="fo-auth-api-note" role="status" aria-live="polite">Connection not tested</span></div></div></details><div class="fo-auth-field" id="founderosDisplayNameField" hidden><label for="founderosDisplayName">Display name</label><input id="founderosDisplayName" maxlength="120" autocomplete="name"></div><div class="fo-auth-field"><label for="founderosEmail">Email address</label><input id="founderosEmail" type="email" maxlength="254" required autocomplete="username"></div><div class="fo-auth-field"><label for="founderosPassword">Password</label><div class="fo-auth-password-row"><input id="founderosPassword" type="password" minlength="1" maxlength="128" required autocomplete="current-password" aria-describedby=""><button type="button" id="founderosPasswordToggle" aria-controls="founderosPassword" aria-pressed="false">Show</button></div><div class="fo-auth-api-note" id="founderosPasswordHint" hidden>Use at least 12 characters for a new account. Existing account passwords are accepted using their original length.</div></div><div class="fo-auth-message" id="founderosAuthMessage" role="status" aria-live="polite">Your records are loaded from the authenticated FounderOS server.</div><button class="fo-auth-submit" id="founderosAuthSubmit" type="submit">Sign in</button></form><div class="fo-auth-warning">Existing browser-only records are not automatically uploaded or merged. The metadata backup excludes document file blobs stored in IndexedDB. Never use an untrusted API address.</div><button type="button" id="founderosLocalBackup" class="btn secondary" style="width:100%;margin-top:12px">Download browser metadata backup (document files excluded)</button></div>';
+    gateEl.innerHTML = '<div class="fo-auth-card"><div class="fo-auth-brand">FOUNDER<span>OS</span></div><div class="fo-auth-copy">Secure, multi-business founder workspace. Sign in to load records from the configured FounderOS API.</div><h2 id="founderosAuthTitle" style="font-size:18px;color:#172B45">Sign in to FounderOS</h2><div class="fo-auth-tabs"><button type="button" id="founderosModeLogin" class="active">Sign in</button><button type="button" id="founderosModeRegister">Create account</button></div><form id="founderosAuthForm" data-mode="login"><details class="fo-auth-api-settings" id="founderosApiSettings"><summary class="fo-auth-api-help">Connection status</summary><div class="fo-auth-api-note">The server address is supplied by the FounderOS deployment. No server address needs to be entered here.</div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" id="founderosTestConnection" class="fo-auth-api-help">Test connection</button><span id="founderosApiTestStatus" class="fo-auth-api-note" role="status" aria-live="polite">Connection not tested</span></div></details><div class="fo-auth-field" id="founderosDisplayNameField" hidden><label for="founderosDisplayName">Display name</label><input id="founderosDisplayName" maxlength="120" autocomplete="name"></div><div class="fo-auth-field"><label for="founderosEmail">Email address</label><input id="founderosEmail" type="email" maxlength="254" required autocomplete="username"></div><div class="fo-auth-field"><label for="founderosPassword">Password</label><div class="fo-auth-password-row"><input id="founderosPassword" type="password" minlength="1" maxlength="128" required autocomplete="current-password" aria-describedby=""><button type="button" id="founderosPasswordToggle" aria-controls="founderosPassword" aria-pressed="false">Show</button></div><div class="fo-auth-api-note" id="founderosPasswordHint" hidden>Use at least 12 characters for a new account. Existing account passwords are accepted using their original length.</div></div><div class="fo-auth-message" id="founderosAuthMessage" role="status" aria-live="polite">Your records are loaded from the authenticated FounderOS server.</div><button class="fo-auth-submit" id="founderosAuthSubmit" type="submit">Sign in</button></form><div class="fo-auth-warning">Existing browser-only records are not automatically uploaded or merged. The metadata backup excludes document file blobs stored in IndexedDB. Never use an untrusted API address.</div><button type="button" id="founderosLocalBackup" class="btn secondary" style="width:100%;margin-top:12px">Download browser metadata backup (document files excluded)</button><button type="button" id="founderosReturnLocal" class="btn secondary" style="width:100%;margin-top:8px">Return to browser-local workspace</button></div>';
     document.body.appendChild(gateEl);
     const right = $(".top-right");
     if (right) {
@@ -77,14 +77,13 @@
       const out = document.createElement("button"); out.id = "founderosSignOut"; out.className = "btn secondary small"; out.type = "button"; out.textContent = "Sign out";
       right.prepend(status, user, out);
     }
-    $("#founderosApiBase").value = base();
+    $("#founderosReturnLocal").addEventListener("click", () => location.reload());
     $("#founderosModeLogin").addEventListener("click", () => setMode("login"));
     $("#founderosModeRegister").addEventListener("click", () => setMode("register"));
-    $("#founderosApiSettings").open = !base();
     $("#founderosTestConnection").addEventListener("click", async () => {
       const button = $("#founderosTestConnection"), status = $("#founderosApiTestStatus");
       let endpoint;
-      try { endpoint = validateBase($("#founderosApiBase").value.trim()); }
+      try { endpoint = validateBase(base()); }
       catch (error) { status.textContent = error.message; status.dataset.tone = "pending"; return; }
       button.disabled = true; button.textContent = "Testing…"; status.textContent = "Checking API readiness…"; status.dataset.tone = "neutral";
       try {
@@ -129,7 +128,7 @@
       button.disabled = true;
       button.textContent = "Connecting…";
       try {
-        localStorage.setItem(API_KEY, validateBase($("#founderosApiBase").value.trim()));
+        localStorage.setItem(API_KEY, validateBase(base()));
         const body = { email: $("#founderosEmail").value.trim(), password: $("#founderosPassword").value };
         if (mode === "register") body.displayName = $("#founderosDisplayName").value.trim();
         const result = await api(mode === "register" ? "/api/auth/register" : "/api/auth/login", { method: "POST", body, auth: false });
@@ -203,14 +202,15 @@
     const results = await Promise.all([api("/api/auth/me"),api("/api/businesses"),api("/api/tasks"),api("/api/events"),api("/api/preferences")]);
     const me=results[0].user, businesses=(results[1].businesses||[]).map(mapBusiness);
     $("#founderosUserLabel").textContent=me.display_name||me.email;
-    const clients=[],projects=[],invoices=[],expenses=[],income=[],documents=[],documentAudit=[],documentRequirements={},members={},invitations={},auditEvents={};
+    const clients=[],projects=[],invoices=[],expenses=[],income=[],documents=[],catalogItems=[],documentAudit=[],documentRequirements={},members={},invitations={},auditEvents={};
     for (let offset=0; offset<businesses.length; offset+=3) {
       await Promise.all(businesses.slice(offset,offset+3).map(async b => {
       const id=encodeURIComponent(b.id);
-      const r=await Promise.all([api("/api/businesses/"+id+"/clients"),api("/api/businesses/"+id+"/projects"),api("/api/businesses/"+id+"/invoices"),api("/api/businesses/"+id+"/transactions"),api("/api/businesses/"+id+"/documents"),api("/api/businesses/"+id+"/document-requirements"),api("/api/businesses/"+id+"/audit-events?limit=100").catch(()=>({events:[]})),api("/api/businesses/"+id+"/members").catch(()=>({members:[]})),api("/api/businesses/"+id+"/invitations").catch(()=>({invitations:[]}))]);
-      (r[0].clients||[]).forEach(x=>clients.push({id:x.id,businessId:b.id,name:x.name,contact:x.contact_label||x.email||x.phone||"",project:x.relationship||""}));
+      const r=await Promise.all([api("/api/businesses/"+id+"/clients"),api("/api/businesses/"+id+"/projects"),api("/api/businesses/"+id+"/invoices"),api("/api/businesses/"+id+"/transactions"),api("/api/businesses/"+id+"/documents"),api("/api/businesses/"+id+"/document-requirements"),api("/api/businesses/"+id+"/audit-events?limit=100").catch(()=>({events:[]})),api("/api/businesses/"+id+"/members").catch(()=>({members:[]})),api("/api/businesses/"+id+"/invitations").catch(()=>({invitations:[]})),api("/api/businesses/"+id+"/catalog").catch(()=>({items:[]}))]);
+      (r[0].clients||[]).forEach(x=>clients.push({id:x.id,businessId:b.id,name:x.name,email:x.email||"",phone:x.phone||"",contact:x.contact_label||x.email||x.phone||"",project:x.relationship||"",clientNumber:x.client_number||"",companyName:x.company_name||"",billingAddress:x.billing_address||"",physicalAddress:x.physical_address||"",taxIdentifier:x.tax_identifier||"",preferredCurrency:x.preferred_currency||"",paymentTermsDays:num(x.payment_terms_days,30),notes:x.notes||"",status:x.status||"active"}));
+      (r[9].items||[]).forEach(x=>catalogItems.push({id:x.id,businessId:b.id,itemType:x.item_type,name:x.name,sku:x.sku||"",description:x.description||"",currency:x.currency,unitPrice:num(x.unit_price),unitLabel:x.unit_label||"unit",isAvailable:x.is_available,trackStock:x.track_stock,stockQuantity:x.stock_quantity===null?null:num(x.stock_quantity),status:x.status,discounts:(x.discounts||[]).map(d=>({id:d.id,name:d.name,discountType:d.discount_type,discountValue:num(d.discount_value),currency:d.currency,startsOn:d.starts_on,endsOn:d.ends_on,code:d.code,isActive:d.is_active,maxRedemptions:d.max_redemptions}))}));
       (r[1].projects||[]).forEach(x=>projects.push({id:x.id,businessId:b.id,name:x.name,client:x.client_label||x.client_name||"",deadline:x.due_date?String(x.due_date).slice(0,10):"",status:({planning:"Planning",active:"Active",on_hold:"On Hold",completed:"Completed",cancelled:"Cancelled"})[x.status]||x.status}));
-      (r[2].invoices||[]).forEach(x=>{const paid=num(x.paid_amount,0),sub=num(x.subtotal,0),tax=num(x.tax_amount,0),subText=String(x.subtotal||"0.00"),taxText=String(x.tax_amount||"0.00"),paidText=String(x.paid_amount||"0.00"),remaining=decimalOfCents(centsOf(subText)+centsOf(taxText)-centsOf(paidText));invoices.push({id:x.id,businessId:b.id,number:x.invoice_number,client:x.client_name||"Client",amount:sub,taxAmount:tax,totalAmount:sub+tax,paidAmount:paid,amountDecimal:subText,taxAmountDecimal:taxText,paidAmountDecimal:paidText,remainingAmount:remaining,currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),status:x.status==="paid"?"Paid":x.status==="void"?"Void":x.status==="overdue"?"Overdue":x.status==="partially_paid"?"Partially Paid":"Pending",vat:x.vat_applicable?"yes":"no",description:x.description||"",evidenceTransactionIds:x.evidence_transaction_ids||[]});});
+      (r[2].invoices||[]).forEach(x=>{const paid=num(x.paid_amount,0),sub=num(x.subtotal,0),tax=num(x.tax_amount,0),subText=String(x.subtotal||"0.00"),taxText=String(x.tax_amount||"0.00"),paidText=String(x.paid_amount||"0.00"),remaining=decimalOfCents(centsOf(subText)+centsOf(taxText)-centsOf(paidText));invoices.push({id:x.id,businessId:b.id,clientId:x.client_id||"",number:x.invoice_number,client:x.client_name||"Client",amount:sub,taxAmount:tax,totalAmount:sub+tax,paidAmount:paid,amountDecimal:subText,taxAmountDecimal:taxText,paidAmountDecimal:paidText,remainingAmount:remaining,currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),dueDate:String(x.due_on||"").slice(0,10),status:x.status==="paid"?"Paid":x.status==="void"?"Void":x.status==="overdue"?"Overdue":x.status==="partially_paid"?"Partially Paid":"Pending",vat:x.vat_applicable?"yes":"no",description:x.description||"",evidenceTransactionIds:x.evidence_transaction_ids||[],payments:(x.payments||[]).map(p=>({id:p.id,amount:String(p.amount),currency:p.currency,paidOn:String(p.paid_on||"").slice(0,10),paymentReference:p.payment_reference||"",evidenceTransactionId:p.evidence_transaction_id||"",createdAt:p.created_at||""}))});});
       (r[3].transactions||[]).forEach(x=>{const item={id:x.id,businessId:b.id,description:x.description,category:x.category||"Other",amount:num(x.amount),amountDecimal:String(x.amount),currency:x.currency,date:String(x.occurred_on).slice(0,10),vat:x.vat_included?"yes":"no",type:x.transaction_type==="owner_drawing"?"Owner Drawing":"Business Expense",verificationStatus:x.review_status,transactionType:x.transaction_type};if(x.transaction_type==="income")income.push(item);if(["expense","owner_drawing"].includes(x.transaction_type))expenses.push(item);});
       (r[4].documents||[]).forEach(x=>documents.push({
         id:x.id,businessId:b.id,name:x.name,category:x.category,type:x.document_type,
@@ -236,7 +236,7 @@
       }));
     }
     const taskRows=results[2].tasks||[],eventRows=results[3].events||[],prefs=results[4].preferences||{};
-    db.businesses=businesses; db.clients=clients; db.projects=projects; db.invoices=invoices; db.expenses=expenses; db.income=income; db.documents=documents; db.documentAudit=documentAudit; db.documentRequirements=documentRequirements; db.members=members; db.invitations=invitations; db.auditEvents=auditEvents;
+    db.businesses=businesses; db.clients=clients; db.catalogItems=catalogItems; db.projects=projects; db.invoices=invoices; db.expenses=expenses; db.income=income; db.documents=documents; db.documentAudit=documentAudit; db.documentRequirements=documentRequirements; db.members=members; db.invitations=invitations; db.auditEvents=auditEvents;
     db.tasks=taskRows.map(x=>({id:x.id,workspace:x.workspace,businessId:x.business_id,title:x.title,category:x.category,priority:x.priority,date:x.due_date?String(x.due_date).slice(0,10):"",done:x.is_done}));
     db.currentUserId=results[0].user.id;db.events=eventRows.map(x=>({id:x.id,businessId:x.business_id,ownerUserId:x.owner_user_id,title:x.title,category:x.category,day:x.day_name,start:String(x.starts_at).slice(0,5),end:String(x.ends_at).slice(0,5)}));
     db.settings={...db.settings,founderName:prefs.founderName||me.display_name||"",defaultCurrency:prefs.defaultCurrency||"BWP",exchangeRate:num(prefs.exchangeRate,0)};
@@ -248,14 +248,58 @@
   window.editClient=function(id){
     const item=db.clients.find(x=>x.id===id);if(!item)return;
     window.showModal("clientModal");
-    const form=$("#clientForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.contact.value=item.contact||"";form.elements.project.value=item.project||"";
+    const form=$("#clientForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.contact.value=item.contact||"";form.elements.email.value=item.email||"";form.elements.phone.value=item.phone||"";form.elements.companyName.value=item.companyName||"";form.elements.project.value=item.project||"";form.elements.preferredCurrency.value=item.preferredCurrency||"";form.elements.paymentTermsDays.value=item.paymentTermsDays??30;form.elements.taxIdentifier.value=item.taxIdentifier||"";form.elements.status.value=item.status||"active";form.elements.billingAddress.value=item.billingAddress||"";form.elements.physicalAddress.value=item.physicalAddress||"";form.elements.notes.value=item.notes||"";
     $("#clientModalTitle").textContent="Edit Client";
+  };
+  const localOpenClientProfile=window.openClientProfile;
+  window.openClientProfile=async function(id){
+    const localOpen=localOpenClientProfile;
+    const client=db.clients.find(x=>x.id===id);if(!client)return;
+    try{
+      const data=await api("/api/businesses/"+encodeURIComponent(client.businessId)+"/clients/"+encodeURIComponent(id)+"/profile");
+      Object.assign(client,{clientNumber:data.client.client_number||"",companyName:data.client.company_name||"",billingAddress:data.client.billing_address||"",physicalAddress:data.client.physical_address||"",taxIdentifier:data.client.tax_identifier||"",preferredCurrency:data.client.preferred_currency||"",paymentTermsDays:num(data.client.payment_terms_days,30),notes:data.client.notes||"",status:data.client.status||"active"});
+      const existing=db.invoices.filter(x=>x.businessId===client.businessId&&x.clientId===id);
+      const mapped=(data.invoices||[]).map(x=>({id:x.id,businessId:client.businessId,clientId:id,number:x.invoice_number,client:client.name,amount:num(x.subtotal),taxAmount:num(x.tax_amount),totalAmount:num(x.total_amount),paidAmount:num(x.paid_amount),remainingAmount:num(x.remaining_amount),currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),dueDate:String(x.due_on||"").slice(0,10),status:x.computed_status==="paid"?"Paid":x.computed_status==="overdue"?"Overdue":x.computed_status==="partially_paid"?"Partially Paid":x.computed_status==="void"?"Void":"Pending",payments:x.payments||[]}));
+      db.invoices=db.invoices.filter(x=>!(x.businessId===client.businessId&&x.clientId===id)).concat(mapped);
+      client.clientDocuments=data.documents||[];client.clientActivity=data.activity||[];
+      if(localOpen)localOpen(id);
+    }catch(error){notify("Client profile could not be refreshed from the server: "+error.message);if(localOpen)localOpen(id);}
+  };
+  window.linkServerClientDocument=async function(clientId,documentId){
+    const client=db.clients.find(x=>x.id===clientId);if(!client)return;
+    await api("/api/businesses/"+encodeURIComponent(client.businessId)+"/clients/"+encodeURIComponent(clientId)+"/documents/"+encodeURIComponent(documentId),{method:"POST",body:{}});
+    await loadWorkspace();
+    const refreshed=db.clients.find(x=>x.id===clientId);
+    const data=await api("/api/businesses/"+encodeURIComponent(client.businessId)+"/clients/"+encodeURIComponent(clientId)+"/profile");
+    if(refreshed)Object.assign(refreshed,{clientDocuments:data.documents||[],clientActivity:data.activity||[]});
+    if(window.openClientProfile)window.openClientProfile(clientId);
+  };
+  window.updateServerCatalogDiscount=async function(itemId,discountId,discount){
+    const item=db.catalogItems.find(x=>x.id===itemId);if(!item)return;
+    await api("/api/businesses/"+encodeURIComponent(item.businessId)+"/catalog/"+encodeURIComponent(itemId)+"/discounts/"+encodeURIComponent(discountId),{method:"PATCH",body:discount});
+    await loadWorkspace();
+  };
+  window.addServerCatalogDiscount=async function(itemId,discount){
+    const item=db.catalogItems.find(x=>x.id===itemId);if(!item)return;
+    await api("/api/businesses/"+encodeURIComponent(item.businessId)+"/catalog/"+encodeURIComponent(itemId)+"/discounts",{method:"POST",body:discount});
+    await loadWorkspace();
   };
   window.editProject=function(id){
     const item=db.projects.find(x=>x.id===id);if(!item)return;
     window.showModal("projectModal");
     const form=$("#projectForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.client.value=item.client||"";form.elements.deadline.value=item.deadline||"";form.elements.status.value=item.status||"Planning";
     $("#projectModalTitle").textContent="Edit Project";
+  };
+  window.editInvoice=function(id){
+    const item=db.invoices.find(x=>x.id===id);if(!item||["Paid","Void"].includes(item.status))return;
+    const role=db.businesses.find(b=>b.id===item.businessId)?.role;
+    if(!["owner","admin","finance"].includes(role))return notify("Your business role cannot edit invoices.");
+    window.showModal("invoiceModal");const form=$("#invoiceForm");
+    form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.number.value=item.number;form.elements.client.value=item.client;
+    form.elements.amount.value=item.amountDecimal||item.amount;form.elements.currency.value=item.currency;form.elements.date.value=item.date;form.elements.dueDate.value=item.dueDate||"";
+    form.elements.status.value=item.status;form.elements.vat.value=item.vat;form.elements.description.value=item.description||"";
+    ["businessId","number","client","status"].forEach(name=>{form.elements[name].disabled=true;});
+    $("#invoiceModalTitle").textContent="Edit Invoice";
   };
   window.editTask=function(id){
     const item=db.tasks.find(x=>x.id===id);if(!item)return;
@@ -328,13 +372,22 @@
     const x=values(form);
     if(form.id==="documentForm"){await saveDocumentForm(form);return;}
     if(form.id==="businessForm"){const body=businessPayload(x);await api(x.id?"/api/businesses/"+encodeURIComponent(x.id):"/api/businesses",{method:x.id?"PATCH":"POST",body});}
-    else if(form.id==="clientForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/clients"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,...contactPayload(x.contact),relationship:x.project||""}});}
+    else if(form.id==="clientForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/clients"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,email:x.email||undefined,phone:x.phone||undefined,contactLabel:[x.email,x.phone].filter(Boolean).join(" / "),relationship:x.project||"",companyName:x.companyName||"",billingAddress:x.billingAddress||"",physicalAddress:x.physicalAddress||"",taxIdentifier:x.taxIdentifier||"",preferredCurrency:x.preferredCurrency||undefined,paymentTermsDays:num(x.paymentTermsDays,30),notes:x.notes||"",status:x.status||"active"}});}
+    else if(form.id==="catalogItemForm"){const existing=(db.catalogItems||[]).find(v=>v.id===x.id);const body={itemType:x.itemType,name:x.name,sku:x.sku||"",description:x.description||"",currency:x.currency||"BWP",unitPrice:normalizedAmount(x.unitPrice),unitLabel:x.unitLabel||"unit",isAvailable:x.isAvailable==="true",trackStock:x.itemType==="product"&&x.stockQuantity!=="",stockQuantity:x.stockQuantity===""?undefined:num(x.stockQuantity)};if(existing)await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body});else await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/catalog",{method:"POST",body});}
     else if(form.id==="projectForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/projects"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,clientLabel:x.client||"",status:({"Planning":"planning","Active":"active","On Hold":"on_hold","Completed":"completed"})[x.status]||"planning",dueDate:x.deadline||undefined}});}
     else if(form.id==="invoiceForm"){
-      const b=db.businesses.find(v=>v.id===x.businessId),amount=normalizedAmount(x.amount);
+      const existing=x.id?db.invoices.find(v=>v.id===x.id):null;
+      const businessId=existing?existing.businessId:x.businessId;
+      const b=db.businesses.find(v=>v.id===businessId),amount=normalizedAmount(x.amount);
       const vat=x.vat==="yes"&&b&&b.vatRegistered==="yes",tax=vat?taxForAmount(amount,b.vatRate):"0.00";
-      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/invoices",{method:"POST",body:{invoiceNumber:x.number,clientName:x.client,currency:x.currency||"BWP",subtotal:amount,taxAmount:tax,issuedOn:x.date,description:x.description||"",vatApplicable:vat,status:x.status==="Overdue"?"overdue":"issued"}});
-      if(x.status==="Paid")notify("Invoice issued as unpaid. Record and verify matching income evidence before settlement.");
+      if(existing){
+        const reason=prompt("Reason for editing invoice "+existing.number+" (at least 5 characters):");
+        if(reason===null)throw new Error("Invoice edit cancelled.");if(reason.trim().length<5)throw new Error("A meaningful invoice edit reason is required.");
+        await api("/api/businesses/"+encodeURIComponent(businessId)+"/invoices/"+encodeURIComponent(existing.id),{method:"PATCH",body:{reason:reason.trim(),currency:x.currency||existing.currency,subtotal:amount,taxAmount:tax,issuedOn:x.date,dueOn:x.dueDate||existing.dueDate||undefined,description:x.description||"",vatApplicable:vat}});
+      }else{
+        await api("/api/businesses/"+encodeURIComponent(businessId)+"/invoices",{method:"POST",body:{invoiceNumber:x.number,clientName:x.client,clientId:(db.clients.find(c=>c.businessId===businessId&&String(c.name).trim().toLowerCase()===String(x.client).trim().toLowerCase())||{}).id,currency:x.currency||"BWP",subtotal:amount,taxAmount:tax,issuedOn:x.date,dueOn:x.dueDate||undefined,description:x.description||"",vatApplicable:vat,status:x.status==="Overdue"?"overdue":"issued"}});
+        if(x.status==="Paid")notify("Invoice issued as unpaid. Record and verify matching income evidence before settlement.");
+      }
     }
     else if(form.id==="expenseForm"){
       const kind=x.type==="Owner Drawing"?"owner_drawing":x.type==="Business Income"?"income":"expense";
@@ -395,10 +448,11 @@
     $("#invoicesTable").innerHTML=list.map(x=>{
       const total=x.totalAmount??x.amount;
       const canSettle=["owner","admin","finance"].includes(db.businesses.find(b=>b.id===x.businessId)?.role);
-      const settle=!["Paid","Void"].includes(x.status)&&canSettle?" <button class=\"btn small\" onclick=\"markPaid('"+x.id+"')\">Record payment</button>":"";
-      const voidAction=["Pending","Overdue"].includes(x.status)&&canSettle?" <button class=\"btn danger small\" onclick=\"voidInvoice('"+x.id+"')\">Void</button>":"";
-
-      return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.number)+"</td><td>"+esc(x.client)+"</td><td>"+window.money(window.convert(total,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+window.statusHTML(x.status)+"</td><td><button class=\"btn secondary small\" onclick=\"printInvoice('"+x.id+"')\">Print</button>"+settle+voidAction+"</td></tr>";
+      const editAction=!["Paid","Partially Paid","Void"].includes(x.status)&&canSettle?' <button class="btn secondary small" onclick="editInvoice(\''+x.id+'\')">Edit</button>':"";
+      const settle=!["Paid","Void"].includes(x.status)&&canSettle?' <button class="btn small" onclick="markPaid(\''+x.id+'\')">Record payment</button>':"";
+      const receipt=Number(x.paidAmount||0)>0?' <button class="btn secondary small" onclick="printReceipt(\''+x.id+'\')">Receipts</button> <button class="btn secondary small" onclick="uploadInvoiceReceipt(\''+x.id+'\')">Attach PDF</button>':"";
+      const voidAction=["Pending","Overdue"].includes(x.status)&&canSettle?' <button class="btn danger small" onclick="voidInvoice(\''+x.id+'\')">Void</button>':"";
+      return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.number)+"</td><td>"+esc(x.client)+"</td><td>"+window.money(window.convert(total,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+(x.dueDate?"<div class=\"doc-meta\">Due: "+esc(x.dueDate)+"</div>":"")+"</td><td>"+window.statusHTML(x.status)+"</td><td><button class=\"btn secondary small\" onclick=\"printInvoice('"+x.id+"')\">Print</button>"+editAction+settle+receipt+voidAction+"</td></tr>";
     }).join("")||window.emptyRow(7);
   };
   window.voidInvoice=async function(id){
@@ -412,6 +466,23 @@
     if(!confirm("Void invoice "+invoice.number+"? This action is recorded in the audit trail and cannot be undone."))return;
     try{await api("/api/businesses/"+encodeURIComponent(invoice.businessId)+"/invoices/"+encodeURIComponent(id)+"/void",{method:"POST",body:{reason:reason.trim()}});await loadWorkspace();notify("Invoice voided and audit-recorded.");}
     catch(error){notify(error.message);}
+  };
+  window.printReceipt=function(id){
+    const invoice=db.invoices.find(x=>x.id===id);if(!invoice)return;
+    const payments=invoice.payments||[];if(!payments.length)return notify("No payment receipt is available for this invoice yet.");
+    let payment=payments[0];
+    if(payments.length>1){
+      const choices=payments.map((p,i)=>(i+1)+". "+p.paidOn+" · "+p.amount+" "+p.currency+" · "+(p.paymentReference||"No reference")).join("\n");
+      const selected=Number(prompt("Choose a payment receipt:\n"+choices+"\nEnter the number:"));
+      if(!Number.isInteger(selected)||selected<1||selected>payments.length)return;
+      payment=payments[selected-1];
+    }
+    const business=db.businesses.find(x=>x.id===invoice.businessId);if(!business)return;
+    const receiptNumber="RCT-"+invoice.number+"-"+String(payment.id).slice(-6).toUpperCase();
+    const popup=window.open("","_blank");if(!popup)return notify("Allow popups to print the receipt.");
+    const receiptHtml='<!doctype html><html><head><meta charset="utf-8"><title>'+esc(receiptNumber)+'</title><style>body{font-family:Arial,sans-serif;padding:40px;color:#172B45;max-width:760px;margin:auto}h1{color:#0B1F3A}table{width:100%;border-collapse:collapse;margin:28px 0}td{padding:12px;border-bottom:1px solid #dbe3ec}.note{font-size:12px;color:#53657A}</style></head><body><h1>'+esc(business.name)+'</h1><p>'+esc(business.email||"")+'<br>'+esc(business.phone||"")+'</p><h2>PAYMENT RECEIPT</h2><p>Receipt: '+esc(receiptNumber)+'<br>Invoice: '+esc(invoice.number)+'<br>Date: '+esc(payment.paidOn)+'</p><p>Received from: '+esc(invoice.client)+'</p><table><tr><td>Payment amount</td><td>'+esc(window.money(payment.amount,payment.currency))+'</td></tr><tr><td>Payment reference</td><td>'+esc(payment.paymentReference||"Not supplied")+'</td></tr><tr><td>Evidence transaction</td><td>'+esc(payment.evidenceTransactionId||"Not supplied")+'</td></tr></table><p class="note">This receipt is generated from a payment record stored in FounderOS and linked to verified business income evidence. Retain the source evidence with this receipt.</p></body></html>';
+    popup.document.write(receiptHtml);
+    popup.document.close();popup.print();
   };
   window.markPaid=async function(id){
     const inv=db.invoices.find(x=>x.id===id);if(!inv)return;

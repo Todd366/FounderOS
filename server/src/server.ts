@@ -17,7 +17,7 @@ app.disable("x-powered-by");
 app.use(helmet());
 app.use(cors({ origin: config.CORS_ORIGIN, credentials: false, methods: ["GET", "POST", "PUT", "PATCH", "DELETE"] }));
 app.use(express.json({ limit: "1mb", strict: true }));
-app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false }));
+app.use(rateLimit({ windowMs: 60_000, limit: config.NODE_ENV === "test" ? 1000 : 120, standardHeaders: "draft-7", legacyHeaders: false }));
 
 type AuthRequest = Request & { userId?: string };
 async function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
@@ -86,7 +86,39 @@ const clientSchema = z.object({
   phone: z.string().trim().max(50).optional(),
   contactLabel: z.string().trim().max(254).optional(),
   relationship: z.string().trim().max(240).optional(),
+  companyName: z.string().trim().max(180).optional(),
+  billingAddress: z.string().trim().max(1000).optional(),
+  physicalAddress: z.string().trim().max(1000).optional(),
+  taxIdentifier: z.string().trim().max(100).optional(),
+  preferredCurrency: z.enum(["BWP", "USD"]).optional(),
+  paymentTermsDays: z.number().int().min(0).max(365).optional(),
+  notes: z.string().trim().max(4000).optional(),
+  status: z.enum(["active", "inactive", "prospect", "archived"]).optional(),
 });
+const catalogItemSchema = z.object({
+  itemType: z.enum(["product", "service"]), name: z.string().trim().min(2).max(180),
+  sku: z.string().trim().max(80).optional(), description: z.string().trim().max(1000).optional(),
+  currency: z.enum(["BWP", "USD"]), unitPrice: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/),
+  unitLabel: z.string().trim().min(1).max(40).default("unit"), isAvailable: z.boolean().default(true),
+  trackStock: z.boolean().default(false), stockQuantity: z.number().min(0).optional(),
+}).strict().refine(data => !data.trackStock || (data.itemType === "product" && data.stockQuantity !== undefined), {message:"Stock quantity is required for tracked products",path:["stockQuantity"]});
+const catalogDiscountSchema = z.object({
+  name: z.string().trim().min(2).max(180), discountType: z.enum(["percentage","fixed"]),
+  discountValue: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/), currency: z.enum(["BWP","USD"]).optional(),
+  startsOn: z.string().date().optional(), endsOn: z.string().date().optional(), code: z.string().trim().max(60).optional(),
+  isActive: z.boolean().default(true), maxRedemptions: z.number().int().positive().optional(),
+}).strict().refine(data => data.discountType !== "percentage" || Number(data.discountValue) <= 100, {message:"Percentage discount cannot exceed 100",path:["discountValue"]}).refine(data => data.discountType !== "fixed" || !!data.currency,{message:"Currency is required for fixed discounts",path:["currency"]}).refine(data => !data.startsOn || !data.endsOn || data.endsOn >= data.startsOn,{message:"Discount end date cannot be before start date",path:["endsOn"]});
+const catalogItemPatchSchema = z.object({
+  itemType: z.enum(["product","service"]).optional(), name: z.string().trim().min(2).max(180).optional(), sku: z.string().trim().max(80).optional(),
+  description: z.string().trim().max(1000).optional(), currency: z.enum(["BWP","USD"]).optional(), unitPrice: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(),
+  unitLabel: z.string().trim().min(1).max(40).optional(), isAvailable: z.boolean().optional(), trackStock: z.boolean().optional(), stockQuantity: z.number().min(0).optional(), status: z.enum(["active","inactive","archived"]).optional(),
+}).strict();
+const catalogDiscountPatchSchema = z.object({
+  name: z.string().trim().min(2).max(180).optional(), discountType: z.enum(["percentage","fixed"]).optional(),
+  discountValue: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(), currency: z.enum(["BWP","USD"]).optional(),
+  startsOn: z.string().date().optional(), endsOn: z.string().date().optional(), code: z.string().trim().max(60).optional(),
+  isActive: z.boolean().optional(), maxRedemptions: z.number().int().positive().optional(),
+}).strict();
 const projectSchema = z.object({
   name: z.string().trim().min(2).max(180),
   clientId: z.string().uuid().optional(),
@@ -95,7 +127,7 @@ const projectSchema = z.object({
   clientLabel: z.string().trim().max(180).optional(),
 });
 const invoiceSchema = z.object({
-  invoiceNumber: z.string().trim().min(1).max(80),
+  invoiceNumber: z.string().trim().min(1).max(80).optional(),
   clientId: z.string().uuid().optional(),
   currency: z.enum(["BWP", "USD"]),
   subtotal: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Subtotal must be greater than zero"),
@@ -110,6 +142,28 @@ const invoiceSchema = z.object({
   path: ["dueOn"],
   message: "Due date cannot be before the issue date",
 });
+const invoiceEditSchema = z.object({
+  currency: z.enum(["BWP", "USD"]).optional(),
+  subtotal: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Subtotal must be greater than zero").optional(),
+  taxAmount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(),
+  issuedOn: z.string().date().optional(),
+  dueOn: z.string().date().optional(),
+  description: z.string().trim().max(500).optional(),
+  vatApplicable: z.boolean().optional(),
+  reason: z.string().trim().min(5).max(500),
+}).strict().refine(data => Object.keys(data).some(key => key !== "reason"), {
+  message: "At least one invoice field must be changed",
+}).refine(data => !data.issuedOn || !data.dueOn || data.dueOn >= data.issuedOn, {
+  path: ["dueOn"],
+  message: "Due date cannot be before the issue date",
+});
+function invoiceInitials(value: string, max: number) {
+  const words = String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (words[0] && /^[A-Z0-9]{2,}$/.test(words[0])) return words[0].slice(0, max);
+  const suffixes = new Set(["PTY","PROPRIETARY","LIMITED","LTD","INC","INCORPORATED","LLC","PLC","CORPORATION","CORP","COMPANY","CO"]);
+  const core = words.filter(word => !suffixes.has(word.toUpperCase()));
+  return (core.length ? core : words).map(part => part[0]).join("").toUpperCase().slice(0, max) || "X";
+}
 const invoiceVoidSchema = z.object({ reason: z.string().trim().min(5).max(500) });
 const paymentSchema = z.object({
   amount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Payment must be greater than zero"),
@@ -543,13 +597,68 @@ app.get("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (re
   const clients = await withTransaction(async client => {
     if (!await membershipRole(client, req.userId!, businessId.data)) return null;
     const result = await client.query(
-      "SELECT id,name,email,phone,contact_label,relationship,created_at FROM clients WHERE business_id=$1 ORDER BY name",
+      "SELECT id,name,email,phone,contact_label,relationship,client_number,company_name,billing_address,physical_address,tax_identifier,preferred_currency,payment_terms_days,notes,status,created_at,updated_at FROM clients WHERE business_id=$1 ORDER BY name",
       [businessId.data],
     );
     return result.rows;
   });
   if (!clients) return res.status(404).json({ error: "Business not found" });
   return res.json({ clients });
+}));
+
+app.get("/api/businesses/:businessId/clients/:clientId/profile", requireAuth, asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),clientId=z.string().uuid().safeParse(req.params.clientId);
+  if(!businessId.success||!clientId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  const profile=await withTransaction(async client=>{
+    if(!await membershipRole(client,req.userId!,businessId.data))return null;
+    const found=await client.query("SELECT id,name,email,phone,contact_label,relationship,client_number,company_name,billing_address,physical_address,tax_identifier,preferred_currency,payment_terms_days,notes,status,created_at,updated_at FROM clients WHERE id=$1 AND business_id=$2",[clientId.data,businessId.data]);
+    if(!found.rowCount)return false;
+    const invoices=await client.query(
+      `SELECT i.id,i.client_id,i.invoice_number,i.currency,i.subtotal,i.tax_amount,i.status,i.issued_on,i.due_on,i.created_at,
+        COALESCE((SELECT SUM(p.amount) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id),0) AS paid_amount,
+        COALESCE((SELECT json_agg(json_build_object('id',p.id,'amount',p.amount,'currency',p.currency,'paid_on',p.paid_on,'payment_reference',p.payment_reference,'created_at',p.created_at) ORDER BY p.paid_on,p.created_at) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id),'[]'::json) AS payments
+       FROM invoices i WHERE i.business_id=$1 AND i.client_id=$2 ORDER BY i.created_at DESC`,
+      [businessId.data,clientId.data]);
+    const projects=await client.query("SELECT id,name,status,due_date,created_at FROM projects WHERE business_id=$1 AND client_id=$2 ORDER BY created_at DESC",[businessId.data,clientId.data]);
+    const documents=await client.query(
+      `SELECT d.id,d.name,d.category,d.document_type,d.mime_type,d.byte_size,d.verification_status,d.status,d.created_at
+       FROM client_documents cd JOIN business_documents d ON d.id=cd.document_id AND d.business_id=cd.business_id
+       WHERE cd.business_id=$1 AND cd.client_id=$2 AND d.status<>'archived' ORDER BY d.created_at DESC`,
+      [businessId.data,clientId.data]);
+    const activity=await client.query("SELECT id,activity_type,summary,details,occurred_at FROM client_activity WHERE business_id=$1 AND client_id=$2 ORDER BY occurred_at DESC LIMIT 100",[businessId.data,clientId.data]);
+    return {client:found.rows[0],invoices:invoices.rows,projects:projects.rows,documents:documents.rows,activity:activity.rows};
+  });
+  if(profile===null)return res.status(404).json({error:"Business not found"});
+  if(profile===false)return res.status(404).json({error:"Client not found"});
+  const today=new Date().toISOString().slice(0,10);
+  const classified=profile.invoices.map((invoice:any)=>{
+    const total=Number(invoice.subtotal)+Number(invoice.tax_amount),paid=Number(invoice.paid_amount),remaining=Math.max(0,total-paid);
+    const status=invoice.status==="void"?"void":remaining<=0&&total>0?"paid":paid>0?"partially_paid":invoice.due_on&&String(invoice.due_on).slice(0,10)<today?"overdue":"pending";
+    return {...invoice,total_amount:total,remaining_amount:remaining,computed_status:status};
+  });
+  const totals=classified.filter((i:any)=>i.computed_status!=="void").reduce((a:any,i:any)=>{a.invoiced+=i.total_amount;a.paid+=Number(i.paid_amount);a.outstanding+=i.remaining_amount;if(i.computed_status==="pending")a.pending+=1;if(i.computed_status==="paid")a.paid_count+=1;if(i.computed_status==="overdue")a.overdue+=1;if(i.computed_status==="partially_paid")a.partial+=1;return a;},{invoiced:0,paid:0,outstanding:0,pending:0,paid_count:0,overdue:0,partial:0});
+  return res.json({...profile,invoices:classified,summary:totals});
+}));
+
+app.post("/api/businesses/:businessId/clients/:clientId/documents/:documentId", requireAuth, asyncRoute(async(req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),clientId=z.string().uuid().safeParse(req.params.clientId),documentId=z.string().uuid().safeParse(req.params.documentId);
+  if(!businessId.success||!clientId.success||!documentId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  const linked=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin","operator"].includes(role))return null;
+    const result=await client.query(
+      "INSERT INTO client_documents (business_id,client_id,document_id,linked_by) SELECT $1,c.id,d.id,$4 FROM clients c JOIN business_documents d ON d.business_id=c.business_id WHERE c.id=$2 AND c.business_id=$1 AND d.id=$3 AND d.status<>'archived' ON CONFLICT DO NOTHING RETURNING client_id,document_id",
+      [businessId.data,clientId.data,documentId.data,req.userId]);
+    if(!result.rowCount){
+      const exists=await client.query("SELECT 1 FROM clients c JOIN business_documents d ON d.business_id=c.business_id WHERE c.id=$1 AND c.business_id=$2 AND d.id=$3 AND d.status<>'archived'",[clientId.data,businessId.data,documentId.data]);
+      if(!exists.rowCount)return false;
+    }
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'client.document_linked','client',$3,$4)",[businessId.data,req.userId,clientId.data,JSON.stringify({documentId:documentId.data})]);
+    return true;
+  });
+  if(linked===null)return res.status(404).json({error:"Business not found"});
+  if(linked===false)return res.status(404).json({error:"Client or document not found in this business"});
+  return res.status(201).json({linked:true});
 }));
 
 app.post("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (req, res) => {
@@ -560,19 +669,123 @@ app.post("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (r
   const created = await withTransaction(async client => {
     const role = await membershipRole(client, req.userId!, businessId.data);
     if (!role || !["owner", "admin", "operator"].includes(role)) return null;
+    await client.query("SELECT id FROM businesses WHERE id=$1 FOR UPDATE",[businessId.data]);
     const result = await client.query(
-      "INSERT INTO clients (business_id,name,email,phone,contact_label,relationship) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,name,email,phone,contact_label,relationship,created_at",
-      [businessId.data, parsed.data.name, parsed.data.email ?? null, parsed.data.phone ?? null, parsed.data.contactLabel ?? null, parsed.data.relationship ?? null],
+      "INSERT INTO clients (business_id,name,email,phone,contact_label,relationship,company_name,billing_address,physical_address,tax_identifier,preferred_currency,payment_terms_days,notes,status,client_number) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'CL-' || lpad((COALESCE((SELECT MAX(substring(client_number FROM 4)::integer) FROM clients WHERE business_id=$1 AND substring(client_number FROM 4) ~ '^[0-9]+$'),0)+1)::text,5,'0')) RETURNING id,name,email,phone,contact_label,relationship,client_number,company_name,billing_address,physical_address,tax_identifier,preferred_currency,payment_terms_days,notes,status,created_at,updated_at",
+      [businessId.data, parsed.data.name, parsed.data.email ?? null, parsed.data.phone ?? null, parsed.data.contactLabel ?? null, parsed.data.relationship ?? null, parsed.data.companyName ?? null, parsed.data.billingAddress ?? null, parsed.data.physicalAddress ?? null, parsed.data.taxIdentifier ?? null, parsed.data.preferredCurrency ?? null, parsed.data.paymentTermsDays ?? 30, parsed.data.notes ?? null, parsed.data.status ?? "active"],
     );
     const record = result.rows[0];
     await client.query(
       "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'client.created','client',$3,$4)",
       [businessId.data, req.userId, record.id, JSON.stringify({ name: record.name })],
     );
+    await client.query("INSERT INTO client_activity (business_id,client_id,actor_user_id,activity_type,summary,details) VALUES ($1,$2,$3,'client_created',$4,$5)",[businessId.data,record.id,req.userId,"Client profile created",JSON.stringify({clientNumber:record.client_number})]);
     return record;
   });
   if (!created) return res.status(404).json({ error: "Business not found" });
   return res.status(201).json({ client: created });
+}));
+
+app.get("/api/businesses/:businessId/catalog", requireAuth, asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId);
+  if(!businessId.success)return res.status(400).json({error:"Invalid business identifier"});
+  const result=await withTransaction(async client=>{
+    if(!await membershipRole(client,req.userId!,businessId.data))return null;
+    const items=await client.query(
+      `SELECT i.id,i.item_type,i.name,i.sku,i.description,i.currency,i.unit_price,i.unit_label,i.is_available,i.track_stock,i.stock_quantity,i.status,i.created_at,i.updated_at,
+       COALESCE((SELECT json_agg(json_build_object('id',d.id,'name',d.name,'discount_type',d.discount_type,'discount_value',d.discount_value,'currency',d.currency,'starts_on',d.starts_on,'ends_on',d.ends_on,'code',d.code,'is_active',d.is_active,'max_redemptions',d.max_redemptions) ORDER BY d.created_at DESC) FROM catalog_discounts d WHERE d.business_id=i.business_id AND d.catalog_item_id=i.id),'[]'::json) AS discounts
+       FROM business_catalog_items i WHERE i.business_id=$1 ORDER BY i.item_type,i.name`,[businessId.data]);
+    return items.rows;
+  });
+  if(!result)return res.status(404).json({error:"Business not found"});
+  return res.json({items:result});
+}));
+
+app.post("/api/businesses/:businessId/catalog", requireAuth, asyncRoute(async(req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),parsed=catalogItemSchema.safeParse(req.body);
+  if(!businessId.success)return res.status(400).json({error:"Invalid business identifier"});
+  if(!parsed.success)return res.status(400).json({error:"Invalid catalogue item",issues:parsed.error.flatten()});
+  const item=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin","operator"].includes(role))return null;
+    const result=await client.query(
+      `INSERT INTO business_catalog_items (business_id,item_type,name,sku,description,currency,unit_price,unit_label,is_available,track_stock,stock_quantity,created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       RETURNING id,item_type,name,sku,description,currency,unit_price,unit_label,is_available,track_stock,stock_quantity,status,created_at,updated_at`,
+      [businessId.data,parsed.data.itemType,parsed.data.name,parsed.data.sku||null,parsed.data.description||"",parsed.data.currency,parsed.data.unitPrice,parsed.data.unitLabel,parsed.data.isAvailable,parsed.data.trackStock,parsed.data.trackStock?parsed.data.stockQuantity:null,req.userId]);
+    const record=result.rows[0];
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'catalog_item.created','catalog_item',$3,$4)",[businessId.data,req.userId,record.id,JSON.stringify({name:record.name,itemType:record.item_type})]);
+    return record;
+  });
+  if(!item)return res.status(404).json({error:"Business not found"});
+  return res.status(201).json({item});
+}));
+
+app.patch("/api/businesses/:businessId/catalog/:itemId", requireAuth, asyncRoute(async(req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),itemId=z.string().uuid().safeParse(req.params.itemId),parsed=catalogItemPatchSchema.safeParse(req.body);
+  if(!businessId.success||!itemId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  if(!parsed.success||!Object.keys(parsed.data||{}).length)return res.status(400).json({error:"At least one valid catalogue field is required"});
+  const result=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin","operator"].includes(role))return null;
+    const before=await client.query("SELECT id,item_type,track_stock FROM business_catalog_items WHERE id=$1 AND business_id=$2",[itemId.data,businessId.data]);
+    if(!before.rowCount)return false;
+    const x=parsed.data;
+    const updated=await client.query(
+      `UPDATE business_catalog_items SET item_type=COALESCE($3,item_type),name=COALESCE($4,name),sku=COALESCE($5,sku),description=COALESCE($6,description),currency=COALESCE($7,currency),unit_price=COALESCE($8,unit_price),unit_label=COALESCE($9,unit_label),is_available=COALESCE($10,is_available),track_stock=COALESCE($11,track_stock),stock_quantity=CASE WHEN $11::boolean IS TRUE THEN $12 WHEN $11::boolean IS FALSE THEN NULL WHEN track_stock THEN COALESCE($12,stock_quantity) ELSE stock_quantity END,status=COALESCE($13,status),updated_at=now()
+       WHERE id=$1 AND business_id=$2 RETURNING id,item_type,name,sku,description,currency,unit_price,unit_label,is_available,track_stock,stock_quantity,status,created_at,updated_at`,
+      [itemId.data,businessId.data,x.itemType??null,x.name??null,x.sku??null,x.description??null,x.currency??null,x.unitPrice??null,x.unitLabel??null,x.isAvailable??null,x.trackStock??null,x.stockQuantity??null,x.status??null]);
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'catalog_item.updated','catalog_item',$3,$4)",[businessId.data,req.userId,itemId.data,JSON.stringify({changedFields:Object.keys(x)})]);
+    return updated.rows[0];
+  });
+  if(result===null)return res.status(404).json({error:"Business not found"});
+  if(result===false)return res.status(404).json({error:"Catalogue item not found"});
+  return res.json({item:result});
+}));
+
+app.post("/api/businesses/:businessId/catalog/:itemId/discounts", requireAuth, asyncRoute(async(req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),itemId=z.string().uuid().safeParse(req.params.itemId),parsed=catalogDiscountSchema.safeParse(req.body);
+  if(!businessId.success||!itemId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  if(!parsed.success)return res.status(400).json({error:"Invalid discount",issues:parsed.error.flatten()});
+  const discount=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin","operator"].includes(role))return null;
+    const item=await client.query("SELECT id,currency FROM business_catalog_items WHERE id=$1 AND business_id=$2 AND status<>'archived'",[itemId.data,businessId.data]);
+    if(!item.rowCount)return false;
+    if(parsed.data.discountType==="fixed"&&parsed.data.currency!==item.rows[0].currency)return "currency";
+    const result=await client.query(
+      `INSERT INTO catalog_discounts (business_id,catalog_item_id,name,discount_type,discount_value,currency,starts_on,ends_on,code,is_active,max_redemptions,created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       RETURNING id,name,discount_type,discount_value,currency,starts_on,ends_on,code,is_active,max_redemptions`,
+      [businessId.data,itemId.data,parsed.data.name,parsed.data.discountType,parsed.data.discountValue,parsed.data.currency??null,parsed.data.startsOn??null,parsed.data.endsOn??null,parsed.data.code||null,parsed.data.isActive,parsed.data.maxRedemptions??null,req.userId]);
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'catalog_discount.created','catalog_discount',$3,$4)",[businessId.data,req.userId,result.rows[0].id,JSON.stringify({itemId:itemId.data,name:parsed.data.name})]);
+    return result.rows[0];
+  });
+  if(discount===null)return res.status(404).json({error:"Business not found"});
+  if(discount===false)return res.status(404).json({error:"Catalogue item not found"});
+  if(discount==="currency")return res.status(400).json({error:"Fixed discount currency must match the catalogue item"});
+  return res.status(201).json({discount});
+}));
+
+app.patch("/api/businesses/:businessId/catalog/:itemId/discounts/:discountId", requireAuth, asyncRoute(async(req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),itemId=z.string().uuid().safeParse(req.params.itemId),discountId=z.string().uuid().safeParse(req.params.discountId),parsed=catalogDiscountPatchSchema.safeParse(req.body);
+  if(!businessId.success||!itemId.success||!discountId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  if(!parsed.success||!Object.keys(parsed.data||{}).length)return res.status(400).json({error:"At least one valid discount field is required"});
+  const updated=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin","operator"].includes(role))return null;
+    const result=await client.query(
+      `UPDATE catalog_discounts d SET name=COALESCE($4,d.name),discount_type=COALESCE($5,d.discount_type),discount_value=COALESCE($6,d.discount_value),currency=CASE WHEN $5='percentage' THEN NULL ELSE COALESCE($7,d.currency) END,starts_on=COALESCE($8,d.starts_on),ends_on=COALESCE($9,d.ends_on),code=COALESCE($10,d.code),is_active=COALESCE($11,d.is_active),max_redemptions=COALESCE($12,d.max_redemptions),updated_at=now()
+       WHERE d.id=$3 AND d.catalog_item_id=$2 AND d.business_id=$1
+       RETURNING d.id,d.name,d.discount_type,d.discount_value,d.currency,d.starts_on,d.ends_on,d.code,d.is_active,d.max_redemptions`,
+      [businessId.data,itemId.data,discountId.data,parsed.data.name??null,parsed.data.discountType??null,parsed.data.discountValue??null,parsed.data.currency??null,parsed.data.startsOn??null,parsed.data.endsOn??null,parsed.data.code??null,parsed.data.isActive??null,parsed.data.maxRedemptions??null]);
+    if(!result.rowCount)return false;
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'catalog_discount.updated','catalog_discount',$3,$4)",[businessId.data,req.userId,discountId.data,JSON.stringify({changedFields:Object.keys(parsed.data)})]);
+    return result.rows[0];
+  });
+  if(updated===null)return res.status(404).json({error:"Business not found"});
+  if(updated===false)return res.status(404).json({error:"Discount not found"});
+  return res.json({discount:updated});
 }));
 
 app.get("/api/businesses/:businessId/projects", requireAuth, asyncRoute(async (req, res) => {
@@ -629,7 +842,8 @@ app.get("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (r
       `SELECT i.id,i.invoice_number,i.currency,i.subtotal,i.tax_amount,i.status,i.issued_on,i.due_on,i.created_at,
               COALESCE(c.name,i.client_name) AS client_name,
               COALESCE((SELECT SUM(p.amount) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id),0) AS paid_amount,
-              COALESCE((SELECT array_agg(p.evidence_transaction_id) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id AND p.evidence_transaction_id IS NOT NULL),ARRAY[]::uuid[]) AS evidence_transaction_ids
+              COALESCE((SELECT array_agg(p.evidence_transaction_id) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id AND p.evidence_transaction_id IS NOT NULL),ARRAY[]::uuid[]) AS evidence_transaction_ids,
+              COALESCE((SELECT json_agg(json_build_object('id',p.id,'amount',p.amount,'currency',p.currency,'paid_on',p.paid_on,'payment_reference',p.payment_reference,'evidence_transaction_id',p.evidence_transaction_id,'created_at',p.created_at) ORDER BY p.paid_on,p.created_at) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id),'[]'::json) AS payments
        FROM invoices i LEFT JOIN clients c ON c.id=i.client_id AND c.business_id=i.business_id
        WHERE i.business_id=$1 ORDER BY i.created_at DESC`,
       [businessId.data],
@@ -648,17 +862,25 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
   const created = await withTransaction(async client => {
     const role = await membershipRole(client, req.userId!, businessId.data);
     if (!role || !["owner", "admin", "finance"].includes(role)) return null;
+    const business = await client.query("SELECT name FROM businesses WHERE id=$1 FOR UPDATE", [businessId.data]);
+    if (!business.rowCount) return null;
+    let clientName = parsed.data.clientName?.trim() || "";
     if (parsed.data.clientId) {
-      const clientExists = await client.query("SELECT 1 FROM clients WHERE id=$1 AND business_id=$2", [parsed.data.clientId, businessId.data]);
-      if (!clientExists.rowCount) return null;
+      const clientRecord = await client.query("SELECT name FROM clients WHERE id=$1 AND business_id=$2", [parsed.data.clientId, businessId.data]);
+      if (!clientRecord.rowCount) return null;
+      clientName = clientRecord.rows[0].name;
     }
-    const duplicate = await client.query("SELECT 1 FROM invoices WHERE business_id=$1 AND invoice_number=$2", [businessId.data, parsed.data.invoiceNumber]);
-    if (duplicate.rowCount) return { kind: "duplicate" as const };
+    const companyInitials = invoiceInitials(business.rows[0].name, 5);
+    const clientInitials = clientName ? invoiceInitials(clientName, 4) : "NA";
+    const prefix = companyInitials + "-";
+    const suffix = "-" + clientInitials;
+    const sequence = await client.query("SELECT COALESCE(MAX(substring(invoice_number FROM length($2)+1 FOR length(invoice_number)-length($2)-length($3))::integer),0)+1 AS next_number FROM invoices WHERE business_id=$1 AND invoice_number LIKE $2 || '%' || $3 AND right(invoice_number,length($3))=$3 AND length(invoice_number)>length($2)+length($3) AND substring(invoice_number FROM length($2)+1 FOR length(invoice_number)-length($2)-length($3)) !~ '[^0-9]'", [businessId.data, prefix, suffix]);
+    const invoiceNumber = prefix + String(Number(sequence.rows[0].next_number)).padStart(4, "0") + suffix;
     const result = await client.query(
       `INSERT INTO invoices (business_id,client_id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_by,client_name,description,vat_applicable)
        VALUES ($1,$2,$3,$4,$5,$6,$13,$7,$8,$9,$10,$11,$12)
        RETURNING id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,client_name,description,vat_applicable,created_at`,
-      [businessId.data, parsed.data.clientId ?? null, parsed.data.invoiceNumber, parsed.data.currency, parsed.data.subtotal, parsed.data.taxAmount, parsed.data.issuedOn, parsed.data.dueOn ?? null, req.userId, parsed.data.clientName ?? null, parsed.data.description ?? null, parsed.data.vatApplicable, parsed.data.status],
+      [businessId.data, parsed.data.clientId ?? null, invoiceNumber, parsed.data.currency, parsed.data.subtotal, parsed.data.taxAmount, parsed.data.issuedOn, parsed.data.dueOn ?? null, req.userId, clientName || null, parsed.data.description ?? null, parsed.data.vatApplicable, parsed.data.status],
     );
     const record = result.rows[0];
     await client.query(
@@ -668,8 +890,47 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
     return { kind: "created" as const, record };
   });
   if (!created) return res.status(404).json({ error: "Business or client not found" });
-  if (created.kind === "duplicate") return res.status(409).json({ error: "Invoice number already exists for this business" });
   return res.status(201).json({ invoice: created.record });
+}));
+
+app.patch("/api/businesses/:businessId/invoices/:invoiceId", requireAuth, asyncRoute(async (req, res) => {
+  const businessId = z.string().uuid().safeParse(req.params.businessId);
+  const invoiceId = z.string().uuid().safeParse(req.params.invoiceId);
+  const parsed = invoiceEditSchema.safeParse(req.body);
+  if (!businessId.success || !invoiceId.success) return res.status(400).json({ error: "Invalid resource identifier" });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid invoice update", issues: parsed.error.flatten() });
+  const updated = await withTransaction(async client => {
+    const role = await membershipRole(client, req.userId!, businessId.data);
+    if (!role || !["owner", "admin", "finance"].includes(role)) return { kind: "not_allowed" as const };
+    const current = await client.query(
+      "SELECT id,invoice_number,client_id,currency,subtotal,tax_amount,status,issued_on,due_on,client_name,description,vat_applicable FROM invoices WHERE id=$1 AND business_id=$2 FOR UPDATE",
+      [invoiceId.data, businessId.data],
+    );
+    if (!current.rowCount) return { kind: "not_found" as const };
+    const before = current.rows[0];
+    if (!["issued", "overdue"].includes(before.status)) return { kind: "not_editable" as const };
+    const nextIssuedOn = parsed.data.issuedOn ?? before.issued_on;
+    const nextDueOn = parsed.data.dueOn ?? before.due_on;
+    if (nextDueOn && nextDueOn < nextIssuedOn) return { kind: "invalid_dates" as const };
+    const payments = await client.query("SELECT 1 FROM invoice_payments WHERE invoice_id=$1 AND business_id=$2 LIMIT 1", [invoiceId.data, businessId.data]);
+    if (payments.rowCount) return { kind: "has_payments" as const };
+    const result = await client.query(
+      "UPDATE invoices SET currency=COALESCE($3,currency), subtotal=COALESCE($4,subtotal), tax_amount=COALESCE($5,tax_amount), issued_on=COALESCE($6,issued_on), due_on=COALESCE($7,due_on), description=COALESCE($8,description), vat_applicable=COALESCE($9,vat_applicable) WHERE id=$1 AND business_id=$2 RETURNING id,invoice_number,client_id,currency,subtotal,tax_amount,status,issued_on,due_on,client_name,description,vat_applicable,created_at",
+      [invoiceId.data,businessId.data,parsed.data.currency??null,parsed.data.subtotal??null,parsed.data.taxAmount??null,
+       parsed.data.issuedOn??null,parsed.data.dueOn??null,parsed.data.description??null,parsed.data.vatApplicable??null]
+    );
+    const record = result.rows[0];
+    await client.query(
+      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'invoice.updated','invoice',$3,$4)",
+      [businessId.data,req.userId,invoiceId.data,JSON.stringify({reason:parsed.data.reason,before,after:record})],
+    );
+    return { kind: "updated" as const, record };
+  });
+  if (updated.kind === "not_allowed" || updated.kind === "not_found") return res.status(404).json({ error: "Business or invoice not found" });
+  if (updated.kind === "not_editable") return res.status(409).json({ error: "Only unpaid issued or overdue invoices can be edited. Paid, partially paid and void invoices require a separate correction workflow." });
+  if (updated.kind === "invalid_dates") return res.status(400).json({ error: "Due date cannot be before the issue date" });
+  if (updated.kind === "has_payments") return res.status(409).json({ error: "An invoice with recorded payments cannot be edited. Use a reviewed credit-note or adjustment workflow." });
+  return res.json({ invoice: updated.record });
 }));
 
 app.post("/api/businesses/:businessId/invoices/:invoiceId/void", requireAuth, asyncRoute(async (req, res) => {
@@ -885,11 +1146,12 @@ app.patch("/api/businesses/:businessId/clients/:clientId", requireAuth, asyncRou
     const role = await membershipRole(client, req.userId!, businessId.data);
     if (!role || !["owner", "admin", "operator"].includes(role)) return null;
     const result = await client.query(
-      "UPDATE clients SET name=$1,email=$2,phone=$3,contact_label=$4,relationship=$5 WHERE id=$6 AND business_id=$7 RETURNING id,name,email,phone,contact_label,relationship,created_at",
-      [parsed.data.name, parsed.data.email ?? null, parsed.data.phone ?? null, parsed.data.contactLabel || null, parsed.data.relationship || null, clientId.data, businessId.data],
+      "UPDATE clients SET name=$1,email=$2,phone=$3,contact_label=$4,relationship=$5,company_name=$6,billing_address=$7,physical_address=$8,tax_identifier=$9,preferred_currency=$10,payment_terms_days=$11,notes=$12,status=$13,updated_at=now() WHERE id=$14 AND business_id=$15 RETURNING id,name,email,phone,contact_label,relationship,client_number,company_name,billing_address,physical_address,tax_identifier,preferred_currency,payment_terms_days,notes,status,created_at,updated_at",
+      [parsed.data.name, parsed.data.email ?? null, parsed.data.phone ?? null, parsed.data.contactLabel || null, parsed.data.relationship || null, parsed.data.companyName ?? null, parsed.data.billingAddress ?? null, parsed.data.physicalAddress ?? null, parsed.data.taxIdentifier ?? null, parsed.data.preferredCurrency ?? null, parsed.data.paymentTermsDays ?? 30, parsed.data.notes ?? null, parsed.data.status ?? "active", clientId.data, businessId.data],
     );
     if (!result.rowCount) return null;
     await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'client.updated','client',$3,$4)", [businessId.data, req.userId, clientId.data, JSON.stringify({ name: parsed.data.name })]);
+    await client.query("INSERT INTO client_activity (business_id,client_id,actor_user_id,activity_type,summary,details) VALUES ($1,$2,$3,'client_updated',$4,$5)",[businessId.data,clientId.data,req.userId,"Client profile updated",JSON.stringify({changedFields:Object.keys(parsed.data)})]);
     return result.rows[0];
   });
   if (!updated) return res.status(404).json({ error: "Client not found" });

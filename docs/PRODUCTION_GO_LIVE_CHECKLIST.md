@@ -12,6 +12,9 @@ A release is **NO-GO** while any mandatory control is incomplete, untested or la
 - [ ] Keyboard navigation, focus order, labels, contrast and screen-reader behavior reviewed.
 - [ ] Authentication, sign-out, expired session and disabled-account flows tested.
 - [ ] Multi-business switching and tenant isolation tested with adversarial accounts.
+- [ ] Browser-local/server workspace switching tested; confirm no automatic migration, overwrite or cross-store data merge.
+- [ ] Invoice numbering tested for company/client initials, sequential uniqueness and concurrent creation.
+- [ ] Invoice edits, reason capture, audit history, paid/partially-paid locks, payment receipts and supporting PDF attachments tested.
 - [ ] Document upload, download, archive and historical version retrieval tested.
 - [ ] Error, timeout, retry, duplicate-submit and offline behavior tested.
 - [ ] Legacy browser data migration and recovery plan approved.

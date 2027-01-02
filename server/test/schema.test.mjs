@@ -16,6 +16,7 @@ const sessionVersion = await readFile(new URL("../migrations/011_session_revocat
 const sessionPrivileges = await readFile(new URL("../migrations/012_restrict_user_updates_to_session_version.sql", import.meta.url), "utf8");
 const passwordPrivileges = await readFile(new URL("../migrations/013_allow_password_change.sql", import.meta.url), "utf8");
 const membershipDeletePrivileges = await readFile(new URL("../migrations/014_allow_membership_removal.sql", import.meta.url), "utf8");
+const clientCatalog = await readFile(new URL("../migrations/015_client_profiles_and_business_catalog.sql", import.meta.url), "utf8");
 
 test("business-owned tables carry a business identifier", () => {
   for (const table of ["business_documents", "clients", "projects", "invoices", "financial_transactions", "email_connections", "imported_email_messages", "extracted_transaction_candidates"]) {
@@ -139,4 +140,35 @@ test("password changes are limited to password hash and session revocation colum
 test("runtime role can delete only business memberships through the controlled removal workflow", () => {
   assert.ok(membershipDeletePrivileges.includes("ADD COLUMN IF NOT EXISTS revoked_at timestamptz"));
   assert.ok(!membershipDeletePrivileges.includes("GRANT DELETE"));
+});
+
+
+test("client profiles retain billing identity, terms and relationship notes", () => {
+  for (const field of ["client_number", "company_name", "billing_address", "physical_address", "tax_identifier", "preferred_currency", "payment_terms_days", "notes", "status"]) {
+    assert.ok(clientCatalog.includes(field), field + " is persisted on the client profile");
+  }
+  assert.ok(clientCatalog.includes("clients_business_number_unique"));
+  assert.ok(clientCatalog.includes("CREATE TABLE IF NOT EXISTS client_activity"));
+});
+
+test("business catalogue supports products, services, prices, availability and stock", () => {
+  assert.ok(clientCatalog.includes("CREATE TABLE IF NOT EXISTS business_catalog_items"));
+  for (const field of ["item_type", "unit_price", "currency", "is_available", "track_stock", "stock_quantity"]) {
+    assert.ok(clientCatalog.includes(field), field + " is supported");
+  }
+  assert.ok(clientCatalog.includes("business_catalog_sku_unique"));
+});
+
+test("catalogue discounts are bounded, date constrained and business scoped", () => {
+  assert.ok(clientCatalog.includes("CREATE TABLE IF NOT EXISTS catalog_discounts"));
+  assert.ok(clientCatalog.includes("discount_type IN ('percentage','fixed')"));
+  assert.ok(clientCatalog.includes("discount_value <= 100"));
+  assert.ok(clientCatalog.includes("ends_on >= starts_on"));
+  assert.ok(clientCatalog.includes("FOREIGN KEY (business_id,catalog_item_id) REFERENCES business_catalog_items(business_id,id)"));
+});
+
+test("client documents remain attached to the same business and client", () => {
+  assert.ok(clientCatalog.includes("CREATE TABLE IF NOT EXISTS client_documents"));
+  assert.ok(clientCatalog.includes("FOREIGN KEY (business_id,client_id) REFERENCES clients(business_id,id)"));
+  assert.ok(clientCatalog.includes("FOREIGN KEY (business_id,document_id) REFERENCES business_documents(business_id,id)"));
 });

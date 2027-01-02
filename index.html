@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="founderos-api-base" content="">
 <title>FounderOS — Multi-Business Operating System</title>
 
 <style>
@@ -284,6 +285,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 
     <div class="nav-label">Business Operations</div>
     <button data-page="clients" aria-label="Clients" title="Clients"><span class="nav-icon">♙</span><span>Clients</span></button>
+    <button data-page="catalog" aria-label="Products and Services" title="Products and Services"><span class="nav-icon">▣</span><span>Products & Services</span></button>
     <button data-page="projects" aria-label="Projects" title="Projects"><span class="nav-icon">▣</span><span>Projects</span></button>
     <button data-page="invoices" aria-label="Invoices" title="Invoices"><span class="nav-icon">▤</span><span>Invoices</span></button>
     <button data-page="expenses" aria-label="Financial Transactions" title="Financial Transactions"><span class="nav-icon">↘</span><span>Financial Transactions</span></button>
@@ -315,6 +317,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
     <select id="businessFilter" aria-label="Filter by business" onchange="setBusiness(this.value)">
       <option value="all">All Businesses</option>
     </select>
+    <button class="btn secondary small" type="button" onclick="enableServerWorkspace()">Connect server workspace</button>
     <button class="btn small" onclick="showModal('businessModal')">+ Business</button>
   </div>
 </header>
@@ -487,6 +490,24 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
     <thead><tr><th>Business</th><th>Client</th><th>Contact</th><th>Project</th><th>Action</th></tr></thead>
     <tbody id="clientsTable"></tbody>
   </table></div></div>
+  <section class="card hidden" id="clientProfilePanel" style="margin-top:18px" aria-live="polite">
+    <div class="card-head"><div><h3 id="clientProfileName">Client profile</h3><p class="subtitle" id="clientProfileMeta"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary small" onclick="editClient(document.getElementById('clientProfileName').dataset.clientId)">Edit profile</button><button class="btn secondary small" onclick="closeClientProfile()">Back to clients</button></div></div>
+    <div class="grid metrics" id="clientProfileMetrics"></div>
+    <div class="grid two" style="margin-top:18px">
+      <div class="card"><div class="card-head"><h3>Pending invoices</h3></div><div id="clientPendingInvoices"></div></div>
+      <div class="card"><div class="card-head"><h3>Overdue invoices</h3></div><div id="clientOverdueInvoices"></div></div>
+      <div class="card"><div class="card-head"><h3>Paid invoices</h3></div><div id="clientPaidInvoices"></div></div>
+      <div class="card"><div class="card-head"><h3>Partially paid</h3></div><div id="clientPartialInvoices"></div></div>
+      <div class="card"><div class="card-head"><h3>Projects</h3></div><div id="clientProjects"></div></div>
+      <div class="card"><div class="card-head"><h3>Client details & notes</h3></div><div id="clientDetails"></div></div>
+      <div class="card"><div class="card-head"><h3>Documents & activity</h3><button class="btn secondary small" id="clientLinkDocumentButton" onclick="linkClientDocument()">Link document</button></div><div id="clientDocuments"></div><div id="clientActivity" style="margin-top:12px"></div></div>
+    </div>
+  </section>
+</section>
+
+<section class="page" id="catalog">
+  <div class="heading"><div><h1>Products & Services</h1><p class="subtitle">Business-specific catalogue, pricing, availability and editable discounts.</p></div><button class="btn" onclick="showModal('catalogItemModal')">+ Add Item</button></div>
+  <div class="card"><div class="doc-toolbar"><select id="catalogTypeFilter" aria-label="Filter catalogue type"><option value="all">All items</option><option value="product">Products</option><option value="service">Services</option></select><input id="catalogSearch" type="search" placeholder="Search products and services" aria-label="Search catalogue"></div><div class="table-wrap"><table><thead><tr><th>Business</th><th>Type</th><th>Item</th><th>SKU</th><th>Price</th><th>Availability</th><th>Discounts</th><th>Actions</th></tr></thead><tbody id="catalogTable"></tbody></table></div></div>
 </section>
 
 <!-- PROJECTS -->
@@ -816,12 +837,19 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <input type="hidden" name="id">
 <div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
 <div class="field"><label>Client Name</label><input name="name" required></div>
-<div class="field"><label>Email / Phone</label><input name="contact"></div>
+<div class="form-grid"><div class="field"><label>Email</label><input name="email" type="email"></div><div class="field"><label>Phone</label><input name="phone" type="tel"></div></div>
+<div class="field"><label>Company / Organisation</label><input name="companyName"></div>
 <div class="field"><label>Project / Relationship</label><input name="project"></div>
+<div class="form-grid"><div class="field"><label>Preferred currency</label><select name="preferredCurrency"><option value="">Business default</option><option>BWP</option><option>USD</option></select></div><div class="field"><label>Payment terms (days)</label><input name="paymentTermsDays" type="number" min="0" max="365" value="30"></div><div class="field"><label>Tax identifier</label><input name="taxIdentifier"></div><div class="field"><label>Client status</label><select name="status"><option value="active">Active</option><option value="prospect">Prospect</option><option value="inactive">Inactive</option><option value="archived">Archived</option></select></div></div>
+<div class="field"><label>Billing address</label><textarea name="billingAddress" rows="2"></textarea></div>
+<div class="field"><label>Physical address</label><textarea name="physicalAddress" rows="2"></textarea></div>
+<div class="field"><label>Internal notes</label><textarea name="notes" rows="3" maxlength="4000"></textarea></div>
 <div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save Client</button></div>
 </form>
 </div>
 </div>
+
+<div class="modal" id="catalogItemModal"><div class="modal-box" tabindex="-1"><div class="modal-head"><h3 id="catalogItemModalTitle">Add Product or Service</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div><form id="catalogItemForm"><input type="hidden" name="id"><div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div><div class="form-grid"><div class="field"><label>Type</label><select name="itemType"><option value="product">Product</option><option value="service">Service</option></select></div><div class="field"><label>Name</label><input name="name" required maxlength="180"></div><div class="field"><label>SKU / Code (optional)</label><input name="sku" maxlength="80"></div><div class="field"><label>Unit label</label><input name="unitLabel" value="unit" maxlength="40"></div><div class="field"><label>Price</label><input name="unitPrice" type="number" min="0" step=".01" required></div><div class="field"><label>Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div><div class="field full"><label>Description</label><textarea name="description" rows="3" maxlength="1000"></textarea></div><div class="field"><label>Availability</label><select name="isAvailable"><option value="true">Available</option><option value="false">Unavailable</option></select></div><div class="field"><label>Stock quantity (products only)</label><input name="stockQuantity" type="number" min="0" step=".001"></div></div><div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save item</button></div></form></div></div>
 
 <!-- PROJECT -->
 <div class="modal" id="projectModal">
@@ -844,15 +872,17 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <!-- INVOICE -->
 <div class="modal" id="invoiceModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3>Create Invoice</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3 id="invoiceModalTitle">Create Invoice</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
 <form id="invoiceForm">
+<input type="hidden" name="id">
 <div class="form-grid">
 <div class="field full"><label>Business</label><select name="businessId" class="business-options" required></select></div>
-<div class="field"><label>Invoice Number</label><input name="number" required></div>
-<div class="field"><label>Client</label><input name="client" required></div>
+<div class="field"><label for="invoiceNumber">Invoice Number</label><input id="invoiceNumber" name="number" required readonly aria-describedby="invoiceNumberHelp"><p class="doc-meta" id="invoiceNumberHelp">Format: business initials, sequential number, client initials (example: BSTM-0001-AM).</p></div>
+<div class="field"><label for="invoiceClient">Client</label><input id="invoiceClient" name="client" required autocomplete="organization"></div>
 <div class="field"><label>Amount excluding VAT</label><input name="amount" type="number" min="0" step=".01" required></div>
 <div class="field"><label>Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
-<div class="field"><label>Date</label><input name="date" type="date" required></div>
+<div class="field"><label for="invoiceDate">Issue Date</label><input id="invoiceDate" name="date" type="date" required></div>
+<div class="field"><label for="invoiceDueDate">Due Date (optional)</label><input id="invoiceDueDate" name="dueDate" type="date"></div>
 <div class="field"><label>Status</label><select name="status"><option>Pending</option><option>Paid</option><option>Overdue</option></select></div>
 <div class="field full"><label>Charge VAT?</label><select name="vat"><option value="no">No</option><option value="yes">Yes</option></select></div>
 <div class="field full"><label>Description</label><input name="description"></div>
@@ -937,6 +967,7 @@ const defaults={
  expenses:[],
  tasks:[],
  events:[],
+ catalogItems:[],
  selectedBusiness:'all',
  settings:{
   founderName:'',
@@ -1139,14 +1170,89 @@ function renderBusinesses(){
 function renderClients(){
  document.getElementById('clientsTable').innerHTML=filtered(db.clients).map(x=>{
   const canManage=canManageBusiness(x.businessId);
-  return `
- <tr><td>${escapeHTML(businessName(x.businessId))}</td>
- <td>${escapeHTML(x.name)}</td><td>${escapeHTML(x.contact)}</td>
- <td>${escapeHTML(x.project)}</td>
- <td>${canManage?`<button class="btn secondary small" onclick="editClient('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('clients','${x.id}')">Delete</button>`:""}</td></tr>
- `;
+  return '<tr><td>'+escapeHTML(businessName(x.businessId))+'</td><td>'+escapeHTML(x.name)+'</td><td>'+escapeHTML(x.contact)+'</td><td>'+escapeHTML(x.project)+'</td><td><button class="btn secondary small" onclick="openClientProfile(\''+x.id+'\')">Open profile</button> '+(canManage?'<button class="btn secondary small" onclick="editClient(\''+x.id+'\')">Edit</button> <button class="btn danger small" onclick="removeItem(\'clients\',\''+x.id+'\')">Archive / Remove</button>':'')+'</td></tr>';
  }).join('')||emptyRow(5);
 }
+function closeClientProfile(){document.getElementById('clientProfilePanel').classList.add('hidden');}
+function openClientProfile(id){
+ const client=db.clients.find(x=>x.id===id);if(!client)return;
+ const invoices=db.invoices.filter(x=>x.businessId===client.businessId&&(x.clientId===id||String(x.client||'').trim().toLowerCase()===String(client.name||'').trim().toLowerCase()));
+ const today=new Date().toISOString().slice(0,10);
+ const rows=invoices.map(x=>{const total=Number(x.totalAmount??(Number(x.amount||0)+Number(x.taxAmount||0))),paid=Number(x.paidAmount||0),remaining=Math.max(0,total-paid);const status=x.status==='Void'?'void':remaining<=0&&total>0?'paid':paid>0?'partial':x.dueDate&&x.dueDate<today?'overdue':'pending';return {...x,total,paid,remaining,computedStatus:status};});
+ const sum=key=>rows.filter(x=>x.computedStatus!=='void').reduce((n,x)=>n+Number(x[key]||0),0);
+ const totalByCurrency=key=>{const groups={};rows.filter(x=>x.computedStatus!=='void').forEach(x=>{const c=x.currency||'BWP';groups[c]=(groups[c]||0)+Number(x[key]||0);});return Object.keys(groups).length?Object.entries(groups).map(([c,v])=>money(v,c)).join(' · '):money(0,'BWP');};
+ const metric=(label,value,note)=>'<div class="card"><div class="metric-label">'+label+'</div><div class="metric-value">'+value+'</div><div class="metric-note">'+note+'</div></div>';
+ document.getElementById('clientProfileName').textContent=client.name;document.getElementById('clientProfileName').dataset.clientId=id;
+ document.getElementById('clientProfileMeta').textContent=[client.clientNumber||'',businessName(client.businessId),client.companyName||''].filter(Boolean).join(' · ');
+ document.getElementById('clientProfileMetrics').innerHTML=metric('Total invoiced',totalByCurrency('total'),rows.length+' invoices')+metric('Paid',totalByCurrency('paid'),'Recorded payments')+metric('Outstanding',totalByCurrency('remaining'),'Unsettled balance')+metric('Overdue',String(rows.filter(x=>x.computedStatus==='overdue').length),'Invoices requiring follow-up');
+ const renderRows=status=>{const selected=rows.filter(x=>x.computedStatus===status);return selected.length?selected.map(x=>'<div class="task"><div style="flex:1"><strong>'+escapeHTML(x.number||'Invoice')+'</strong><div class="doc-meta">'+escapeHTML(x.date||'')+' · Due '+escapeHTML(x.dueDate||'Not set')+'</div></div><strong>'+money(x.remaining,x.currency||'BWP')+'</strong><span class="status '+(status==='overdue'?'overdue':status==='pending'?'pending':'')+'">'+status+'</span></div>').join(''):'<p class="empty">No invoices in this category.</p>';};
+ document.getElementById('clientPendingInvoices').innerHTML=renderRows('pending');
+ document.getElementById('clientOverdueInvoices').innerHTML=renderRows('overdue');
+ document.getElementById('clientPaidInvoices').innerHTML=renderRows('paid');
+ document.getElementById('clientPartialInvoices').innerHTML=renderRows('partial');
+ const projects=db.projects.filter(x=>x.businessId===client.businessId&&(x.clientId===id||String(x.client||'').toLowerCase()===String(client.name||'').toLowerCase()));
+ document.getElementById('clientProjects').innerHTML=projects.length?projects.map(x=>'<div class="task"><span>'+escapeHTML(x.name)+'</span><span class="tag">'+escapeHTML(x.status)+'</span></div>').join(''):'<p class="empty">No linked projects.</p>';
+ document.getElementById('clientDetails').innerHTML='<p><strong>Contact:</strong> '+escapeHTML(client.contact||'Not provided')+'</p><p style="margin-top:8px"><strong>Company:</strong> '+escapeHTML(client.companyName||'Not provided')+'</p><p style="margin-top:8px"><strong>Billing address:</strong> '+escapeHTML(client.billingAddress||'Not provided')+'</p><p style="margin-top:8px"><strong>Physical address:</strong> '+escapeHTML(client.physicalAddress||'Not provided')+'</p><p style="margin-top:8px"><strong>Tax identifier:</strong> '+escapeHTML(client.taxIdentifier||'Not provided')+'</p><p style="margin-top:8px"><strong>Payment terms:</strong> '+escapeHTML(String(client.paymentTermsDays??30))+' days</p><p style="margin-top:8px"><strong>Status:</strong> '+escapeHTML(client.status||'Active')+'</p><p style="margin-top:8px;white-space:pre-wrap">'+escapeHTML(client.notes||'No notes recorded.')+'</p>';
+ const docs=client.clientDocuments||[];document.getElementById('clientDocuments').innerHTML=docs.length?docs.map(d=>'<div class="task"><span>'+escapeHTML(d.name)+'</span><span class="doc-meta">'+escapeHTML(d.category||d.document_type||'Document')+'</span></div>').join(''):'<p class="empty">No linked documents.</p>';
+ const activities=client.clientActivity||[];document.getElementById('clientActivity').innerHTML=activities.length?'<h4 style="margin:8px 0">Recent activity</h4>'+activities.slice(0,8).map(a=>'<div class="task"><span>'+escapeHTML(a.summary||a.activity_type)+'</span><span class="doc-meta">'+escapeHTML(String(a.occurred_at||'').slice(0,10))+'</span></div>').join(''):'<p class="doc-meta">No client-specific activity recorded yet.</p>';
+ document.getElementById('clientProfilePanel').classList.remove('hidden');
+ document.getElementById('clientProfilePanel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function linkClientDocument(){
+ const id=document.getElementById('clientProfileName').dataset.clientId;
+ const client=db.clients.find(x=>x.id===id);if(!client)return;
+ const docs=db.documents.filter(d=>d.businessId===client.businessId&&d.status!=='Archived');
+ if(!docs.length)return notify('Register a business document before linking it to this client.');
+ const labels=docs.map((d,i)=>(i+1)+'. '+d.name).join('\n');
+ const choice=prompt('Select a document number to link:\n'+labels);if(choice===null)return;
+ const doc=docs[Number(choice)-1];if(!doc)return notify('Select a valid document number.');
+ if(window.linkServerClientDocument){window.linkServerClientDocument(id,doc.id).then(()=>notify('Document linked to client.')).catch(e=>notify(e.message));return;}
+ client.clientDocuments=client.clientDocuments||[];if(!client.clientDocuments.some(x=>x.id===doc.id))client.clientDocuments.push({id:doc.id,name:doc.name,category:doc.category});openClientProfile(id);save();notify('Document linked to client.');
+}
+function renderCatalog(){
+ const type=document.getElementById('catalogTypeFilter')?.value||'all',query=(document.getElementById('catalogSearch')?.value||'').trim().toLowerCase();
+ const rows=(db.catalogItems||[]).filter(x=>(db.selectedBusiness==='all'||x.businessId===db.selectedBusiness)&&(type==='all'||x.itemType===type)&&(!query||[x.name,x.sku,x.description].some(v=>String(v||'').toLowerCase().includes(query))));
+ document.getElementById('catalogTable').innerHTML=rows.map(x=>{
+  const today=new Date().toISOString().slice(0,10);
+  const discounts=(x.discounts||[]).filter(d=>d.isActive!==false&&(!d.startsOn||d.startsOn<=today)&&(!d.endsOn||d.endsOn>=today));
+  const price=money(x.unitPrice,x.currency||'BWP')+' / '+escapeHTML(x.unitLabel||'unit');
+  return '<tr><td>'+escapeHTML(businessName(x.businessId))+'</td><td>'+escapeHTML(x.itemType)+'</td><td><strong>'+escapeHTML(x.name)+'</strong><div class="doc-meta">'+escapeHTML(x.description||'')+'</div></td><td>'+escapeHTML(x.sku||'—')+'</td><td>'+price+'</td><td>'+(x.isAvailable===false?'Unavailable':'Available')+(x.trackStock?'<div class="doc-meta">Stock: '+escapeHTML(String(x.stockQuantity??0))+'</div>':'')+'</td><td>'+(discounts.length?discounts.map(d=>escapeHTML(d.name)+' ('+escapeHTML(d.discountType==='percentage'?d.discountValue+'%':money(d.discountValue,d.currency))+') <button class="btn secondary small" onclick="editCatalogDiscount(\''+x.id+'\',\''+d.id+'\')">Edit</button>').join('<br>'):'—')+'</td><td><button class="btn secondary small" onclick="editCatalogItem(\''+x.id+'\')">Edit</button> <button class="btn secondary small" onclick="addCatalogDiscount(\''+x.id+'\')">Add discount</button> <button class="btn secondary small" onclick="toggleCatalogAvailability(\''+x.id+'\')">'+(x.isAvailable===false?'Enable':'Disable')+'</button></td></tr>';
+ }).join('')||emptyRow(8);
+}
+function editCatalogItem(id){
+ const x=(db.catalogItems||[]).find(v=>v.id===id);if(!x)return;
+ showModal('catalogItemModal');const f=document.getElementById('catalogItemForm');
+ f.elements.id.value=x.id;f.elements.businessId.value=x.businessId;f.elements.itemType.value=x.itemType;f.elements.name.value=x.name;f.elements.sku.value=x.sku||'';f.elements.unitLabel.value=x.unitLabel||'unit';f.elements.unitPrice.value=x.unitPrice;f.elements.currency.value=x.currency||'BWP';f.elements.description.value=x.description||'';f.elements.isAvailable.value=String(x.isAvailable!==false);f.elements.stockQuantity.value=x.stockQuantity??'';
+ document.getElementById('catalogItemModalTitle').textContent='Edit catalogue item';
+}
+function addCatalogDiscount(id){
+ const x=(db.catalogItems||[]).find(v=>v.id===id);if(!x)return;
+ const name=prompt('Discount name:');if(name===null||!name.trim())return;
+ const kind=prompt('Discount type: enter percentage or fixed','percentage');if(!['percentage','fixed'].includes(kind))return notify('Choose percentage or fixed.');
+ const value=prompt(kind==='percentage'?'Percentage (0–100):':'Fixed discount amount:','10');if(value===null||!Number.isFinite(Number(value))||Number(value)<=0||(kind==='percentage'&&Number(value)>100))return notify('Enter a valid discount.');
+ const start=prompt('Start date (YYYY-MM-DD), optional:','');if(start===null)return;
+ const end=prompt('End date (YYYY-MM-DD), optional:','');if(end===null)return;
+ const code=prompt('Optional discount code:','');if(code===null)return;
+ const cap=prompt('Maximum redemptions (optional):','');if(cap===null)return;
+ const discount={name:name.trim(),discountType:kind,discountValue:String(value),currency:kind==='fixed'?x.currency:undefined,startsOn:start||undefined,endsOn:end||undefined,code:code||undefined,maxRedemptions:cap?Number(cap):undefined,isActive:true};
+ if(window.addServerCatalogDiscount){window.addServerCatalogDiscount(id,discount).then(()=>notify('Discount added.')).catch(e=>notify(e.message));return;}
+ x.discounts=x.discounts||[];x.discounts.push({id:uid(),...discount,discountValue:Number(value),currency:kind==='fixed'?x.currency:null});save();notify('Discount added.');
+}
+function editCatalogDiscount(itemId,discountId){
+ const item=(db.catalogItems||[]).find(x=>x.id===itemId),discount=item?.discounts?.find(x=>x.id===discountId);if(!discount)return;
+ const name=prompt('Discount name:',discount.name);if(name===null||!name.trim())return;
+ const value=prompt('Discount value:',String(discount.discountValue));if(value===null||!Number.isFinite(Number(value))||Number(value)<=0||(discount.discountType==='percentage'&&Number(value)>100))return notify('Enter a valid discount value.');
+ const start=prompt('Start date (YYYY-MM-DD), optional:',discount.startsOn||'');if(start===null)return;
+ const end=prompt('End date (YYYY-MM-DD), optional:',discount.endsOn||'');if(end===null)return;
+ const code=prompt('Discount code (optional):',discount.code||'');if(code===null)return;
+ const cap=prompt('Maximum redemptions (optional):',discount.maxRedemptions??'');if(cap===null)return;
+ const active=confirm('Keep this discount active? Choose Cancel to deactivate it.');
+ const body={name:name.trim(),discountValue:String(value),startsOn:start||undefined,endsOn:end||undefined,code:code||undefined,maxRedemptions:cap?Number(cap):undefined,isActive:active};
+ if(window.updateServerCatalogDiscount){window.updateServerCatalogDiscount(itemId,discountId,body).then(()=>notify('Discount updated.')).catch(e=>notify(e.message));return;}
+ Object.assign(discount,{name:name.trim(),discountValue:Number(value),isActive:active});save();notify('Discount updated.');
+}
+function toggleCatalogAvailability(id){const x=(db.catalogItems||[]).find(v=>v.id===id);if(!x)return;x.isAvailable=x.isAvailable===false;save();notify('Catalogue availability updated.');}
+
 function renderProjects(){
  document.getElementById('projectsTable').innerHTML=filtered(db.projects).map(x=>{
   const canManage=canManageBusiness(x.businessId);
@@ -1161,10 +1267,15 @@ function renderProjects(){
 function renderInvoices(){
  const currency=selectedCurrency();
  document.getElementById('invoicesTable').innerHTML=filtered(db.invoices).map(invoice=>{
-  const actions=invoice.status==='Paid'||invoice.status==='Void'
-   ?'<span class="doc-meta">'+(invoice.status==='Paid'?'Payment reference: '+escapeHTML(invoice.paymentReference||'Not recorded'):'Void reason: '+escapeHTML(invoice.voidReason||'Not recorded'))+'</span>'
-   :'<button class="btn secondary small" onclick="markPaid(\''+invoice.id+'\')">Record payment</button> <button class="btn danger small" onclick="voidInvoice(\''+invoice.id+'\')">Void</button>';
-  return `<tr><td>${escapeHTML(businessName(invoice.businessId))}</td><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.client)}</td><td>${money(convert(invoice.amount,invoice.currency||'BWP',currency),currency)}</td><td>${escapeHTML(invoice.date)}</td><td>${statusHTML(invoice.status)}</td><td><button class="btn secondary small" onclick="printInvoice('${invoice.id}')">Print</button> ${actions}</td></tr>`;
+  const historyAction=(invoice.editHistory||[]).length?'<button class="btn secondary small" onclick="viewInvoiceHistory(\''+invoice.id+'\')">History</button> ':'';
+  const actions=invoice.status==='Paid'
+   ?'<span class="doc-meta">Payment reference: '+escapeHTML(invoice.paymentReference||'Not recorded')+'</span> <button class="btn secondary small" onclick="printReceipt(\''+invoice.id+'\')">Receipt</button> <button class="btn secondary small" onclick="uploadInvoiceReceipt(\''+invoice.id+'\')">Attach PDF</button> '+historyAction
+   :invoice.status==='Void'
+    ?'<span class="doc-meta">Void reason: '+escapeHTML(invoice.voidReason||'Not recorded')+'</span> '+historyAction
+    :invoice.status==='Partially Paid'
+     ?'<span class="doc-meta">Partial payment recorded</span> '+historyAction
+     :'<button class="btn secondary small" onclick="editInvoice(\''+invoice.id+'\')">Edit</button> <button class="btn secondary small" onclick="markPaid(\''+invoice.id+'\')">Record payment</button> <button class="btn danger small" onclick="voidInvoice(\''+invoice.id+'\')">Void</button> '+historyAction;
+  return `<tr><td>${escapeHTML(businessName(invoice.businessId))}</td><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.client)}</td><td>${money(convert(invoice.amount,invoice.currency||'BWP',currency),currency)}</td><td>${escapeHTML(invoice.date)}${invoice.dueDate?'<div class="doc-meta">Due: '+escapeHTML(invoice.dueDate)+'</div>':''}</td><td>${statusHTML(invoice.status)}</td><td><button class="btn secondary small" onclick="printInvoice('${invoice.id}')">Print</button> ${actions}</td></tr>`;
  }).join('')||emptyRow(7);
 }
 function renderExpenses(){
@@ -1591,6 +1702,7 @@ function render(){
  renderDashboard();
  renderBusinesses();
  renderClients();
+ renderCatalog();
  renderProjects();
  renderInvoices();
  renderExpenses();
@@ -1602,6 +1714,8 @@ function render(){
  renderDocuments();
  renderReports();
 }
+document.getElementById('catalogTypeFilter').addEventListener('change',renderCatalog);
+document.getElementById('catalogSearch').addEventListener('input',renderCatalog);
 function navigate(page){
  currentPage=page;
  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
@@ -1609,7 +1723,7 @@ function navigate(page){
  document.getElementById(page).classList.add('active');
  const names={
  dashboard:'Group Command Center',businesses:'My Businesses',team:'Team & Access',audit:'Audit Trail',
- clients:'Clients',projects:'Projects',invoices:'Invoices',
+ clients:'Clients',catalog:'Products & Services',projects:'Projects',invoices:'Invoices',
  expenses:'Expenses & Drawings',finance:'Financial Reports',
  tax:'Tax & Savings',personal:'Personal Workspace',
  tasks:'Tasks',calendar:'Weekly Planner',documents:'Business Documentation',
@@ -1622,12 +1736,23 @@ document.querySelectorAll('.nav button').forEach(b=>{
  b.addEventListener('click',()=>navigate(b.dataset.page));
 });
 let activeModalTrigger=null;
+function enableServerWorkspace(){
+ if(document.getElementById('founderosServerAdapter'))return notify('Server workspace is already loading or active.');
+ if(!confirm('Open the authenticated FounderOS server workspace? Browser-local records and document files will remain on this device, but they are not automatically merged or uploaded. You can return to local mode by reloading the page from the sign-in screen.'))return;
+ const script=document.createElement('script');script.id='founderosServerAdapter';script.src=new URL('./founderos-api.js',location.href).href;script.async=false;
+ script.onerror=()=>{script.remove();notify('Could not load the authenticated workspace adapter. The browser-local workspace remains available.');};
+ document.head.appendChild(script);
+}
 function showModal(id,workspace){
  closeModals();
  activeModalTrigger=document.activeElement;
  renderBusinessOptions();
  const form=document.querySelector('#'+id+' form');
  if(form)form.reset();
+ if(id==='documentModal'){
+  document.querySelector('#documentModal h3').textContent='Register Business Document';
+  const documentFile=document.querySelector('#documentForm input[name=file]');if(documentFile){documentFile.accept='.pdf,.png,.jpg,.jpeg,.webp,.txt,.csv';documentFile.required=true;}
+ }
  if(id==='businessModal')document.getElementById('businessModalTitle').textContent='Register New Business';
  if(id==='eventModal'){document.getElementById('eventModalTitle').textContent='Schedule Time Block';document.getElementById('eventForm').elements.businessId.disabled=false;}
  if(id==='taskModal'){document.getElementById('taskModalTitle').textContent='Add Task';toggleTaskBusiness();}
@@ -1637,12 +1762,16 @@ function showModal(id,workspace){
   document.getElementById('taskWorkspace').value=workspace;
   toggleTaskBusiness();
  }
- if(id==='invoiceModal'||id==='expenseModal'||id==='clientModal'||id==='projectModal'){
+ if(id==='invoiceModal'||id==='expenseModal'||id==='clientModal'||id==='projectModal'||id==='catalogItemModal'){
   const selector=document.querySelector('#'+id+' .business-options');
   if(selector&&db.selectedBusiness!=='all')selector.value=db.selectedBusiness;
  }
  if(id==='invoiceModal'){
-  document.querySelector('#invoiceModal input[name=date]').value=new Date().toISOString().slice(0,10);
+  const invoiceForm=document.getElementById('invoiceForm');
+  ['businessId','number','client','status'].forEach(name=>{if(invoiceForm.elements[name])invoiceForm.elements[name].disabled=false;});
+  document.getElementById('invoiceModalTitle').textContent='Create Invoice';
+  invoiceForm.elements.date.value=new Date().toISOString().slice(0,10);
+  updateInvoiceNumber();
  }
  if(id==='expenseModal'){
   document.querySelector('#expenseModal input[name=date]').value=new Date().toISOString().slice(0,10);
@@ -1684,7 +1813,7 @@ function editClient(id){
  const item=db.clients.find(x=>x.id===id);if(!item)return;
  showModal('clientModal');const form=document.getElementById('clientForm');
  form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name||'';
- form.elements.contact.value=item.contact||'';form.elements.project.value=item.project||'';
+ form.elements.contact.value=item.contact||'';form.elements.email.value=item.email||'';form.elements.phone.value=item.phone||'';form.elements.companyName.value=item.companyName||'';form.elements.project.value=item.project||'';form.elements.preferredCurrency.value=item.preferredCurrency||'';form.elements.paymentTermsDays.value=item.paymentTermsDays??30;form.elements.taxIdentifier.value=item.taxIdentifier||'';form.elements.status.value=item.status||'active';form.elements.billingAddress.value=item.billingAddress||'';form.elements.physicalAddress.value=item.physicalAddress||'';form.elements.notes.value=item.notes||'';
  document.getElementById('clientModalTitle').textContent='Edit Client';
 }
 function editProject(id){
@@ -1693,6 +1822,29 @@ function editProject(id){
  form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name||'';
  form.elements.client.value=item.client||'';form.elements.deadline.value=item.deadline||'';form.elements.status.value=item.status||'Planning';
  document.getElementById('projectModalTitle').textContent='Edit Project';
+}
+function editInvoice(id){
+ const item=db.invoices.find(x=>x.id===id);if(!item||['Paid','Partially Paid','Void'].includes(item.status))return;
+ showModal('invoiceModal');
+ const form=document.getElementById('invoiceForm');
+ form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.number.value=item.number||'';
+ form.elements.client.value=item.client||'';form.elements.amount.value=item.amount??'';form.elements.currency.value=item.currency||'BWP';
+ form.elements.date.value=item.date||'';form.elements.dueDate.value=item.dueDate||'';form.elements.status.value=item.status||'Pending';form.elements.vat.value=item.vat||'no';form.elements.description.value=item.description||'';
+ ['businessId','number','client','status'].forEach(name=>{form.elements[name].disabled=true;});
+ document.getElementById('invoiceModalTitle').textContent='Edit Invoice';
+}
+function invoiceInitials(value,max=4){
+ const words=String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').split(/[^A-Za-z0-9]+/).filter(Boolean);
+ if(words[0]&&/^[A-Z0-9]{2,}$/.test(words[0]))return words[0].slice(0,max);
+ const suffixes=new Set(['PTY','PROPRIETARY','LIMITED','LTD','INC','INCORPORATED','LLC','PLC','CORPORATION','CORP','COMPANY','CO']);
+ const core=words.filter(word=>!suffixes.has(word.toUpperCase()));
+ return (core.length?core:words).map(part=>part[0]).join('').toUpperCase().slice(0,max)||'X';
+}
+function generateInvoiceNumber(businessId,clientName){
+ const business=getBusiness(businessId);if(!business||!String(clientName||'').trim())return '';
+ const company=invoiceInitials(business.name,5),client=invoiceInitials(clientName,4),suffix='-'+client,prefix=company+'-';
+ const used=db.invoices.filter(item=>item.businessId===businessId&&String(item.number||'').startsWith(prefix)&&String(item.number||'').endsWith(suffix)).map(item=>Number(String(item.number).slice(prefix.length,-suffix.length))).filter(Number.isSafeInteger);
+ return prefix+String((used.length?Math.max(...used):0)+1).padStart(4,'0')+suffix;
 }
 function editTask(id){
  const item=db.tasks.find(x=>x.id===id);if(!item)return;
@@ -1743,7 +1895,17 @@ attachForm('businessForm',x=>{
 attachForm('clientForm',x=>{
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
  const existing=x.id?db.clients.find(item=>item.id===x.id):null;
+ x.contact=[x.email,x.phone].filter(Boolean).join(' / ');x.paymentTermsDays=Number(x.paymentTermsDays||30);x.clientNumber=existing?.clientNumber||('CL-'+String(db.clients.filter(c=>c.businessId===x.businessId).length+1).padStart(5,'0'));
  if(existing)Object.assign(existing,x);else{x.id=uid();db.clients.push(x);}
+});
+attachForm('catalogItemForm',x=>{
+ if(!getBusiness(x.businessId))throw Error('Select a valid business.');
+ const price=Number(x.unitPrice);if(!Number.isFinite(price)||price<0)throw Error('Enter a valid item price.');
+ const existing=(db.catalogItems||[]).find(v=>v.id===x.id);
+ const item={id:x.id||uid(),businessId:x.businessId,itemType:x.itemType,name:x.name.trim(),sku:x.sku.trim(),unitLabel:x.unitLabel||'unit',unitPrice:price,currency:x.currency||'BWP',description:x.description||'',isAvailable:x.isAvailable!=='false',trackStock:x.itemType==='product'&&x.stockQuantity!=='',stockQuantity:x.stockQuantity===''?null:Number(x.stockQuantity),discounts:existing?.discounts||[],status:existing?.status||'active'};
+ if(item.trackStock&&(!Number.isFinite(item.stockQuantity)||item.stockQuantity<0))throw Error('Enter a valid stock quantity.');
+ if(existing)Object.assign(existing,item);else{db.catalogItems=db.catalogItems||[];db.catalogItems.push(item);}
+ document.getElementById('catalogItemModalTitle').textContent='Add Product or Service';
 });
 attachForm('projectForm',x=>{
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
@@ -1751,8 +1913,21 @@ attachForm('projectForm',x=>{
  if(existing)Object.assign(existing,x);else{x.id=uid();db.projects.push(x);}
 });
 attachForm('invoiceForm',x=>{
+ if(x.id){
+  const existing=db.invoices.find(i=>i.id===x.id);if(!existing||['Paid','Partially Paid','Void'].includes(existing.status))throw Error('Only unpaid, non-void invoices can be edited.');
+  const reason=prompt('Enter the reason for editing invoice '+existing.number+' (at least 5 characters). Previous values will be retained in edit history:');
+  if(reason===null)throw Error('Invoice edit cancelled.');if(reason.trim().length<5)throw Error('A meaningful edit reason is required.');
+  if(x.dueDate&&x.dueDate<x.date)throw Error('Due date cannot be before the issue date.');
+  existing.editHistory=existing.editHistory||[];
+  existing.editHistory.push({at:new Date().toISOString(),reason:reason.trim(),previous:{amount:existing.amount,currency:existing.currency,date:existing.date,dueDate:existing.dueDate||'',vat:existing.vat,description:existing.description||''}});
+  Object.assign(existing,{amount:x.amount,currency:x.currency,date:x.date,dueDate:x.dueDate||'',vat:x.vat,description:x.description||''});
+  return;
+ }
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
- if(db.invoices.some(i=>i.businessId===x.businessId&&i.number===x.number))throw Error('Invoice number already exists for this business.');
+ if(x.dueDate&&x.dueDate<x.date)throw Error('Due date cannot be before the issue date.');
+ x.number=generateInvoiceNumber(x.businessId,x.client);
+ if(!x.number)throw Error('Enter a client name and select a business to generate the invoice number.');
+ if(db.invoices.some(i=>i.businessId===x.businessId&&i.number===x.number))throw Error('Generated invoice number already exists. Refresh the invoice form and try again.');
  if(x.status==='Paid'){
   const reference=prompt('Enter the payment evidence reference. This local entry is user-recorded and not independently verified:');
   if(reference===null||reference.trim().length<3)throw Error('A meaningful payment reference is required before recording payment.');
@@ -1760,6 +1935,8 @@ attachForm('invoiceForm',x=>{
  }
  x.id=uid();db.invoices.push(x);
 });
+document.querySelector('#invoiceForm select[name=businessId]').addEventListener('change',updateInvoiceNumber);
+document.querySelector('#invoiceForm input[name=client]').addEventListener('input',updateInvoiceNumber);
 attachForm('expenseForm',x=>{
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
  x.id=uid();db.expenses.push(x);
@@ -1804,6 +1981,35 @@ function voidInvoice(id){
  invoice.status='Void';invoice.voidReason=reason.trim();invoice.voidedAt=new Date().toISOString();
  save();notify('Invoice voided locally. The original record and reason were preserved.');
 }
+function uploadInvoiceReceipt(id){
+ const invoice=db.invoices.find(item=>item.id===id);if(!invoice||!['Paid','Partially Paid'].includes(invoice.status))return;
+ showModal('documentModal');
+ const form=document.getElementById('documentForm');
+ form.elements.businessId.value=invoice.businessId;form.elements.name.value='Payment receipt - '+invoice.number;
+ form.elements.category.value='Financial Records';form.elements.type.value='Payment receipt';form.elements.status.value='Active';
+ form.elements.source.value='Uploaded file';form.elements.notes.value='Related invoice: '+invoice.number+'; payment reference: '+(invoice.paymentReference||'See recorded payment details')+'. Attach the original receipt or payment evidence PDF.';
+ form.elements.file.required=true;form.elements.file.accept='.pdf,.png,.jpg,.jpeg,.webp';
+ document.querySelector('#documentModal h3').textContent='Attach Payment Receipt';
+}
+function viewInvoiceHistory(id){
+ const invoice=db.invoices.find(item=>item.id===id);if(!invoice)return;
+ const entries=invoice.editHistory||[];if(!entries.length)return notify('No invoice edit history is recorded.');
+ const detail=entries.map((entry,index)=>{
+  const before=entry.previous||{};
+  return (index+1)+'. '+new Date(entry.at).toLocaleString()+'\\nReason: '+entry.reason+'\\nPrevious amount: '+before.amount+' '+before.currency+'\\nPrevious date: '+before.date+'\\nPrevious due date: '+(before.dueDate||'—')+'\\nPrevious VAT: '+before.vat+'\\nPrevious description: '+(before.description||'—');
+ }).join('\\n\\n');
+ alert('Invoice edit history — '+invoice.number+'\\n\\n'+detail);
+}
+function printReceipt(id){
+ const invoice=db.invoices.find(item=>item.id===id);if(!invoice||invoice.status!=='Paid')return;
+ const business=getBusiness(invoice.businessId);if(!business)return;
+ const tax=Number(invoice.taxAmount??(invoice.vat==='yes'&&business.vatRegistered==='yes'?Number(invoice.amount||0)*Number(business.vatRate||0)/100:0));
+ const total=Number(invoice.totalAmount??(Number(invoice.amount||0)+tax));
+ const receiptNumber='RCT-'+invoice.number;
+ const w=window.open('','_blank');if(!w){notify('Allow popups to print the receipt.');return;}
+ w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Receipt '+escapeHTML(receiptNumber)+'</title><style>body{font-family:Arial,sans-serif;padding:40px;color:#172B45;max-width:760px;margin:auto}h1{color:#0B1F3A}table{width:100%;border-collapse:collapse;margin:28px 0}td{padding:12px;border-bottom:1px solid #dbe3ec}.notice{margin-top:28px;padding:14px;border:1px solid #d8a441;background:#fff8e8;color:#6f4b00;font-size:12px;line-height:1.5}</style></head><body><h1>'+escapeHTML(business.name)+'</h1><p>'+escapeHTML(business.email||'')+'<br>'+escapeHTML(business.phone||'')+'</p><h2>PAYMENT RECEIPT</h2><p>Receipt: '+escapeHTML(receiptNumber)+'<br>Invoice: '+escapeHTML(invoice.number)+'<br>Date recorded: '+escapeHTML(invoice.paidAt?new Date(invoice.paidAt).toLocaleString():'Not recorded')+'</p><p>Received from: '+escapeHTML(invoice.client)+'</p><table><tr><td>Invoice amount</td><td>'+escapeHTML(money(total,invoice.currency))+'</td></tr><tr><td>Payment reference</td><td>'+escapeHTML(invoice.paymentReference||'Not supplied')+'</td></tr><tr><td><strong>Total recorded</strong></td><td><strong>'+escapeHTML(money(total,invoice.currency))+'</strong></td></tr></table><p>Related invoice: '+escapeHTML(invoice.number)+'</p><div class="notice">This receipt records a payment reference entered in the FounderOS browser-local workspace. The payment has not been independently verified against bank, cash or payment-provider evidence. This document is not proof of cleared funds.</div></body></html>');
+ w.document.close();w.print();
+}
 function printInvoice(id){
  const x=db.invoices.find(i=>i.id===id);
  if(!x)return;
@@ -1819,7 +2025,7 @@ function printInvoice(id){
  <h1>${escapeHTML(b.name)}</h1>
  <p>${escapeHTML(b.email)}<br>${escapeHTML(b.phone)}<br>${escapeHTML(b.registration)}</p>
  <h2 style="margin-top:35px">INVOICE</h2>
- <p>${escapeHTML(x.number)} | ${escapeHTML(x.date)}</p>
+ <p>${escapeHTML(x.number)} | Issued: ${escapeHTML(x.date)} | Due: ${escapeHTML(x.dueDate||'Not set')}</p>
  <p>Bill to: ${escapeHTML(x.client)}</p>
  <table>
  <tr><td>Description</td><td>Amount</td></tr>

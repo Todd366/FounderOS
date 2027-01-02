@@ -2,13 +2,12 @@
 
 FounderOS is a multi-business operating workspace being developed for business administration, governance records, finance evidence and founder operations.
 
-**Repository status (30 December 2026): browser-local UI plus a separately implemented API foundation; not production approved.**
+**Repository status (2 January 2027): browser-local default with an optional authenticated server workspace; not production approved.**
 
 ## Repository structure
 
 - `index.html` — browser-local application interface; records use localStorage and document files use IndexedDB.
-- `founderos-api.js` — retained authenticated API adapter source; it is not loaded by the current `index.html` browser-local mode.
-- `server/` — TypeScript/Express API foundation and PostgreSQL schema.
+- `founderos-api.js` — authenticated server-workspace adapter, loaded when the user selects **Connect server workspace** from the browser-local UI.
 - `server/` — TypeScript/Express API foundation and PostgreSQL schema.
 - `docs/PRODUCTION_READINESS.md` — evidence-based delivery gates and release decision.
 - `docs/SECURITY_MODEL.md` — trust boundaries and security requirements.
@@ -16,17 +15,17 @@ FounderOS is a multi-business operating workspace being developed for business a
 - `docs/API_REFERENCE.md` — implemented API routes, role matrix and known gaps.
 - `docker-compose.yml` — local PostgreSQL development service.
 
-The current main HTML interface opens without an account login and stores business, client, project, invoice, transaction, task, calendar and preference records in the current browser. Document files are stored in browser IndexedDB. This is device/browser-local storage, not a shared server, encrypted vault, malware-scanned document store or off-device backup. The Team & Access, server Audit Trail and account-password controls are explicitly unavailable in this mode. The authenticated API and adapter source remain in the repository, but the current page does not load that adapter. No automatic migration between browser-local and PostgreSQL records is implemented.
+The main HTML interface opens in browser-local mode without an account login. Business, client, project, invoice, transaction, task, calendar and preference records use this browser's localStorage; document files use IndexedDB. This mode is device-local, not a shared server, encrypted vault, malware-scanned document store or off-device backup. Select **Connect server workspace** to load the authenticated API adapter and use PostgreSQL-backed records, Team & Access, server Audit Trail, account security and private document upload. The API endpoint defaults to localhost:4000 during local development and the current origin in production; a deployment can set `window.FOUNDEROS_API_BASE` or the `founderos-api-base` meta tag. No automatic migration or merging occurs between browser-local and PostgreSQL records. Returning to local mode reloads the page and restores the browser-local workspace; the two data stores remain separate.
 
 ## Current API foundation
 
 - Account registration and login with bcrypt password hashing; eight-hour signed bearer sessions and server-side account-wide session revocation on sign-out.
-- The API adapter source retains the authenticated interface workflow, but it is currently disconnected from the main page while the browser-local no-login mode is active.
+- The authenticated API adapter is loaded on demand from the main page when a user selects **Connect server workspace**; browser-local and server records remain separate.
 - Business profile creation and update, membership-scoped listing, role-gated member invitations and acceptance.
 - Persistent personal and business tasks, calendar events and founder preferences.
 - Team & Access workspace for membership visibility, role management, reasoned member removal, one-time invitation creation, manual secure token delivery, revocation and email-bound acceptance.
 - Private document upload, historical versioning, SHA-256 checksums, membership-authorized downloads, archive retention and ClamAV fail-closed scanning in Docker Compose.
-- Financial transaction review, exact-decimal invoice settlement, controlled voiding of unpaid invoices, verified income evidence and one-time payment-evidence allocation.
+- Financial transaction review, server-generated business-initial/sequence/client-initial invoice numbers, audited edits to unpaid invoices, exact-decimal settlement, printable payment-level receipts, supporting receipt PDF attachments, controlled voiding, verified income evidence and one-time payment-evidence allocation.
 - Authenticated account password changes with current-password verification and account-wide session revocation.
 - Fourteen ordered PostgreSQL migrations, restricted runtime database privileges, column-scoped session revocation and append-only audit controls.
 - Owner/admin Audit Trail workspace showing the latest 100 append-only server-side events with actor, entity, timestamp and metadata, including member-role, membership-removal and invoice-void events.
@@ -56,7 +55,7 @@ Open `http://localhost:5173`. Records stay in this browser using localStorage an
 
 ## Local API development setup
 
-The following steps prepare the separately implemented server API. They do not connect the current browser-local UI to that API.
+The following steps prepare the authenticated server workspace. The browser-local workspace remains the default until **Connect server workspace** is selected.
 
 1. Copy `.env.example` to `.env`.
 2. Generate separate URL-safe hexadecimal secrets for `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` and `JWT_SECRET` (for example, `openssl rand -hex 32`). Keep administrator and runtime passwords different; `DATABASE_URL` must use `founderos_app` and `MIGRATION_DATABASE_URL` must use `founderos_admin`.
@@ -67,7 +66,7 @@ The following steps prepare the separately implemented server API. They do not c
 7. Run tests with `npm test`.
 8. Start the API with `npm run dev`.
 9. In a second terminal, serve the repository root with `python -m http.server 5173`.
-10. Open `http://localhost:5173`. The browser-local workspace is available immediately; no API address or login is required.
+10. Open `http://localhost:5173` and select **Connect server workspace**. The development API address defaults to `http://localhost:4000`; no server address needs to be typed into the sign-in screen.
 
 The browser-local UI does not require PostgreSQL or an API process. To work on the API foundation separately, start it at `http://localhost:4000` using the configured database and migration credentials. The API runtime uses the restricted database account; run migrations through the separate migration credential. Production mode refuses to start unless malware scanning is explicitly required; the Compose API enforces this setting. When using `npm run dev`, document scanning defaults to disabled for local development. Do not use that mode for confidential documents. The Docker Compose API requires ClamAV and fails closed when scanning is unavailable. For a hosted frontend, set `CORS_ORIGIN` to the exact frontend origin and deploy the API separately over HTTPS before connecting it.
 
@@ -115,7 +114,8 @@ The API and database ports are bound to localhost in the development compose con
 | PATCH | `/api/businesses/:businessId/projects/:projectId` | Update a project (owner/admin/operator) |
 | DELETE | `/api/businesses/:businessId/projects/:projectId` | Delete a project with audit history |
 | GET | `/api/businesses/:businessId/invoices` | List business invoices |
-| POST | `/api/businesses/:businessId/invoices` | Issue an invoice (owner/admin/finance) |
+| POST | `/api/businesses/:businessId/invoices` | Issue an invoice with a server-generated business/client initials number (owner/admin/finance) |
+| PATCH | `/api/businesses/:businessId/invoices/:invoiceId` | Edit an unpaid invoice with a required reason and append-only audit event |
 | POST | `/api/businesses/:businessId/invoices/:invoiceId/payments` | Record a matching-currency payment; prevent overpayment |
 | POST | `/api/businesses/:businessId/invoices/:invoiceId/void` | Void an unpaid issued/overdue invoice with a reason and audit event |
 | GET | `/api/businesses/:businessId/transactions` | List transactions for a member business |
@@ -140,7 +140,7 @@ Send authenticated requests with `Authorization: Bearer <token>`. Transaction en
 
 ## Important boundaries
 
-- The current browser UI uses browser-local persistence only. The server API independently implements authenticated routes for the same broad business domains, but those routes are not connected to the current main page. The Docker API document store and ClamAV scanning apply only when using the API directly; they do not protect browser-local IndexedDB files.
+- Browser-local mode remains the default and uses browser-local persistence. Selecting **Connect server workspace** loads the authenticated API adapter; server records and document storage then use PostgreSQL and the private API document store. The Docker API document store and ClamAV scanning do not protect browser-local IndexedDB files. No automatic data migration or merge occurs.
 - Gmail and Outlook OAuth, mailbox synchronization, attachment ingestion and automatic extraction are not yet implemented in the API.
 - Invitation tokens are hashed at rest; email delivery is not configured and must be handled through an approved secure channel.
 - The schema stores encrypted-token bytes but no production key-management or OAuth flow is implemented.

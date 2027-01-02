@@ -16,7 +16,8 @@ test("sign-in exposes accessible password visibility and keeps server settings o
   assert.ok(adapter.includes("founderosPasswordToggle"));
   assert.ok(adapter.includes("aria-pressed"));
   assert.ok(adapter.includes("founderosApiSettings"));
-  assert.ok(adapter.includes("This address is saved on this device; your password is never saved here"));
+  assert.ok(adapter.includes("The server address is supplied by the FounderOS deployment. No server address needs to be entered here."));
+  assert.ok(!adapter.includes('id="founderosApiBase"'), "Sign-in must not require manual server-address entry.");
 });
 
 test("local development sign-in defaults to the documented API address", () => {
@@ -39,7 +40,7 @@ test("registration explains its password rule without imposing it on sign-in", (
 
 test("all navigation destinations resolve to an existing workspace page", () => {
   const pages = [...html.matchAll(/data-page="([^"]+)"/g)].map(match => match[1]);
-  assert.equal(new Set(pages).size, 16);
+  assert.equal(new Set(pages).size, 17);
   for (const page of new Set(pages)) assert.ok(html.includes('id="' + page + '"'), "missing page: " + page);
 });
 
@@ -49,7 +50,7 @@ test("workspace supports visible keyboard focus and reduced-motion preferences",
 });
 
 test("mobile navigation keeps visible icons and accessible names at narrow widths", () => {
-  assert.equal([...html.matchAll(/data-page="[^"]+"[^>]*aria-label=/g)].length, 16);
+  assert.equal([...html.matchAll(/data-page="[^"]+"[^>]*aria-label=/g)].length, 17);
   assert.ok(html.includes("nav button span:not(.nav-icon)"));
   assert.ok(html.includes("nav button .nav-icon{display:inline-block}"));
   assert.ok(html.includes("flex-wrap:wrap"));
@@ -177,7 +178,7 @@ test("form controls receive programmatic label associations", () => {
 });
 
 test("modal close and task completion controls expose accessible names", () => {
-  assert.equal([...html.matchAll(/<button class="close"[^>]*aria-label="Close dialog"/g)].length, 8);
+  assert.equal([...html.matchAll(/<button class="close"[^>]*aria-label="Close dialog"/g)].length, 9);
   assert.ok(html.includes('aria-label="Mark ${escapeHTML(x.title)} complete"'));
 });
 
@@ -202,4 +203,79 @@ test("local financial transactions can be archived and restored without deletion
   assert.ok(html.includes("Transaction archived. Its original record was preserved."));
   assert.ok(html.includes("delete item.archivedAt;delete item.archiveReason;"));
   assert.ok(!html.includes("removeItem('expenses'"));
+});
+
+test("invoice numbers include business and client initials with a sequential suffix", () => {
+  assert.ok(html.includes("function invoiceInitials(value,max=4)"));
+  assert.ok(html.includes("function generateInvoiceNumber(businessId,clientName)"));
+  assert.ok(html.includes("readonly aria-describedby=\"invoiceNumberHelp\""));
+  assert.ok(adapter.includes("invoice_number"));
+});
+
+test("invoice due dates are entered, displayed and validated in both workspaces", () => {
+  assert.ok(html.includes('name="dueDate"'));
+  assert.ok(html.includes("Due date cannot be before the issue date."));
+  assert.ok(adapter.includes("dueOn:x.dueDate||undefined"));
+  assert.ok(adapter.includes("dueDate:String(x.due_on||\"\").slice(0,10)"));
+});
+
+test("unpaid invoice editing requires a reason and preserves previous values", () => {
+  assert.ok(html.includes("function editInvoice(id)"));
+  assert.ok(html.includes("existing.editHistory.push"));
+  assert.ok(adapter.includes("window.editInvoice=function(id)"));
+  assert.ok(adapter.includes('method:"PATCH",body:{reason:reason.trim()'));
+});
+
+test("payment-level receipts are available from recorded invoice payments", () => {
+  assert.ok(adapter.includes("payments:(x.payments||[])"));
+  assert.ok(adapter.includes("window.printReceipt=function(id)"));
+  assert.ok(adapter.includes("RCT-"));
+  assert.ok(html.includes("function printReceipt(id)"));
+});
+
+test("browser-local and authenticated server workspaces can be switched without automatic data merging", () => {
+  assert.ok(html.includes("function enableServerWorkspace()"));
+  assert.ok(html.includes("script.src=new URL('./founderos-api.js',location.href).href"));
+  assert.ok(html.includes("Browser-local records and document files will remain on this device"));
+  assert.ok(adapter.includes('id="founderosReturnLocal"'));
+  assert.ok(adapter.includes('$("#founderosReturnLocal").addEventListener("click", () => location.reload())'));
+});
+
+test("production API endpoint is deployment-configured rather than manually entered at sign-in", () => {
+  assert.ok(adapter.includes("window.FOUNDEROS_API_BASE"));
+  assert.ok(adapter.includes('meta[name="founderos-api-base"]'));
+  assert.ok(adapter.includes('location.origin'));
+  assert.ok(!adapter.includes("founderosApiBase"));
+});
+
+test("invoice payment receipts can be attached as supporting PDF documents", () => {
+  assert.ok(html.includes("function uploadInvoiceReceipt(id)"));
+  assert.ok(html.includes("form.elements.type.value='Payment receipt'"));
+  assert.ok(html.includes("form.elements.file.accept='.pdf,.png,.jpg,.jpeg,.webp'"));
+  assert.ok(html.includes("uploadInvoiceReceipt("));
+  assert.ok(adapter.includes("uploadInvoiceReceipt"));
+  assert.ok(adapter.includes('"/documents",{method:"POST",body:file,raw:true'));
+});
+
+
+test("client profiles expose separated invoice states and supporting client records", () => {
+  assert.ok(html.includes('id="clientProfilePanel"'));
+  assert.ok(html.includes('id="clientPendingInvoices"'));
+  assert.ok(html.includes('id="clientPaidInvoices"'));
+  assert.ok(html.includes('id="clientOverdueInvoices"'));
+  assert.ok(html.includes('id="clientPartialInvoices"'));
+  assert.ok(html.includes("function openClientProfile(id)"));
+  assert.ok(html.includes("function linkClientDocument()"));
+  assert.ok(adapter.includes("/profile"));
+  assert.ok(adapter.includes("linkServerClientDocument"));
+});
+
+test("business catalogue supports products, services, pricing, availability and editable discounts", () => {
+  assert.ok(html.includes('id="catalog"'));
+  assert.ok(html.includes('id="catalogItemForm"'));
+  assert.ok(html.includes("function renderCatalog()"));
+  assert.ok(html.includes("function addCatalogDiscount(id)"));
+  assert.ok(html.includes("function editCatalogDiscount(itemId,discountId)"));
+  assert.ok(adapter.includes("/catalog"));
+  assert.ok(adapter.includes("updateServerCatalogDiscount"));
 });

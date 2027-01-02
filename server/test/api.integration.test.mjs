@@ -10,7 +10,7 @@ let server;
 
 before(async () => {
   server = spawn(process.execPath, ["dist/server.js"], {
-    env: { ...process.env, PORT: String(port), MIGRATION_DATABASE_URL: "" },
+    env: { ...process.env, NODE_ENV: "test", PORT: String(port), MIGRATION_DATABASE_URL: "" },
     stdio: ["ignore", "ignore", "inherit"],
   });
   let ready = false;
@@ -341,22 +341,41 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(invoice.status, 201);
   const invoiceId = invoice.body.invoice.id;
+  assert.match(invoice.body.invoice.invoice_number, /^[A-Z0-9]+-\d{4}-[A-Z0-9]+$/, "new invoice numbers include business initials, client initials and a sequence");
+  const invoiceEdit = await request(`/api/businesses/${businessId}/invoices/${invoiceId}`, "PATCH", ownerToken, {
+    description: "Corrected service description",
+    reason: "Correcting the service description before payment.",
+  });
+  assert.equal(invoiceEdit.status, 200);
+  assert.equal(invoiceEdit.body.invoice.description, "Corrected service description");
+  const invoiceIdentityEdit = await request(`/api/businesses/${businessId}/invoices/${invoiceId}`, "PATCH", ownerToken, { invoiceNumber: "MANUAL-OVERRIDE", reason: "Attempting to change issued invoice identity." });
+  assert.equal(invoiceIdentityEdit.status, 400, "issued invoice number and client identity remain immutable");
+  const viewerInvoiceEdit = await request(`/api/businesses/${businessId}/invoices/${invoiceId}`, "PATCH", otherToken, {
+    description: "Unauthorized edit", reason: "Testing viewer write restrictions.",
+  });
+  assert.equal(viewerInvoiceEdit.status, 404, "viewers cannot edit invoices");
   const disposableClient = await request(`/api/businesses/${businessId}/clients`, "POST", ownerToken, { name: "Disposable Client" });
   const deleteClient = await request(`/api/businesses/${businessId}/clients/${disposableClient.body.client.id}`, "DELETE", ownerToken);
   assert.equal(deleteClient.status, 204, "runtime role retains delete permission for unreferenced clients");
   const protectedClientDelete = await request(`/api/businesses/${businessId}/clients/${clientId}`, "DELETE", ownerToken);
   assert.equal(protectedClientDelete.status, 409, "clients referenced by invoices cannot be deleted");
-  const duplicateInvoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
-    invoiceNumber: invoice.body.invoice.invoice_number,
+  const nextInvoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
     clientId,
     currency: "BWP",
-    subtotal: "100.00",
-    taxAmount: "14.00",
+    subtotal: "10.00",
     issuedOn: "2026-12-27",
   });
-  assert.equal(duplicateInvoice.status, 409, "invoice numbers are unique within a business");
+  assert.equal(nextInvoice.status, 201, "server generates the next invoice number");
+  assert.notEqual(nextInvoice.body.invoice.invoice_number, invoice.body.invoice.invoice_number);
+  const firstParts = invoice.body.invoice.invoice_number.split("-");
+  const nextParts = nextInvoice.body.invoice.invoice_number.split("-");
+  assert.equal(nextParts[0], firstParts[0]);
+  assert.equal(nextParts[2], firstParts[2]);
+  assert.equal(Number(nextParts[1]), Number(firstParts[1]) + 1);
+  assert.match(nextInvoice.body.invoice.invoice_number, /^[A-Z0-9]+-\d{4}-[A-Z0-9]+$/);
   const invalidDates = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
     invoiceNumber: "BAD-DATE-" + suffix.slice(0, 8),
+    clientId,
     currency: "BWP",
     subtotal: "10.00",
     issuedOn: "2026-12-27",
@@ -411,6 +430,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(firstPayment.status, 201);
   assert.equal(firstPayment.body.invoiceStatus, "partially_paid");
+  const editPartiallyPaid = await request(`/api/businesses/${businessId}/invoices/${invoiceId}`, "PATCH", ownerToken, { description: "Must remain unchanged", reason: "Attempting to alter a partly paid invoice." });
+  assert.equal(editPartiallyPaid.status, 409, "invoices with payments cannot be edited");
   const voidPartiallyPaid = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/void`, "POST", ownerToken, { reason: "Customer cancelled the remaining work." });
   assert.equal(voidPartiallyPaid.status, 409, "partially paid invoices cannot be voided");
 
@@ -450,7 +471,9 @@ test("tenant-scoped business operations, transaction review and invoice settleme
 
   const invoices = await request(`/api/businesses/${businessId}/invoices`, "GET", ownerToken);
   assert.equal(invoices.status, 200);
-  assert.equal(invoices.body.invoices[0].status, "paid");
+  const settledInvoice = invoices.body.invoices.find(item => item.id === invoiceId);
+  assert.equal(settledInvoice.status, "paid");
+  assert.equal(settledInvoice.payments.length, 2, "invoice listing includes individual payment records for receipts");
 
   const auditEvents = await request(`/api/businesses/${businessId}/audit-events`, "GET", ownerToken);
   assert.equal(auditEvents.status, 200);
@@ -594,4 +617,47 @@ test("unpaid invoices can be voided with a required reason and an audit event", 
   assert.equal(paymentAfterVoid.status, 409, "void invoices cannot receive payments");
   const audit = await request("/api/businesses/" + business.body.business.id + "/audit-events", "GET", account.body.token);
   assert.ok(audit.body.events.some(x => x.event_type === "invoice.voided" && x.entity_id === invoice.body.invoice.id));
+});
+
+
+test("client profiles and business catalogue are tenant-scoped and editable", async () => {
+  const suffix=randomUUID();
+  const account=await request("/api/auth/register","POST",undefined,{email:"catalog-"+suffix+"@example.test",password:"correct-horse-battery-staple-2026",displayName:"Catalog Owner"});
+  assert.equal(account.status,201);
+  const business=await request("/api/businesses","POST",account.body.token,{name:"Catalogue Business "+suffix,currency:"BWP",countryCode:"BW",businessType:"Retail",legalStructure:"Sole Proprietor"});
+  assert.equal(business.status,201);
+  const businessId=business.body.business.id;
+  const createdClient=await request("/api/businesses/"+businessId+"/clients","POST",account.body.token,{
+    name:"Amina Molefe",email:"amina-"+suffix+"@example.test",phone:"+26771000000",companyName:"Amina Studio",
+    billingAddress:"Plot 10, Gaborone",physicalAddress:"Plot 11, Gaborone",preferredCurrency:"BWP",paymentTermsDays:14,
+    notes:"Prefers email communication.",status:"active"
+  });
+  assert.equal(createdClient.status,201);
+  assert.match(createdClient.body.client.client_number,/^CL-\d{5}$/);
+  const profile=await request("/api/businesses/"+businessId+"/clients/"+createdClient.body.client.id+"/profile","GET",account.body.token);
+  assert.equal(profile.status,200);
+  assert.equal(profile.body.client.company_name,"Amina Studio");
+  assert.equal(profile.body.client.payment_terms_days,14);
+  assert.deepEqual(profile.body.summary,{invoiced:0,paid:0,outstanding:0,pending:0,paid_count:0,overdue:0,partial:0});
+  const product=await request("/api/businesses/"+businessId+"/catalog","POST",account.body.token,{
+    itemType:"product",name:"FounderOS Notebook",sku:"NOTE-001",description:"Bound notebook",currency:"BWP",unitPrice:"45.00",
+    unitLabel:"each",isAvailable:true,trackStock:true,stockQuantity:12
+  });
+  assert.equal(product.status,201);
+  const itemId=product.body.item.id;
+  const discount=await request("/api/businesses/"+businessId+"/catalog/"+itemId+"/discounts","POST",account.body.token,{
+    name:"Launch offer",discountType:"percentage",discountValue:"10",isActive:true
+  });
+  assert.equal(discount.status,201);
+  const update=await request("/api/businesses/"+businessId+"/catalog/"+itemId+"/discounts/"+discount.body.discount.id,"PATCH",account.body.token,{
+    name:"Extended launch offer",discountValue:"15",isActive:true
+  });
+  assert.equal(update.status,200);
+  assert.equal(update.body.discount.discount_value,"15.00");
+  const listed=await request("/api/businesses/"+businessId+"/catalog","GET",account.body.token);
+  assert.equal(listed.status,200);
+  assert.equal(listed.body.items.length,1);
+  assert.equal(listed.body.items[0].discounts[0].name,"Extended launch offer");
+  const foreign=await request("/api/businesses/"+businessId+"/clients/"+createdClient.body.client.id+"/profile","GET","invalid-token");
+  assert.equal(foreign.status,401);
 });

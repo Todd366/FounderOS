@@ -42,20 +42,22 @@ docker compose logs --tail=200 clamav
 
 The API waits for PostgreSQL and a healthy ClamAV service. DOCUMENT_SCAN_REQUIRED is forced on in the Compose API service. Uploads fail closed when ClamAV is unavailable or reports an infection.
 
-Verify /health/live and /health/ready through the approved HTTPS API origin. Confirm that readiness reports PostgreSQL and required ClamAV availability. The current `index.html` browser-local mode does not sign in or call this API; API health does not imply that the browser UI is integrated.
+Verify /health/live and /health/ready through the approved HTTPS API origin. Confirm that readiness reports PostgreSQL and required ClamAV availability. The page opens in browser-local mode by default. Selecting **Connect server workspace** loads the authenticated adapter and calls this API; API health alone does not prove the browser-to-API workflow is accepted.
 
 ## 4. Frontend connection
 
-The current `index.html` intentionally runs in browser-local mode without a login gate and does not load `founderos-api.js`. It stores records in browser localStorage and document files in IndexedDB. Serving this page does not connect it to the separately implemented API.
+The main `index.html` opens in browser-local mode by default. Business records remain in browser localStorage and document files in IndexedDB. The **Connect server workspace** control loads `founderos-api.js` and opens the authenticated login gate, allowing the browser UI to use PostgreSQL-backed records, team access, server audit events and private scanned document upload.
 
-The API adapter source remains in the repository, but reactivating authenticated shared mode requires a deliberate UI integration change, a verified API origin, CORS configuration, data-migration decisions and end-to-end tests. Do not assume that deploying the API automatically enables synchronization or team access in the current UI.
+The sign-in screen does not ask users to type a server address. The API origin is resolved from `window.FOUNDEROS_API_BASE`, the `founderos-api-base` meta tag, or same-origin defaults (localhost:4000 for local development). Configure the deployed frontend with the approved API origin before accepting server-mode users.
 
-No production API host, domain, TLS certificate or frontend/API pairing is provisioned by this repository change.
+Browser-local and server records are separate. No automatic migration, upload or merge occurs. The return-to-local control reloads the page and restores the local workspace; it does not erase either store. Existing browser-local files are not automatically transferred to server storage. Review and test any later migration as a separate controlled project.
 
+No production API host, domain, TLS certificate, frontend/API pairing or deployment is provisioned by this repository change.
 ## 5. Post-deployment acceptance
 
-- Test the current browser-local experience separately from the API: verify local persistence across reloads and explicit limits on team, audit and account features.
-- For direct API acceptance only, register a controlled test account; verify sign-in, server-side sign-out, revocation of a second concurrent session, and successful fresh login.
+- Test browser-local persistence across reloads and confirm local documents remain on the device.
+- Test the authenticated server workspace through the main UI: sign in, switch businesses, verify server-side sign-out, session revocation and successful fresh login.
+- Confirm that server mode does not silently merge or overwrite browser-local records.
 - Create two test businesses and verify cross-business access isolation.
 - Test each membership role, invitation acceptance, mismatch and revocation.
 - Create a test client, project, invoice and financial transaction.
