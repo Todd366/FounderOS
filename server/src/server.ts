@@ -95,6 +95,8 @@ const projectSchema = z.object({
   clientLabel: z.string().trim().max(180).optional(),
 });
 const invoiceSchema = z.object({
+  invoiceNumber: z.string().trim().min(1).max(80).optional(),
+  clientId: z.string().uuid().optional(),
   currency: z.enum(["BWP", "USD"]),
   subtotal: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Subtotal must be greater than zero"),
   taxAmount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).default("0"),
@@ -112,8 +114,6 @@ const invoiceSchema = z.object({
   message: "A client name or registered client is required to generate the invoice number",
 });
 const invoiceEditSchema = z.object({
-  invoiceNumber: z.string().trim().min(1).max(80).optional(),
-  clientId: z.string().uuid().optional(),
   currency: z.enum(["BWP", "USD"]).optional(),
   subtotal: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Subtotal must be greater than zero").optional(),
   taxAmount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(),
