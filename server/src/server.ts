@@ -65,6 +65,9 @@ const businessSchema = z.object({
   vatRegistered: z.boolean().default(false),
   vatRate: z.number().min(0).max(100).default(14),
   incomeTaxRate: z.number().min(0).max(100).default(10),
+  logoDataUrl: z.string().max(700000).regex(/^data:image\/(jpeg|png|webp);base64,/).optional().or(z.literal("")),
+  invoiceTemplateId: z.enum(["classic","modern","minimal","corporate","bold","elegant","compact"]).default("classic"),
+  quotationTemplateId: z.enum(["classic","modern","minimal","corporate","bold","elegant","compact"]).default("classic"),
 });
 
 const transactionSchema = z.object({
@@ -142,6 +145,17 @@ const invoiceSchema = z.object({
   path: ["dueOn"],
   message: "Due date cannot be before the issue date",
 });
+const quotationSchema = z.object({
+  clientId: z.string().uuid().optional(), clientName: z.string().trim().min(2).max(180),
+  currency: z.enum(["BWP","USD"]), subtotal: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(v=>/[1-9]/.test(v)),
+  taxAmount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).default("0"), issuedOn: z.string().date(), validUntil: z.string().date(),
+  description: z.string().trim().max(2000).optional(), templateId: z.enum(["classic","modern","minimal","corporate","bold","elegant","compact"]).default("classic"),
+}).refine(x=>x.validUntil>=x.issuedOn,{path:["validUntil"],message:"Validity date cannot be before issue date"});
+const quotationPatchSchema = z.object({
+  status:z.enum(["draft","sent","accepted","declined","expired"]).optional(),
+  subtotal:z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(),taxAmount:z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(),
+  description:z.string().trim().max(2000).optional(),validUntil:z.string().date().optional(),
+}).strict().refine(x=>Object.keys(x).length>0);
 const invoiceEditSchema = z.object({
   currency: z.enum(["BWP", "USD"]).optional(),
   subtotal: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Subtotal must be greater than zero").optional(),
@@ -362,7 +376,7 @@ app.post("/api/auth/logout", requireAuth, asyncRoute(async (req, res) => {
 
 app.get("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
   const result = await pool.query(
-    `SELECT b.id,b.name,b.legal_name,b.registration_number,b.currency,b.country_code,b.status,b.business_type,b.legal_structure,b.email,b.phone,b.vat_registered,b.vat_rate,b.income_tax_rate,m.role,m.created_at
+    `SELECT b.id,b.name,b.legal_name,b.registration_number,b.currency,b.country_code,b.status,b.business_type,b.legal_structure,b.email,b.phone,b.vat_registered,b.vat_rate,b.income_tax_rate,b.logo_data_url,b.invoice_template_id,b.quotation_template_id,m.role,m.created_at
      FROM businesses b JOIN business_memberships m ON m.business_id=b.id AND m.revoked_at IS NULL
      WHERE m.user_id=$1 ORDER BY b.created_at DESC`,
     [req.userId],
@@ -854,6 +868,52 @@ app.get("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (r
   return res.json({ invoices });
 }));
 
+app.get("/api/businesses/:businessId/quotations", requireAuth, asyncRoute(async (req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId);
+  if(!businessId.success)return res.status(400).json({error:"Invalid business identifier"});
+  const rows=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);if(!role)return null;
+    const result=await client.query("SELECT id,quote_number,client_id,client_name,currency,subtotal,tax_amount,status,issued_on,valid_until,description,template_id,converted_invoice_id,created_at,updated_at FROM business_quotations WHERE business_id=$1 ORDER BY created_at DESC",[businessId.data]);
+    return result.rows;
+  });
+  if(!rows)return res.status(404).json({error:"Business not found"});
+  return res.json({quotations:rows});
+}));
+app.post("/api/businesses/:businessId/quotations", requireAuth, asyncRoute(async(req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),parsed=quotationSchema.safeParse(req.body);
+  if(!businessId.success)return res.status(400).json({error:"Invalid business identifier"});
+  if(!parsed.success)return res.status(400).json({error:"Invalid quotation details",issues:parsed.error.flatten()});
+  const created=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);if(!role||!["owner","admin","finance","operator"].includes(role))return null;
+    const business=await client.query("SELECT name FROM businesses WHERE id=$1 FOR UPDATE",[businessId.data]);if(!business.rowCount)return null;
+    let clientName=parsed.data.clientName;
+    if(parsed.data.clientId){const c=await client.query("SELECT name FROM clients WHERE id=$1 AND business_id=$2",[parsed.data.clientId,businessId.data]);if(!c.rowCount)return null;clientName=c.rows[0].name;}
+    const prefix=invoiceInitials(business.rows[0].name,5)+"-Q-",suffix="-"+invoiceInitials(clientName,4);
+    const seq=await client.query("SELECT COALESCE(MAX(substring(quote_number FROM length($2)+1 FOR length(quote_number)-length($2)-length($3))::integer),0)+1 AS next_number FROM business_quotations WHERE business_id=$1 AND quote_number LIKE $2 || '%' || $3 AND right(quote_number,length($3))=$3 AND length(quote_number)>length($2)+length($3) AND substring(quote_number FROM length($2)+1 FOR length(quote_number)-length($2)-length($3)) !~ '[^0-9]' ",[businessId.data,prefix,suffix]);
+    const number=prefix+String(Number(seq.rows[0].next_number)).padStart(4,"0")+suffix;
+    const result=await client.query("INSERT INTO business_quotations (business_id,quote_number,client_id,client_name,currency,subtotal,tax_amount,status,issued_on,valid_until,description,template_id,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,'draft',$8,$9,$10,$11,$12) RETURNING id,quote_number,client_id,client_name,currency,subtotal,tax_amount,status,issued_on,valid_until,description,template_id,created_at,updated_at",[businessId.data,number,parsed.data.clientId??null,clientName,parsed.data.currency,parsed.data.subtotal,parsed.data.taxAmount,parsed.data.issuedOn,parsed.data.validUntil,parsed.data.description??"",parsed.data.templateId,req.userId]);
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'quotation.created','quotation',$3,$4)",[businessId.data,req.userId,result.rows[0].id,JSON.stringify({quote_number:number,client_name:clientName,subtotal:parsed.data.subtotal})]);
+    return result.rows[0];
+  });
+  if(!created)return res.status(404).json({error:"Business or client not found"});
+  return res.status(201).json({quotation:created});
+}));
+app.patch("/api/businesses/:businessId/quotations/:quotationId", requireAuth, asyncRoute(async(req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),quotationId=z.string().uuid().safeParse(req.params.quotationId),parsed=quotationPatchSchema.safeParse(req.body);
+  if(!businessId.success||!quotationId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  if(!parsed.success)return res.status(400).json({error:"Invalid quotation update",issues:parsed.error.flatten()});
+  const updated=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);if(!role||!["owner","admin","finance","operator"].includes(role))return null;
+    const current=await client.query("SELECT status FROM business_quotations WHERE id=$1 AND business_id=$2 FOR UPDATE",[quotationId.data,businessId.data]);
+    if(!current.rowCount||current.rows[0].status==="converted")return false;
+    const result=await client.query("UPDATE business_quotations SET status=COALESCE($3,status),subtotal=COALESCE($4,subtotal),tax_amount=COALESCE($5,tax_amount),description=COALESCE($6,description),valid_until=COALESCE($7,valid_until),updated_at=now() WHERE id=$1 AND business_id=$2 RETURNING id,quote_number,client_id,client_name,currency,subtotal,tax_amount,status,issued_on,valid_until,description,template_id,converted_invoice_id,created_at,updated_at",[quotationId.data,businessId.data,parsed.data.status??null,parsed.data.subtotal??null,parsed.data.taxAmount??null,parsed.data.description??null,parsed.data.validUntil??null]);
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'quotation.updated','quotation',$3,$4)",[businessId.data,req.userId,quotationId.data,JSON.stringify({changedFields:Object.keys(parsed.data)})]);
+    return result.rows[0];
+  });
+  if(updated===null)return res.status(404).json({error:"Business not found"});
+  if(updated===false)return res.status(409).json({error:"Quotation not found or already converted"});
+  return res.json({quotation:updated});
+}));
 app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (req, res) => {
   const businessId = z.string().uuid().safeParse(req.params.businessId);
   const parsed = invoiceSchema.safeParse(req.body);
