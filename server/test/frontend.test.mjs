@@ -178,7 +178,7 @@ test("form controls receive programmatic label associations", () => {
 });
 
 test("modal close and task completion controls expose accessible names", () => {
-  assert.equal([...html.matchAll(/<button class="close"[^>]*aria-label="Close dialog"/g)].length, 9);
+  assert.equal([...html.matchAll(/<button class="close"[^>]*aria-label="Close dialog"/g)].length, 10);
   assert.ok(html.includes('aria-label="Mark ${escapeHTML(x.title)} complete"'));
 });
 
