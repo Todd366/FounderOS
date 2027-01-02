@@ -315,6 +315,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
     <select id="businessFilter" aria-label="Filter by business" onchange="setBusiness(this.value)">
       <option value="all">All Businesses</option>
     </select>
+    <button class="btn secondary small" type="button" onclick="enableServerWorkspace()">Connect server workspace</button>
     <button class="btn small" onclick="showModal('businessModal')">+ Business</button>
   </div>
 </header>
@@ -1626,6 +1627,13 @@ document.querySelectorAll('.nav button').forEach(b=>{
  b.addEventListener('click',()=>navigate(b.dataset.page));
 });
 let activeModalTrigger=null;
+function enableServerWorkspace(){
+ if(document.getElementById('founderosServerAdapter'))return notify('Server workspace is already loading or active.');
+ if(!confirm('Open the authenticated FounderOS server workspace? Browser-local records and document files will remain on this device, but they are not automatically merged or uploaded. You can return to local mode by reloading the page from the sign-in screen.'))return;
+ const script=document.createElement('script');script.id='founderosServerAdapter';script.src=new URL('./founderos-api.js',location.href).href;script.async=false;
+ script.onerror=()=>{script.remove();notify('Could not load the authenticated workspace adapter. The browser-local workspace remains available.');};
+ document.head.appendChild(script);
+}
 function showModal(id,workspace){
  closeModals();
  activeModalTrigger=document.activeElement;
