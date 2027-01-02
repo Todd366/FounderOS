@@ -109,9 +109,6 @@ const invoiceSchema = z.object({
 }).refine(data => !data.dueOn || data.dueOn >= data.issuedOn, {
   path: ["dueOn"],
   message: "Due date cannot be before the issue date",
-}).refine(data => Boolean(data.clientId || data.clientName?.trim()), {
-  path: ["clientName"],
-  message: "A client name or registered client is required to generate the invoice number",
 });
 const invoiceEditSchema = z.object({
   currency: z.enum(["BWP", "USD"]).optional(),
@@ -683,7 +680,7 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
       clientName = clientRecord.rows[0].name;
     }
     const companyInitials = invoiceInitials(business.rows[0].name, 5);
-    const clientInitials = invoiceInitials(clientName, 4);
+    const clientInitials = clientName ? invoiceInitials(clientName, 4) : "NA";
     const prefix = companyInitials + "-";
     const suffix = "-" + clientInitials;
     const sequence = await client.query("SELECT COALESCE(MAX(substring(invoice_number FROM length($2)+1 FOR length(invoice_number)-length($2)-length($3))::integer),0)+1 AS next_number FROM invoices WHERE business_id=$1 AND invoice_number LIKE $2 || '%' || $3 AND right(invoice_number,length($3))=$3 AND length(invoice_number)>length($2)+length($3) AND substring(invoice_number FROM length($2)+1 FOR length(invoice_number)-length($2)-length($3)) !~ '[^0-9]'", [businessId.data, prefix, suffix]);
