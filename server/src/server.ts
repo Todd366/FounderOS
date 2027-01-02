@@ -721,6 +721,9 @@ app.patch("/api/businesses/:businessId/invoices/:invoiceId", requireAuth, asyncR
     if (!current.rowCount) return { kind: "not_found" as const };
     const before = current.rows[0];
     if (!["issued", "overdue"].includes(before.status)) return { kind: "not_editable" as const };
+    const nextIssuedOn = parsed.data.issuedOn ?? before.issued_on;
+    const nextDueOn = parsed.data.dueOn ?? before.due_on;
+    if (nextDueOn && nextDueOn < nextIssuedOn) return { kind: "invalid_dates" as const };
     const payments = await client.query("SELECT 1 FROM invoice_payments WHERE invoice_id=$1 AND business_id=$2 LIMIT 1", [invoiceId.data, businessId.data]);
     if (payments.rowCount) return { kind: "has_payments" as const };
     const result = await client.query(
@@ -737,6 +740,7 @@ app.patch("/api/businesses/:businessId/invoices/:invoiceId", requireAuth, asyncR
   });
   if (updated.kind === "not_allowed" || updated.kind === "not_found") return res.status(404).json({ error: "Business or invoice not found" });
   if (updated.kind === "not_editable") return res.status(409).json({ error: "Only issued or overdue invoices can be edited. Paid and void invoices require a separate correction workflow." });
+  if (updated.kind === "invalid_dates") return res.status(400).json({ error: "Due date cannot be before the issue date" });
   if (updated.kind === "has_payments") return res.status(409).json({ error: "An invoice with recorded payments cannot be edited. Use a reviewed credit-note or adjustment workflow." });
   return res.json({ invoice: updated.record });
 }));
