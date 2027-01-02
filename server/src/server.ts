@@ -98,24 +98,24 @@ const clientSchema = z.object({
 const catalogItemSchema = z.object({
   itemType: z.enum(["product", "service"]), name: z.string().trim().min(2).max(180),
   sku: z.string().trim().max(80).optional(), description: z.string().trim().max(1000).optional(),
-  currency: z.enum(["BWP", "USD"]), unitPrice: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/),
+  currency: z.enum(["BWP", "USD"]), unitPrice: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/),
   unitLabel: z.string().trim().min(1).max(40).default("unit"), isAvailable: z.boolean().default(true),
   trackStock: z.boolean().default(false), stockQuantity: z.number().min(0).optional(),
 }).strict().refine(data => !data.trackStock || (data.itemType === "product" && data.stockQuantity !== undefined), {message:"Stock quantity is required for tracked products",path:["stockQuantity"]});
 const catalogDiscountSchema = z.object({
   name: z.string().trim().min(2).max(180), discountType: z.enum(["percentage","fixed"]),
-  discountValue: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/), currency: z.enum(["BWP","USD"]).optional(),
+  discountValue: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/), currency: z.enum(["BWP","USD"]).optional(),
   startsOn: z.string().date().optional(), endsOn: z.string().date().optional(), code: z.string().trim().max(60).optional(),
   isActive: z.boolean().default(true), maxRedemptions: z.number().int().positive().optional(),
 }).strict().refine(data => data.discountType !== "percentage" || Number(data.discountValue) <= 100, {message:"Percentage discount cannot exceed 100",path:["discountValue"]}).refine(data => data.discountType !== "fixed" || !!data.currency,{message:"Currency is required for fixed discounts",path:["currency"]}).refine(data => !data.startsOn || !data.endsOn || data.endsOn >= data.startsOn,{message:"Discount end date cannot be before start date",path:["endsOn"]});
 const catalogItemPatchSchema = z.object({
   itemType: z.enum(["product","service"]).optional(), name: z.string().trim().min(2).max(180).optional(), sku: z.string().trim().max(80).optional(),
-  description: z.string().trim().max(1000).optional(), currency: z.enum(["BWP","USD"]).optional(), unitPrice: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/).optional(),
+  description: z.string().trim().max(1000).optional(), currency: z.enum(["BWP","USD"]).optional(), unitPrice: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(),
   unitLabel: z.string().trim().min(1).max(40).optional(), isAvailable: z.boolean().optional(), trackStock: z.boolean().optional(), stockQuantity: z.number().min(0).optional(), status: z.enum(["active","inactive","archived"]).optional(),
 }).strict();
 const catalogDiscountPatchSchema = z.object({
   name: z.string().trim().min(2).max(180).optional(), discountType: z.enum(["percentage","fixed"]).optional(),
-  discountValue: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/).optional(), currency: z.enum(["BWP","USD"]).optional(),
+  discountValue: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(), currency: z.enum(["BWP","USD"]).optional(),
   startsOn: z.string().date().optional(), endsOn: z.string().date().optional(), code: z.string().trim().max(60).optional(),
   isActive: z.boolean().optional(), maxRedemptions: z.number().int().positive().optional(),
 }).strict();
