@@ -1213,7 +1213,8 @@ function renderCatalog(){
  const type=document.getElementById('catalogTypeFilter')?.value||'all',query=(document.getElementById('catalogSearch')?.value||'').trim().toLowerCase();
  const rows=(db.catalogItems||[]).filter(x=>(db.selectedBusiness==='all'||x.businessId===db.selectedBusiness)&&(type==='all'||x.itemType===type)&&(!query||[x.name,x.sku,x.description].some(v=>String(v||'').toLowerCase().includes(query))));
  document.getElementById('catalogTable').innerHTML=rows.map(x=>{
-  const discounts=(x.discounts||[]).filter(d=>d.isActive!==false);
+  const today=new Date().toISOString().slice(0,10);
+  const discounts=(x.discounts||[]).filter(d=>d.isActive!==false&&(!d.startsOn||d.startsOn<=today)&&(!d.endsOn||d.endsOn>=today));
   const price=money(x.unitPrice,x.currency||'BWP')+' / '+escapeHTML(x.unitLabel||'unit');
   return '<tr><td>'+escapeHTML(businessName(x.businessId))+'</td><td>'+escapeHTML(x.itemType)+'</td><td><strong>'+escapeHTML(x.name)+'</strong><div class="doc-meta">'+escapeHTML(x.description||'')+'</div></td><td>'+escapeHTML(x.sku||'—')+'</td><td>'+price+'</td><td>'+(x.isAvailable===false?'Unavailable':'Available')+(x.trackStock?'<div class="doc-meta">Stock: '+escapeHTML(String(x.stockQuantity??0))+'</div>':'')+'</td><td>'+(discounts.length?discounts.map(d=>escapeHTML(d.name)+' ('+escapeHTML(d.discountType==='percentage'?d.discountValue+'%':money(d.discountValue,d.currency))+') <button class="btn secondary small" onclick="editCatalogDiscount(\''+x.id+'\',\''+d.id+'\')">Edit</button>').join('<br>'):'—')+'</td><td><button class="btn secondary small" onclick="editCatalogItem(\''+x.id+'\')">Edit</button> <button class="btn secondary small" onclick="addCatalogDiscount(\''+x.id+'\')">Add discount</button> <button class="btn secondary small" onclick="toggleCatalogAvailability(\''+x.id+'\')">'+(x.isAvailable===false?'Enable':'Disable')+'</button></td></tr>';
  }).join('')||emptyRow(8);
@@ -1231,7 +1232,9 @@ function addCatalogDiscount(id){
  const value=prompt(kind==='percentage'?'Percentage (0–100):':'Fixed discount amount:','10');if(value===null||!Number.isFinite(Number(value))||Number(value)<=0||(kind==='percentage'&&Number(value)>100))return notify('Enter a valid discount.');
  const start=prompt('Start date (YYYY-MM-DD), optional:','');if(start===null)return;
  const end=prompt('End date (YYYY-MM-DD), optional:','');if(end===null)return;
- const discount={name:name.trim(),discountType:kind,discountValue:String(value),currency:kind==='fixed'?x.currency:undefined,startsOn:start||undefined,endsOn:end||undefined,isActive:true};
+ const code=prompt('Optional discount code:','');if(code===null)return;
+ const cap=prompt('Maximum redemptions (optional):','');if(cap===null)return;
+ const discount={name:name.trim(),discountType:kind,discountValue:String(value),currency:kind==='fixed'?x.currency:undefined,startsOn:start||undefined,endsOn:end||undefined,code:code||undefined,maxRedemptions:cap?Number(cap):undefined,isActive:true};
  if(window.addServerCatalogDiscount){window.addServerCatalogDiscount(id,discount).then(()=>notify('Discount added.')).catch(e=>notify(e.message));return;}
  x.discounts=x.discounts||[];x.discounts.push({id:uid(),...discount,discountValue:Number(value),currency:kind==='fixed'?x.currency:null});save();notify('Discount added.');
 }
@@ -1239,8 +1242,12 @@ function editCatalogDiscount(itemId,discountId){
  const item=(db.catalogItems||[]).find(x=>x.id===itemId),discount=item?.discounts?.find(x=>x.id===discountId);if(!discount)return;
  const name=prompt('Discount name:',discount.name);if(name===null||!name.trim())return;
  const value=prompt('Discount value:',String(discount.discountValue));if(value===null||!Number.isFinite(Number(value))||Number(value)<=0||(discount.discountType==='percentage'&&Number(value)>100))return notify('Enter a valid discount value.');
+ const start=prompt('Start date (YYYY-MM-DD), optional:',discount.startsOn||'');if(start===null)return;
+ const end=prompt('End date (YYYY-MM-DD), optional:',discount.endsOn||'');if(end===null)return;
+ const code=prompt('Discount code (optional):',discount.code||'');if(code===null)return;
+ const cap=prompt('Maximum redemptions (optional):',discount.maxRedemptions??'');if(cap===null)return;
  const active=confirm('Keep this discount active? Choose Cancel to deactivate it.');
- const body={name:name.trim(),discountValue:String(value),isActive:active};
+ const body={name:name.trim(),discountValue:String(value),startsOn:start||undefined,endsOn:end||undefined,code:code||undefined,maxRedemptions:cap?Number(cap):undefined,isActive:active};
  if(window.updateServerCatalogDiscount){window.updateServerCatalogDiscount(itemId,discountId,body).then(()=>notify('Discount updated.')).catch(e=>notify(e.message));return;}
  Object.assign(discount,{name:name.trim(),discountValue:Number(value),isActive:active});save();notify('Discount updated.');
 }
