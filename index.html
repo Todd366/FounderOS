@@ -851,7 +851,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <input type="hidden" name="id">
 <div class="form-grid">
 <div class="field full"><label>Business</label><select name="businessId" class="business-options" required></select></div>
-<div class="field"><label for="invoiceNumber">Invoice Number</label><input id="invoiceNumber" name="number" required readonly aria-describedby="invoiceNumberHelp"><p class="doc-meta" id="invoiceNumberHelp">Generated from business initials, client initials and a sequential number.</p></div>
+<div class="field"><label for="invoiceNumber">Invoice Number</label><input id="invoiceNumber" name="number" required readonly aria-describedby="invoiceNumberHelp"><p class="doc-meta" id="invoiceNumberHelp">Format: business initials, sequential number, client initials (example: BSTM-0001-AM).</p></div>
 <div class="field"><label for="invoiceClient">Client</label><input id="invoiceClient" name="client" required autocomplete="organization"></div>
 <div class="field"><label>Amount excluding VAT</label><input name="amount" type="number" min="0" step=".01" required></div>
 <div class="field"><label>Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
