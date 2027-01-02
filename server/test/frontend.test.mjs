@@ -16,7 +16,8 @@ test("sign-in exposes accessible password visibility and keeps server settings o
   assert.ok(adapter.includes("founderosPasswordToggle"));
   assert.ok(adapter.includes("aria-pressed"));
   assert.ok(adapter.includes("founderosApiSettings"));
-  assert.ok(adapter.includes("This address is saved on this device; your password is never saved here"));
+  assert.ok(adapter.includes("The server address is supplied by the FounderOS deployment. No server address needs to be entered here."));
+  assert.ok(!adapter.includes('id="founderosApiBase"'), "Sign-in must not require manual server-address entry.");
 });
 
 test("local development sign-in defaults to the documented API address", () => {
@@ -223,4 +224,19 @@ test("payment-level receipts are available from recorded invoice payments", () =
   assert.ok(adapter.includes("window.printReceipt=function(id)"));
   assert.ok(adapter.includes("RCT-"));
   assert.ok(html.includes("function printReceipt(id)"));
+});
+
+test("browser-local and authenticated server workspaces can be switched without automatic data merging", () => {
+  assert.ok(html.includes("function enableServerWorkspace()"));
+  assert.ok(html.includes('script.src=new URL("./founderos-api.js",location.href).href'));
+  assert.ok(html.includes("Browser-local records and document files will remain on this device"));
+  assert.ok(adapter.includes('id="founderosReturnLocal"'));
+  assert.ok(adapter.includes('$("#founderosReturnLocal").addEventListener("click", () => location.reload())'));
+});
+
+test("production API endpoint is deployment-configured rather than manually entered at sign-in", () => {
+  assert.ok(adapter.includes("window.FOUNDEROS_API_BASE"));
+  assert.ok(adapter.includes('meta[name="founderos-api-base"]'));
+  assert.ok(adapter.includes('location.origin'));
+  assert.ok(!adapter.includes("founderosApiBase"));
 });
