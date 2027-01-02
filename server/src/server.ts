@@ -721,6 +721,8 @@ app.patch("/api/businesses/:businessId/invoices/:invoiceId", requireAuth, asyncR
     if (!current.rowCount) return { kind: "not_found" as const };
     const before = current.rows[0];
     if (!["issued", "overdue"].includes(before.status)) return { kind: "not_editable" as const };
+    const payments = await client.query("SELECT 1 FROM invoice_payments WHERE invoice_id=$1 AND business_id=$2 LIMIT 1", [invoiceId.data, businessId.data]);
+    if (payments.rowCount) return { kind: "has_payments" as const };
     const nextIssuedOn = parsed.data.issuedOn ?? before.issued_on;
     const nextDueOn = parsed.data.dueOn ?? before.due_on;
     if (nextDueOn && nextDueOn < nextIssuedOn) return { kind: "invalid_dates" as const };
@@ -729,7 +731,7 @@ app.patch("/api/businesses/:businessId/invoices/:invoiceId", requireAuth, asyncR
     const result = await client.query(
       "UPDATE invoices SET currency=COALESCE($3,currency), subtotal=COALESCE($4,subtotal), tax_amount=COALESCE($5,tax_amount), issued_on=COALESCE($6,issued_on), due_on=COALESCE($7,due_on), description=COALESCE($8,description), vat_applicable=COALESCE($9,vat_applicable) WHERE id=$1 AND business_id=$2 RETURNING id,invoice_number,client_id,currency,subtotal,tax_amount,status,issued_on,due_on,client_name,description,vat_applicable,created_at",
       [invoiceId.data,businessId.data,parsed.data.currency??null,parsed.data.subtotal??null,parsed.data.taxAmount??null,
-       parsed.data.issuedOn??null,parsed.data.dueOn??null,parsed.data.description??null,parsed.data.vatApplicable??null],
+       parsed.data.issuedOn??null,parsed.data.dueOn??null,parsed.data.description??null,parsed.data.vatApplicable??null]
     );
     const record = result.rows[0];
     await client.query(
@@ -739,7 +741,7 @@ app.patch("/api/businesses/:businessId/invoices/:invoiceId", requireAuth, asyncR
     return { kind: "updated" as const, record };
   });
   if (updated.kind === "not_allowed" || updated.kind === "not_found") return res.status(404).json({ error: "Business or invoice not found" });
-  if (updated.kind === "not_editable") return res.status(409).json({ error: "Only issued or overdue invoices can be edited. Paid and void invoices require a separate correction workflow." });
+  if (updated.kind === "not_editable") return res.status(409).json({ error: "Only unpaid issued or overdue invoices can be edited. Paid, partially paid and void invoices require a separate correction workflow." });
   if (updated.kind === "invalid_dates") return res.status(400).json({ error: "Due date cannot be before the issue date" });
   if (updated.kind === "has_payments") return res.status(409).json({ error: "An invoice with recorded payments cannot be edited. Use a reviewed credit-note or adjustment workflow." });
   return res.json({ invoice: updated.record });
@@ -1477,23 +1479,3 @@ async function shutdown(signal: string) {
 }
 process.once("SIGTERM", () => { void shutdown("SIGTERM"); });
 process.once("SIGINT", () => { void shutdown("SIGINT"); });
-", [businessId.data, prefix]);
-    const invoiceNumber = prefix + String(Number(sequence.rows[0].next_number)).padStart(4, "0");
-    const result = await client.query(
-      `INSERT INTO invoices (business_id,client_id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_by,client_name,description,vat_applicable)
-       VALUES ($1,$2,$3,$4,$5,$6,$13,$7,$8,$9,$10,$11,$12)
-       RETURNING id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,client_name,description,vat_applicable,created_at`,
-      [businessId.data, parsed.data.clientId ?? null, invoiceNumber, parsed.data.currency, parsed.data.subtotal, parsed.data.taxAmount, parsed.data.issuedOn, parsed.data.dueOn ?? null, req.userId, clientName || null, parsed.data.description ?? null, parsed.data.vatApplicable, parsed.data.status],
-    );
-    const record = result.rows[0];
-    await client.query(
-      "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'invoice.issued','invoice',$3,$4)",
-      [businessId.data, req.userId, record.id, JSON.stringify({ invoice_number: record.invoice_number, currency: record.currency, subtotal: record.subtotal, tax_amount: record.tax_amount })],
-    );
-    return { kind: "created" as const, record };
-  });
-  if (!created) return res.status(404).json({ error: "Business or client not found" });
-  if (created.kind === "duplicate") return res.status(409).json({ error: "Invoice number already exists for this business" });
-  return res.status(201).json({ invoice: created.record });
-}));
-
