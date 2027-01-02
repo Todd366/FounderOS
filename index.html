@@ -1726,6 +1726,7 @@ function render(){
  renderCatalog();
  renderProjects();
  renderInvoices();
+ renderQuotations();
  renderExpenses();
  renderFinance();
  renderTax();
@@ -2052,6 +2053,7 @@ function viewInvoiceHistory(id){
 function printReceipt(id){
  const invoice=db.invoices.find(item=>item.id===id);if(!invoice||invoice.status!=='Paid')return;
  const business=getBusiness(invoice.businessId);if(!business)return;
+ return openPrintableDocument('RECEIPT',{...invoice,number:'RCT-'+invoice.number,date:invoice.paidAt?new Date(invoice.paidAt).toLocaleDateString():invoice.date,description:'Payment received · '+(invoice.paymentReference||'Reference not supplied')},business);
  const tax=Number(invoice.taxAmount??(invoice.vat==='yes'&&business.vatRegistered==='yes'?Number(invoice.amount||0)*Number(business.vatRate||0)/100:0));
  const total=Number(invoice.totalAmount??(Number(invoice.amount||0)+tax));
  const receiptNumber='RCT-'+invoice.number;
