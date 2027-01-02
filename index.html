@@ -491,7 +491,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
     <tbody id="clientsTable"></tbody>
   </table></div></div>
   <section class="card hidden" id="clientProfilePanel" style="margin-top:18px" aria-live="polite">
-    <div class="card-head"><div><h3 id="clientProfileName">Client profile</h3><p class="subtitle" id="clientProfileMeta"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" onclick="createInvoiceForClient(document.getElementById('clientProfileName').dataset.clientId)">Create Invoice</button><button class="btn secondary small" onclick="editClient(document.getElementById('clientProfileName').dataset.clientId)">Edit profile</button><button class="btn secondary small" onclick="closeClientProfile()">Back to clients</button></div></div>
+    <div class="card-head"><div><h3 id="clientProfileName">Client profile</h3><p class="subtitle" id="clientProfileMeta"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" onclick="createInvoiceForClient(document.getElementById('clientProfileName').dataset.clientId)">Create Invoice</button><button class="btn secondary small" onclick="showQuotationModal(document.getElementById('clientProfileName').dataset.clientId)">Create quotation</button><button class="btn secondary small" onclick="editClient(document.getElementById('clientProfileName').dataset.clientId)">Edit profile</button><button class="btn secondary small" onclick="closeClientProfile()">Back to clients</button></div></div>
     <div class="grid metrics" id="clientProfileMetrics"></div>
     <div class="grid two" style="margin-top:18px">
       <div class="card"><div class="card-head"><h3>Pending invoices</h3></div><div id="clientPendingInvoices"></div></div>
@@ -893,6 +893,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <div class="field"><label for="invoiceDueDate">Due Date (optional)</label><input id="invoiceDueDate" name="dueDate" type="date"></div>
 <div class="field"><label>Status</label><select name="status"><option>Pending</option><option>Paid</option><option>Overdue</option></select></div>
 <div class="field full"><label>Charge VAT?</label><select name="vat"><option value="no">No</option><option value="yes">Yes</option></select></div>
+<div class="field"><label>Document design</label><select name="templateId"><option value="classic">1 · Classic</option><option value="modern">2 · Modern</option><option value="minimal">3 · Minimal</option><option value="corporate">4 · Corporate</option><option value="bold">5 · Bold</option><option value="elegant">6 · Elegant</option><option value="compact">7 · Compact</option></select></div>
 <div class="field full"><label>Description</label><input name="description"></div>
 </div>
 <div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save Invoice</button></div>
@@ -2148,6 +2149,22 @@ async function prepareBusinessLogo(file){
  return canvas.toDataURL('image/jpeg',.78);
 }
 
+document.getElementById('businessLogoFile').addEventListener('change',async event=>{
+ const file=event.target.files[0];if(!file)return;
+ try{document.querySelector('#businessForm input[name=logoDataUrl]').value=await prepareBusinessLogo(file);document.getElementById('businessLogoStatus').textContent='Logo ready. Save the business to apply it.';}
+ catch(err){notify(err.message);}
+});
+document.getElementById('businessPdfTemplateFile').addEventListener('change',async event=>{
+ const file=event.target.files[0];if(!file)return;
+ if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf'))return notify('Choose a PDF file.');
+ if(file.size>20*1024*1024)return notify('PDF template must be 20 MiB or smaller.');
+ try{const key='business-template-'+uid();await storeDocumentFile(key,file);document.querySelector('#businessForm input[name=customTemplateKey]').value=key;document.querySelector('#businessForm input[name=customTemplateFileName]').value=file.name;document.getElementById('businessPdfTemplateStatus').textContent='PDF saved locally: '+file.name+'. Save the business to retain the reference.';}
+ catch(err){notify('PDF template could not be stored: '+err.message);}
+});
+function openBusinessPdfTemplate(id){
+ const b=getBusiness(id);if(!b?.customTemplateKey)return notify('No custom PDF template is saved for this business.');
+ getDocumentFile(b.customTemplateKey).then(record=>{if(!record)return notify('The PDF template file is unavailable in this browser.');const url=URL.createObjectURL(record.blob);window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000);}).catch(err=>notify(err.message));
+}
 function saveGlobalSettings(){
  const name=document.getElementById('founderName').value,currency=document.getElementById('defaultCurrency').value;
  const rateText=document.getElementById('exchangeRate').value.trim(),rate=rateText===''?0:Number(rateText);
