@@ -9,7 +9,6 @@ FounderOS is a multi-business operating workspace being developed for business a
 - `index.html` — browser-local application interface; records use localStorage and document files use IndexedDB.
 - `founderos-api.js` — authenticated server-workspace adapter, loaded when the user selects **Connect server workspace** from the browser-local UI.
 - `server/` — TypeScript/Express API foundation and PostgreSQL schema.
-- `server/` — TypeScript/Express API foundation and PostgreSQL schema.
 - `docs/PRODUCTION_READINESS.md` — evidence-based delivery gates and release decision.
 - `docs/SECURITY_MODEL.md` — trust boundaries and security requirements.
 - `docs/OPERATIONS_RUNBOOK.md` — release, backup/restore and incident procedures.
@@ -21,7 +20,7 @@ The main HTML interface opens in browser-local mode without an account login. Bu
 ## Current API foundation
 
 - Account registration and login with bcrypt password hashing; eight-hour signed bearer sessions and server-side account-wide session revocation on sign-out.
-- The API adapter source retains the authenticated interface workflow, but it is currently disconnected from the main page while the browser-local no-login mode is active.
+- The authenticated API adapter is loaded on demand from the main page when a user selects **Connect server workspace**; browser-local and server records remain separate.
 - Business profile creation and update, membership-scoped listing, role-gated member invitations and acceptance.
 - Persistent personal and business tasks, calendar events and founder preferences.
 - Team & Access workspace for membership visibility, role management, reasoned member removal, one-time invitation creation, manual secure token delivery, revocation and email-bound acceptance.
@@ -141,7 +140,7 @@ Send authenticated requests with `Authorization: Bearer <token>`. Transaction en
 
 ## Important boundaries
 
-- The current browser UI uses browser-local persistence only. The server API independently implements authenticated routes for the same broad business domains, but those routes are not connected to the current main page. The Docker API document store and ClamAV scanning apply only when using the API directly; they do not protect browser-local IndexedDB files.
+- Browser-local mode remains the default and uses browser-local persistence. Selecting **Connect server workspace** loads the authenticated API adapter; server records and document storage then use PostgreSQL and the private API document store. The Docker API document store and ClamAV scanning do not protect browser-local IndexedDB files. No automatic data migration or merge occurs.
 - Gmail and Outlook OAuth, mailbox synchronization, attachment ingestion and automatic extraction are not yet implemented in the API.
 - Invitation tokens are hashed at rest; email delivery is not configured and must be handled through an approved secure channel.
 - The schema stores encrypted-token bytes but no production key-management or OAuth flow is implemented.
