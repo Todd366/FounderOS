@@ -1949,6 +1949,16 @@ attachForm('projectForm',x=>{
  const existing=x.id?db.projects.find(item=>item.id===x.id):null;
  if(existing)Object.assign(existing,x);else{x.id=uid();db.projects.push(x);}
 });
+attachForm('quotationForm',x=>{
+  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
+  if(x.validUntil<x.date)throw Error('Quotation validity date cannot be before its issue date.');
+  const amount=Number(x.amount);if(!Number.isFinite(amount)||amount<=0)throw Error('Enter a quotation amount greater than zero.');
+  const existing=(db.quotations||[]).find(q=>q.id===x.id);
+  if(existing){if(existing.status==='Converted')throw Error('A converted quotation cannot be edited.');Object.assign(existing,{client:x.client,clientId:x.clientId||'',amount,currency:x.currency,date:x.date,validUntil:x.validUntil,vat:x.vat,description:x.description||'',templateId:x.templateId||'classic'});}
+  else{db.quotations=db.quotations||[];x.id=uid();x.amount=amount;x.status='Draft';x.taxAmount=x.vat==='yes'&&getBusiness(x.businessId)?.vatRegistered==='yes'?amount*Number(getBusiness(x.businessId).vatRate||0)/100:0;x.templateId=x.templateId||'classic';db.quotations.push(x);}
+});
+document.querySelector('#quotationForm select[name=businessId]').addEventListener('change',updateQuotationNumber);
+document.querySelector('#quotationForm input[name=client]').addEventListener('input',updateQuotationNumber);
 attachForm('invoiceForm',x=>{
  if(x.id){
   const existing=db.invoices.find(i=>i.id===x.id);if(!existing||['Paid','Partially Paid','Void'].includes(existing.status))throw Error('Only unpaid, non-void invoices can be edited.');
@@ -2048,33 +2058,96 @@ function printReceipt(id){
  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Receipt '+escapeHTML(receiptNumber)+'</title><style>body{font-family:Arial,sans-serif;padding:40px;color:#172B45;max-width:760px;margin:auto}h1{color:#0B1F3A}table{width:100%;border-collapse:collapse;margin:28px 0}td{padding:12px;border-bottom:1px solid #dbe3ec}.notice{margin-top:28px;padding:14px;border:1px solid #d8a441;background:#fff8e8;color:#6f4b00;font-size:12px;line-height:1.5}</style></head><body><h1>'+escapeHTML(business.name)+'</h1><p>'+escapeHTML(business.email||'')+'<br>'+escapeHTML(business.phone||'')+'</p><h2>PAYMENT RECEIPT</h2><p>Receipt: '+escapeHTML(receiptNumber)+'<br>Invoice: '+escapeHTML(invoice.number)+'<br>Date recorded: '+escapeHTML(invoice.paidAt?new Date(invoice.paidAt).toLocaleString():'Not recorded')+'</p><p>Received from: '+escapeHTML(invoice.client)+'</p><table><tr><td>Invoice amount</td><td>'+escapeHTML(money(total,invoice.currency))+'</td></tr><tr><td>Payment reference</td><td>'+escapeHTML(invoice.paymentReference||'Not supplied')+'</td></tr><tr><td><strong>Total recorded</strong></td><td><strong>'+escapeHTML(money(total,invoice.currency))+'</strong></td></tr></table><p>Related invoice: '+escapeHTML(invoice.number)+'</p><div class="notice">This receipt records a payment reference entered in the FounderOS browser-local workspace. The payment has not been independently verified against bank, cash or payment-provider evidence. This document is not proof of cleared funds.</div></body></html>');
  w.document.close();w.print();
 }
-function printInvoice(id){
- const x=db.invoices.find(i=>i.id===id);
- if(!x)return;
- const b=getBusiness(x.businessId);
- const vat=Number(x.taxAmount??(x.vat==='yes'&&b?.vatRegistered==='yes'?Number(x.amount)*Number(b.vatRate)/100:0));
- const total=Number(x.totalAmount??(Number(x.amount)+vat));
- const w=window.open('','_blank');
- if(!w){notify('Allow popups to print.');return;}
- w.document.write(`
- <html><head><title>Invoice ${escapeHTML(x.number)}</title>
- <style>body{font-family:Arial;padding:40px;color:#172B45}h1{color:#0B1F3A}table{width:100%;border-collapse:collapse;margin-top:35px}td{padding:15px;border-bottom:1px solid #ddd}</style>
- </head><body>
- <h1>${escapeHTML(b.name)}</h1>
- <p>${escapeHTML(b.email)}<br>${escapeHTML(b.phone)}<br>${escapeHTML(b.registration)}</p>
- <h2 style="margin-top:35px">INVOICE</h2>
- <p>${escapeHTML(x.number)} | Issued: ${escapeHTML(x.date)} | Due: ${escapeHTML(x.dueDate||'Not set')}</p>
- <p>Bill to: ${escapeHTML(x.client)}</p>
- <table>
- <tr><td>Description</td><td>Amount</td></tr>
- <tr><td>${escapeHTML(x.description||'Services / Products')}</td><td>${money(x.amount,x.currency)}</td></tr>
- <tr><td>VAT</td><td>${money(vat,x.currency)}</td></tr>
- <tr><td><strong>Total</strong></td><td><strong>${money(total,x.currency)}</strong></td></tr>
- </table>
- <p style="margin-top:35px">Status: ${escapeHTML(x.status)}</p>
- </body></html>`);
- w.document.close();w.print();
+const DOCUMENT_TEMPLATES={
+ classic:{css:'body{font-family:Arial,sans-serif;color:#26364a}h2{color:#0B1F3A;border-bottom:2px solid #2F80ED;padding-bottom:10px}',accent:'#2F80ED'},
+ modern:{css:'body{font-family:Arial,sans-serif;color:#172B45}h2{background:#0B1F3A;color:white;padding:22px;border-radius:8px;letter-spacing:2px}',accent:'#2F80ED'},
+ minimal:{css:'body{font-family:Arial,sans-serif;color:#333}h2{font-weight:400;letter-spacing:5px;border-bottom:1px solid #aaa;padding:14px 0}',accent:'#333'},
+ corporate:{css:'body{font-family:Arial,sans-serif;color:#1b365d}h2{color:#fff;background:#1b365d;padding:18px 22px}',accent:'#1b365d'},
+ bold:{css:'body{font-family:Arial,sans-serif;color:#111}h2{font-weight:900;font-size:30px;text-transform:uppercase;border-left:9px solid #F5A623;padding:12px 18px}',accent:'#F5A623'},
+ elegant:{css:'body{font-family:Georgia,serif;color:#3e342e}h2{font-family:Georgia,serif;font-weight:400;letter-spacing:3px;color:#806344;border-bottom:1px solid #c9b79c;padding:12px 0}',accent:'#806344'},
+ compact:{css:'body{font-family:Arial,sans-serif;color:#26364a;font-size:11px}h2{font-size:19px;background:#eaf2fc;padding:10px}',accent:'#2F80ED'}
+};
+function documentHtml(type,record,business){
+ const theme=DOCUMENT_TEMPLATES[record.templateId||(type==='QUOTATION'?business.quotationTemplateId:business.invoiceTemplateId)||'classic']||DOCUMENT_TEMPLATES.classic;
+ const tax=Number(record.taxAmount??(record.vat==='yes'&&business.vatRegistered==='yes'?Number(record.amount||0)*Number(business.vatRate||0)/100:0));
+ const total=Number(record.totalAmount??(Number(record.amount||0)+tax));
+ const logo=business.logoDataUrl?'<img class="logo" src="'+escapeHTML(business.logoDataUrl)+'" alt="Business logo">':'';
+ const title=type==='QUOTATION'?'QUOTATION':type==='RECEIPT'?'PAYMENT RECEIPT':'INVOICE';
+ const due=type==='QUOTATION'?'Valid until: '+escapeHTML(record.validUntil||'Not set'):'Due: '+escapeHTML(record.dueDate||'Not set');
+ return '<!doctype html><html><head><meta charset="utf-8"><title>'+title+' '+escapeHTML(record.number||'')+'</title><style>@page{size:A4;margin:18mm}*{box-sizing:border-box}body{max-width:850px;margin:0 auto;padding:30px 38px;line-height:1.55}'+theme.css+'.top{display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid #e1e6ed;padding-bottom:20px}.logo{max-width:145px;max-height:72px;object-fit:contain}.muted,.meta{color:#68778a;font-size:12px}.parties{display:flex;justify-content:space-between;gap:24px;margin:30px 0}.parties>div{flex:1}table{width:100%;border-collapse:collapse;margin-top:28px}th,td{text-align:left;padding:13px;border-bottom:1px solid #dce3eb}th{background:#f3f6fa;color:'+theme.accent+'}.totals{margin:20px 0 0 auto;width:280px}.totals td{padding:8px}.total{font-size:18px;font-weight:bold;color:'+theme.accent+'}.footer{margin-top:45px;padding-top:15px;border-top:1px solid #dce3eb;font-size:11px;color:#68778a}@media print{body{padding:0}}</style></head><body><header class="top"><div>'+logo+'<h1>'+escapeHTML(business.name)+'</h1><p class="muted">'+escapeHTML(business.email||'')+' · '+escapeHTML(business.phone||'')+'</p><p class="muted">'+escapeHTML(business.registration||'')+'</p></div><div><h2>'+title+'</h2><strong>'+escapeHTML(record.number||'')+'</strong><p class="meta">Issued: '+escapeHTML(record.date||'')+'</p><p class="meta">'+due+'</p></div></header><section class="parties"><div><strong>Prepared by</strong><p>'+escapeHTML(business.name)+'</p></div><div><strong>'+(type==='QUOTATION'?'Prepared for':'Bill to')+'</strong><p>'+escapeHTML(record.client||'')+'</p></div></section><table><thead><tr><th>Description</th><th>Amount</th></tr></thead><tbody><tr><td>'+escapeHTML(record.description||'Products / Services')+'</td><td>'+escapeHTML(money(record.amount,record.currency))+'</td></tr></tbody></table><table class="totals"><tr><td>Subtotal</td><td>'+escapeHTML(money(record.amount,record.currency))+'</td></tr><tr><td>VAT</td><td>'+escapeHTML(money(tax,record.currency))+'</td></tr><tr class="total"><td>Total</td><td>'+escapeHTML(money(total,record.currency))+'</td></tr></table><p class="meta">Status: '+escapeHTML(record.status||'Draft')+'</p><p class="footer">'+(type==='QUOTATION'?'This quotation is an offer subject to the stated validity period and agreed scope. It is not an invoice or proof of payment.':'Thank you for your business.')+'</p></body></html>';
 }
+function openPrintableDocument(type,record,business){
+ const w=window.open('','_blank');if(!w)return notify('Allow popups to print documents.');
+ w.document.write(documentHtml(type,record,business));w.document.close();w.focus();w.print();
+}
+function generateQuotationNumber(businessId,clientName){
+ const business=getBusiness(businessId);if(!business||!String(clientName||'').trim())return '';
+ const prefix=invoiceInitials(business.name,5)+'-Q-',suffix='-'+invoiceInitials(clientName,4);
+ const used=(db.quotations||[]).filter(x=>x.businessId===businessId&&String(x.number||'').startsWith(prefix)&&String(x.number||'').endsWith(suffix)).map(x=>Number(String(x.number).slice(prefix.length,-suffix.length))).filter(Number.isSafeInteger);
+ return prefix+String((used.length?Math.max(...used):0)+1).padStart(4,'0')+suffix;
+}
+function showQuotationModal(clientId=''){
+ const form=document.getElementById('quotationForm');form.reset();form.elements.id.value='';form.elements.clientId.value='';
+ const client=clientId?db.clients.find(c=>c.id===clientId):null;
+ const businessId=client?.businessId||(db.selectedBusiness!=='all'?db.selectedBusiness:db.businesses[0]?.id)||'';
+ form.elements.businessId.value=businessId;form.elements.client.value=client?.name||'';form.elements.clientId.value=client?.id||'';
+ form.elements.currency.value=client?.preferredCurrency||getBusiness(businessId)?.currency||'BWP';
+ form.elements.date.value=new Date().toISOString().slice(0,10);
+ const valid=new Date();valid.setDate(valid.getDate()+14);form.elements.validUntil.value=valid.toISOString().slice(0,10);
+ form.elements.templateId.value=getBusiness(businessId)?.quotationTemplateId||'classic';
+ form.elements.number.value=generateQuotationNumber(businessId,form.elements.client.value);
+ document.getElementById('quotationModalTitle').textContent='Create Quotation';showModal('quotationModal');
+}
+function updateQuotationNumber(){
+ const f=document.getElementById('quotationForm');if(!f||f.elements.id.value)return;
+ f.elements.number.value=generateQuotationNumber(f.elements.businessId.value,f.elements.client.value);
+}
+function editQuotation(id){
+ const q=(db.quotations||[]).find(x=>x.id===id);if(!q||q.status==='Converted')return;
+ const f=document.getElementById('quotationForm');showModal('quotationModal');
+ Object.keys(q).forEach(k=>{if(f.elements[k])f.elements[k].value=q[k]??'';});
+ document.getElementById('quotationModalTitle').textContent='Edit Quotation';
+}
+function renderQuotations(){
+ const host=document.getElementById('quotationsTable');if(!host)return;
+ host.innerHTML=filtered(db.quotations||[]).map(q=>{
+  const total=Number(q.amount||0)+Number(q.taxAmount||0);
+  const actions='<button class="btn secondary small" onclick="printQuotation(\''+q.id+'\')">Print</button> '+(q.status==='Converted'?'':'<button class="btn secondary small" onclick="editQuotation(\''+q.id+'\')">Edit</button> <button class="btn secondary small" onclick="setQuotationStatus(\''+q.id+'\',\'Sent\')">Mark sent</button> <button class="btn secondary small" onclick="setQuotationStatus(\''+q.id+'\',\'Accepted\')">Accept</button> <button class="btn small" onclick="convertQuotationToInvoice(\''+q.id+'\')">Convert to invoice</button>');
+  return '<tr><td>'+escapeHTML(businessName(q.businessId))+'</td><td>'+escapeHTML(q.number)+'</td><td>'+escapeHTML(q.client)+'</td><td>'+escapeHTML(money(total,q.currency))+'</td><td>'+escapeHTML(q.date)+'</td><td>'+escapeHTML(q.validUntil)+'</td><td>'+statusHTML(q.status)+'</td><td><div class="doc-actions">'+actions+'</div></td></tr>';
+ }).join('')||emptyRow(8);
+}
+function printQuotation(id){const q=(db.quotations||[]).find(x=>x.id===id);if(!q)return;const b=getBusiness(q.businessId);if(b)openPrintableDocument('QUOTATION',q,b);}
+function setQuotationStatus(id,status){
+ const q=(db.quotations||[]).find(x=>x.id===id);if(!q||q.status==='Converted')return;
+ if(!['Draft','Sent','Accepted','Declined','Expired'].includes(status))return;
+ q.status=status;save();notify('Quotation status updated.');
+}
+function convertQuotationToInvoice(id){
+ const q=(db.quotations||[]).find(x=>x.id===id);if(!q||q.status==='Converted')return;
+ if(q.status!=='Accepted'&&!confirm('This quotation is not marked Accepted. Convert it to an invoice anyway?'))return;
+ const b=getBusiness(q.businessId);if(!b)return;
+ const number=generateInvoiceNumber(q.businessId,q.client);
+ if(!number||db.invoices.some(x=>x.businessId===q.businessId&&x.number===number))return notify('Could not safely generate a unique invoice number.');
+ const client=db.clients.find(x=>x.id===q.clientId);
+ const due=new Date();due.setDate(due.getDate()+Number(client?.paymentTermsDays??30));
+ const invoice={id:uid(),businessId:q.businessId,clientId:q.clientId||'',number,client:q.client,amount:q.amount,currency:q.currency,date:new Date().toISOString().slice(0,10),dueDate:due.toISOString().slice(0,10),vat:q.vat||'no',description:q.description,status:'Pending',templateId:b.invoiceTemplateId||'classic',sourceQuotationId:q.id};
+ db.invoices.push(invoice);q.status='Converted';q.convertedInvoiceId=invoice.id;q.convertedAt=new Date().toISOString();
+ save();notify('Quotation converted to invoice '+number+'.');printInvoice(invoice.id);
+}
+function printInvoice(id){
+ const x=db.invoices.find(i=>i.id===id);if(!x)return;
+ const b=getBusiness(x.businessId);if(!b)return;
+ openPrintableDocument('INVOICE',x,b);
+}
+async function prepareBusinessLogo(file){
+ if(!file)return '';if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('Choose a PNG, JPG or WebP logo.');
+ if(file.size>5*1024*1024)throw new Error('Logo must be 5 MiB or smaller.');
+ const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read logo.'));reader.readAsDataURL(file);});
+ const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Logo image is invalid.'));img.src=data;});
+ const scale=Math.min(1,900/Math.max(image.width,image.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+ return canvas.toDataURL('image/jpeg',.78);
+}
+
 function saveGlobalSettings(){
  const name=document.getElementById('founderName').value,currency=document.getElementById('defaultCurrency').value;
  const rateText=document.getElementById('exchangeRate').value.trim(),rate=rateText===''?0:Number(rateText);
