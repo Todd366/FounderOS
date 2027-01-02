@@ -129,7 +129,11 @@ const invoiceEditSchema = z.object({
   message: "Due date cannot be before the issue date",
 });
 function invoiceInitials(value: string, max: number) {
-  return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").split(/[^A-Za-z0-9]+/).filter(Boolean).map(part => part[0]).join("").toUpperCase().slice(0, max) || "X";
+  const words = String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (words[0] && /^[A-Z0-9]{2,}$/.test(words[0])) return words[0].slice(0, max);
+  const suffixes = new Set(["PTY","PROPRIETARY","LIMITED","LTD","INC","INCORPORATED","LLC","PLC","CORPORATION","CORP","COMPANY","CO"]);
+  const core = words.filter(word => !suffixes.has(word.toUpperCase()));
+  return (core.length ? core : words).map(part => part[0]).join("").toUpperCase().slice(0, max) || "X";
 }
 const invoiceVoidSchema = z.object({ reason: z.string().trim().min(5).max(500) });
 const paymentSchema = z.object({
@@ -678,9 +682,12 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
       if (!clientRecord.rowCount) return null;
       clientName = clientRecord.rows[0].name;
     }
-    const prefix = invoiceInitials(business.rows[0].name, 5) + "-" + invoiceInitials(clientName, 4) + "-";
-    const sequence = await client.query("SELECT COALESCE(MAX(right(invoice_number,4)::integer),0)+1 AS next_number FROM invoices WHERE business_id=$1 AND invoice_number LIKE $2 || '%' AND right(invoice_number,4) ~ '^[0-9]{4}'", [businessId.data, prefix]);
-    const invoiceNumber = prefix + String(Number(sequence.rows[0].next_number)).padStart(4, "0");
+    const companyInitials = invoiceInitials(business.rows[0].name, 5);
+    const clientInitials = invoiceInitials(clientName, 4);
+    const prefix = companyInitials + "-";
+    const suffix = "-" + clientInitials;
+    const sequence = await client.query("SELECT COALESCE(MAX(substring(invoice_number FROM length($2)+1 FOR 4)::integer),0)+1 AS next_number FROM invoices WHERE business_id=$1 AND invoice_number LIKE $2 || '____' || $3 AND substring(invoice_number FROM length($2)+1 FOR 4) ~ '^[0-9]{4}'", [businessId.data, prefix, suffix]);
+    const invoiceNumber = prefix + String(Number(sequence.rows[0].next_number)).padStart(4, "0") + suffix;
     const result = await client.query(
       `INSERT INTO invoices (business_id,client_id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_by,client_name,description,vat_applicable)
        VALUES ($1,$2,$3,$4,$5,$6,$13,$7,$8,$9,$10,$11,$12)
