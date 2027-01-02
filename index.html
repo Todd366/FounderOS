@@ -285,6 +285,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 
     <div class="nav-label">Business Operations</div>
     <button data-page="clients" aria-label="Clients" title="Clients"><span class="nav-icon">♙</span><span>Clients</span></button>
+    <button data-page="catalog" aria-label="Products and Services" title="Products and Services"><span class="nav-icon">▣</span><span>Products & Services</span></button>
     <button data-page="projects" aria-label="Projects" title="Projects"><span class="nav-icon">▣</span><span>Projects</span></button>
     <button data-page="invoices" aria-label="Invoices" title="Invoices"><span class="nav-icon">▤</span><span>Invoices</span></button>
     <button data-page="expenses" aria-label="Financial Transactions" title="Financial Transactions"><span class="nav-icon">↘</span><span>Financial Transactions</span></button>
@@ -489,6 +490,23 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
     <thead><tr><th>Business</th><th>Client</th><th>Contact</th><th>Project</th><th>Action</th></tr></thead>
     <tbody id="clientsTable"></tbody>
   </table></div></div>
+  <section class="card hidden" id="clientProfilePanel" style="margin-top:18px" aria-live="polite">
+    <div class="card-head"><div><h3 id="clientProfileName">Client profile</h3><p class="subtitle" id="clientProfileMeta"></p></div><button class="btn secondary small" onclick="closeClientProfile()">Back to clients</button></div>
+    <div class="grid metrics" id="clientProfileMetrics"></div>
+    <div class="grid two" style="margin-top:18px">
+      <div class="card"><div class="card-head"><h3>Pending invoices</h3></div><div id="clientPendingInvoices"></div></div>
+      <div class="card"><div class="card-head"><h3>Overdue invoices</h3></div><div id="clientOverdueInvoices"></div></div>
+      <div class="card"><div class="card-head"><h3>Paid invoices</h3></div><div id="clientPaidInvoices"></div></div>
+      <div class="card"><div class="card-head"><h3>Partially paid</h3></div><div id="clientPartialInvoices"></div></div>
+      <div class="card"><div class="card-head"><h3>Projects</h3></div><div id="clientProjects"></div></div>
+      <div class="card"><div class="card-head"><h3>Client details & notes</h3></div><div id="clientDetails"></div></div>
+    </div>
+  </section>
+</section>
+
+<section class="page" id="catalog">
+  <div class="heading"><div><h1>Products & Services</h1><p class="subtitle">Business-specific catalogue, pricing, availability and editable discounts.</p></div><button class="btn" onclick="showModal('catalogItemModal')">+ Add Item</button></div>
+  <div class="card"><div class="doc-toolbar"><select id="catalogTypeFilter" aria-label="Filter catalogue type"><option value="all">All items</option><option value="product">Products</option><option value="service">Services</option></select><input id="catalogSearch" type="search" placeholder="Search products and services" aria-label="Search catalogue"></div><div class="table-wrap"><table><thead><tr><th>Business</th><th>Type</th><th>Item</th><th>SKU</th><th>Price</th><th>Availability</th><th>Discounts</th><th>Actions</th></tr></thead><tbody id="catalogTable"></tbody></table></div></div>
 </section>
 
 <!-- PROJECTS -->
@@ -824,6 +842,8 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 </form>
 </div>
 </div>
+
+<div class="modal" id="catalogItemModal"><div class="modal-box" tabindex="-1"><div class="modal-head"><h3 id="catalogItemModalTitle">Add Product or Service</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div><form id="catalogItemForm"><input type="hidden" name="id"><div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div><div class="form-grid"><div class="field"><label>Type</label><select name="itemType"><option value="product">Product</option><option value="service">Service</option></select></div><div class="field"><label>Name</label><input name="name" required maxlength="180"></div><div class="field"><label>SKU / Code (optional)</label><input name="sku" maxlength="80"></div><div class="field"><label>Unit label</label><input name="unitLabel" value="unit" maxlength="40"></div><div class="field"><label>Price</label><input name="unitPrice" type="number" min="0" step=".01" required></div><div class="field"><label>Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div><div class="field full"><label>Description</label><textarea name="description" rows="3" maxlength="1000"></textarea></div><div class="field"><label>Availability</label><select name="isAvailable"><option value="true">Available</option><option value="false">Unavailable</option></select></div><div class="field"><label>Stock quantity (products only)</label><input name="stockQuantity" type="number" min="0" step=".001"></div></div><div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save item</button></div></form></div></div>
 
 <!-- PROJECT -->
 <div class="modal" id="projectModal">
