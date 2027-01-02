@@ -248,8 +248,26 @@
   window.editClient=function(id){
     const item=db.clients.find(x=>x.id===id);if(!item)return;
     window.showModal("clientModal");
-    const form=$("#clientForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.contact.value=item.contact||"";form.elements.project.value=item.project||"";
+    const form=$("#clientForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.contact.value=item.contact||"";form.elements.email.value=item.email||"";form.elements.phone.value=item.phone||"";form.elements.companyName.value=item.companyName||"";form.elements.project.value=item.project||"";form.elements.preferredCurrency.value=item.preferredCurrency||"";form.elements.paymentTermsDays.value=item.paymentTermsDays??30;form.elements.taxIdentifier.value=item.taxIdentifier||"";form.elements.status.value=item.status||"active";form.elements.billingAddress.value=item.billingAddress||"";form.elements.physicalAddress.value=item.physicalAddress||"";form.elements.notes.value=item.notes||"";
     $("#clientModalTitle").textContent="Edit Client";
+  };
+  window.openClientProfile=async function(id){
+    const localOpen=window.__founderosLocalOpenClientProfile;
+    const client=db.clients.find(x=>x.id===id);if(!client)return;
+    try{
+      const data=await api("/api/businesses/"+encodeURIComponent(client.businessId)+"/clients/"+encodeURIComponent(id)+"/profile");
+      Object.assign(client,{clientNumber:data.client.client_number||"",companyName:data.client.company_name||"",billingAddress:data.client.billing_address||"",physicalAddress:data.client.physical_address||"",taxIdentifier:data.client.tax_identifier||"",preferredCurrency:data.client.preferred_currency||"",paymentTermsDays:num(data.client.payment_terms_days,30),notes:data.client.notes||"",status:data.client.status||"active"});
+      const existing=db.invoices.filter(x=>x.businessId===client.businessId&&x.clientId===id);
+      const mapped=(data.invoices||[]).map(x=>({id:x.id,businessId:client.businessId,clientId:id,number:x.invoice_number,client:client.name,amount:num(x.subtotal),taxAmount:num(x.tax_amount),totalAmount:num(x.total_amount),paidAmount:num(x.paid_amount),remainingAmount:num(x.remaining_amount),currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),dueDate:String(x.due_on||"").slice(0,10),status:x.computed_status==="paid"?"Paid":x.computed_status==="overdue"?"Overdue":x.computed_status==="partially_paid"?"Partially Paid":x.computed_status==="void"?"Void":"Pending",payments:x.payments||[]}));
+      db.invoices=db.invoices.filter(x=>!(x.businessId===client.businessId&&x.clientId===id)).concat(mapped);
+      client.clientDocuments=data.documents||[];client.clientActivity=data.activity||[];
+      if(localOpen)localOpen(id);
+    }catch(error){notify("Client profile could not be refreshed from the server: "+error.message);if(localOpen)localOpen(id);}
+  };
+  window.addServerCatalogDiscount=async function(itemId,discount){
+    const item=db.catalogItems.find(x=>x.id===itemId);if(!item)return;
+    await api("/api/businesses/"+encodeURIComponent(item.businessId)+"/catalog/"+encodeURIComponent(itemId)+"/discounts",{method:"POST",body:discount});
+    await loadWorkspace();
   };
   window.editProject=function(id){
     const item=db.projects.find(x=>x.id===id);if(!item)return;
