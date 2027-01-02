@@ -730,8 +730,6 @@ app.patch("/api/businesses/:businessId/invoices/:invoiceId", requireAuth, asyncR
   if (updated.kind === "not_allowed" || updated.kind === "not_found") return res.status(404).json({ error: "Business or invoice not found" });
   if (updated.kind === "not_editable") return res.status(409).json({ error: "Only issued or overdue invoices can be edited. Paid and void invoices require a separate correction workflow." });
   if (updated.kind === "has_payments") return res.status(409).json({ error: "An invoice with recorded payments cannot be edited. Use a reviewed credit-note or adjustment workflow." });
-  if (updated.kind === "invalid_client") return res.status(404).json({ error: "Client not found in this business" });
-  if (updated.kind === "duplicate") return res.status(409).json({ error: "Invoice number already exists for this business" });
   return res.json({ invoice: updated.record });
 }));
 
