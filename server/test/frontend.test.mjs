@@ -212,6 +212,13 @@ test("invoice numbers include business and client initials with a sequential suf
   assert.ok(adapter.includes("invoice_number"));
 });
 
+test("invoice due dates are entered, displayed and validated in both workspaces", () => {
+  assert.ok(html.includes('name="dueDate"'));
+  assert.ok(html.includes("Due date cannot be before the issue date."));
+  assert.ok(adapter.includes("dueOn:x.dueDate||undefined"));
+  assert.ok(adapter.includes("dueDate:String(x.due_on||\"\").slice(0,10)"));
+});
+
 test("unpaid invoice editing requires a reason and preserves previous values", () => {
   assert.ok(html.includes("function editInvoice(id)"));
   assert.ok(html.includes("existing.editHistory.push"));
