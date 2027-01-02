@@ -90,7 +90,7 @@ Only business members can read that business. Resource identifiers are always pa
 - GET /api/businesses/{businessId}/invoices — includes individual payment records for receipt generation. The UI can print a receipt for each payment and attach a supporting PDF receipt through Business Documentation.
 - POST /api/businesses/{businessId}/invoices
   - Body: { "clientId": "<uuid>", "currency": "BWP", "subtotal": "100.00", "taxAmount": "14.00", "issuedOn": "2026-12-27", "dueOn": "2027-01-27" }
-  - The server generates the invoice number from business initials, a sequential four-digit number and client initials. The business row is locked while assigning the sequence to prevent concurrent duplicate numbers. A registered client or clientName is required.
+  - The server generates the invoice number as business initials, a sequential number padded to at least four digits, and client initials (for example, BSTM-0001-AM). The business row is locked while assigning the sequence to prevent concurrent duplicate numbers. A registered client or clientName is required.
   - Amounts are decimal strings, not JavaScript floating-point values. Due date cannot precede issue date.
 - PATCH /api/businesses/{businessId}/invoices/{invoiceId}
   - Update amount, tax, currency, dates and description with a required 5-500 character reason. The action records before/after values and the reason in the append-only audit trail.
