@@ -694,7 +694,6 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
     return { kind: "created" as const, record };
   });
   if (!created) return res.status(404).json({ error: "Business or client not found" });
-  if (created.kind === "duplicate") return res.status(409).json({ error: "Invoice number already exists for this business" });
   return res.status(201).json({ invoice: created.record });
 }));
 
