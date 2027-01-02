@@ -2,10 +2,9 @@
 
 ## Trust boundaries
 
-- Browser-local UI: the current `index.html` operates without login and stores records in localStorage and document blobs in IndexedDB. This is device/browser-scoped convenience storage, not an identity or authorization boundary; it is not encrypted by FounderOS, is accessible to same-origin JavaScript, and can be lost when browser data is cleared. Do not use it for confidential records or treat it as an off-device backup.
-- API adapter: `founderos-api.js` retains short-lived bearer-token handling in sessionStorage, but the current main page does not load this adapter. Its security properties apply only when the authenticated API workflow is explicitly connected.
-- API: validates input, authenticates users, checks business membership, and owns authorization decisions when called directly or through an authenticated client.
-- API: validates input, authenticates users, checks business membership, and owns authorization decisions.
+- Browser-local UI: the default `index.html` mode stores records in localStorage and document blobs in IndexedDB. This is device/browser-scoped convenience storage, not an identity or authorization boundary; it is not encrypted by FounderOS, is accessible to same-origin JavaScript, and can be lost when browser data is cleared. Do not use it for confidential records or treat it as an off-device backup.
+- Authenticated server UI: selecting **Connect server workspace** dynamically loads `founderos-api.js`. It uses short-lived bearer-token handling in sessionStorage and sends authenticated requests to the deployment-configured API origin. Browser-local and server records are separate; no automatic migration or merge occurs.
+- API: validates input, authenticates users, checks business membership, and owns authorization decisions when called through the authenticated client.
 - PostgreSQL: durable system of record. Business-owned data carries a business identifier and is accessed only through authorized membership.
 - Document volume: private Docker-managed persistent storage outside the public web root; downloads are streamed only after business-membership authorization.
 - Mail providers: external sources. Treat message bodies, attachments, sender labels and URLs as untrusted input.
