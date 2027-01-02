@@ -40,7 +40,7 @@ test("registration explains its password rule without imposing it on sign-in", (
 
 test("all navigation destinations resolve to an existing workspace page", () => {
   const pages = [...html.matchAll(/data-page="([^"]+)"/g)].map(match => match[1]);
-  assert.equal(new Set(pages).size, 16);
+  assert.equal(new Set(pages).size, 17);
   for (const page of new Set(pages)) assert.ok(html.includes('id="' + page + '"'), "missing page: " + page);
 });
 
@@ -50,7 +50,7 @@ test("workspace supports visible keyboard focus and reduced-motion preferences",
 });
 
 test("mobile navigation keeps visible icons and accessible names at narrow widths", () => {
-  assert.equal([...html.matchAll(/data-page="[^"]+"[^>]*aria-label=/g)].length, 16);
+  assert.equal([...html.matchAll(/data-page="[^"]+"[^>]*aria-label=/g)].length, 17);
   assert.ok(html.includes("nav button span:not(.nav-icon)"));
   assert.ok(html.includes("nav button .nav-icon{display:inline-block}"));
   assert.ok(html.includes("flex-wrap:wrap"));
@@ -178,7 +178,7 @@ test("form controls receive programmatic label associations", () => {
 });
 
 test("modal close and task completion controls expose accessible names", () => {
-  assert.equal([...html.matchAll(/<button class="close"[^>]*aria-label="Close dialog"/g)].length, 8);
+  assert.equal([...html.matchAll(/<button class="close"[^>]*aria-label="Close dialog"/g)].length, 9);
   assert.ok(html.includes('aria-label="Mark ${escapeHTML(x.title)} complete"'));
 });
 
