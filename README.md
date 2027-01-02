@@ -26,7 +26,7 @@ The current main HTML interface opens without an account login and stores busine
 - Persistent personal and business tasks, calendar events and founder preferences.
 - Team & Access workspace for membership visibility, role management, reasoned member removal, one-time invitation creation, manual secure token delivery, revocation and email-bound acceptance.
 - Private document upload, historical versioning, SHA-256 checksums, membership-authorized downloads, archive retention and ClamAV fail-closed scanning in Docker Compose.
-- Financial transaction review, exact-decimal invoice settlement, controlled voiding of unpaid invoices, verified income evidence and one-time payment-evidence allocation.
+- Financial transaction review, server-generated company/client-initial invoice numbers, audited edits to unpaid invoices, exact-decimal settlement, payment-level receipt records, controlled voiding, verified income evidence and one-time payment-evidence allocation.
 - Authenticated account password changes with current-password verification and account-wide session revocation.
 - Fourteen ordered PostgreSQL migrations, restricted runtime database privileges, column-scoped session revocation and append-only audit controls.
 - Owner/admin Audit Trail workspace showing the latest 100 append-only server-side events with actor, entity, timestamp and metadata, including member-role, membership-removal and invoice-void events.
@@ -115,7 +115,8 @@ The API and database ports are bound to localhost in the development compose con
 | PATCH | `/api/businesses/:businessId/projects/:projectId` | Update a project (owner/admin/operator) |
 | DELETE | `/api/businesses/:businessId/projects/:projectId` | Delete a project with audit history |
 | GET | `/api/businesses/:businessId/invoices` | List business invoices |
-| POST | `/api/businesses/:businessId/invoices` | Issue an invoice (owner/admin/finance) |
+| POST | `/api/businesses/:businessId/invoices` | Issue an invoice with a server-generated business/client initials number (owner/admin/finance) |
+| PATCH | `/api/businesses/:businessId/invoices/:invoiceId` | Edit an unpaid invoice with a required reason and append-only audit event |
 | POST | `/api/businesses/:businessId/invoices/:invoiceId/payments` | Record a matching-currency payment; prevent overpayment |
 | POST | `/api/businesses/:businessId/invoices/:invoiceId/void` | Void an unpaid issued/overdue invoice with a reason and audit event |
 | GET | `/api/businesses/:businessId/transactions` | List transactions for a member business |
