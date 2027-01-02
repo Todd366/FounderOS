@@ -1200,7 +1200,7 @@ function renderCatalog(){
  document.getElementById('catalogTable').innerHTML=rows.map(x=>{
   const discounts=(x.discounts||[]).filter(d=>d.isActive!==false);
   const price=money(x.unitPrice,x.currency||'BWP')+' / '+escapeHTML(x.unitLabel||'unit');
-  return '<tr><td>'+escapeHTML(businessName(x.businessId))+'</td><td>'+escapeHTML(x.itemType)+'</td><td><strong>'+escapeHTML(x.name)+'</strong><div class="doc-meta">'+escapeHTML(x.description||'')+'</div></td><td>'+escapeHTML(x.sku||'—')+'</td><td>'+price+'</td><td>'+(x.isAvailable===false?'Unavailable':'Available')+(x.trackStock?'<div class="doc-meta">Stock: '+escapeHTML(String(x.stockQuantity??0))+'</div>':'')+'</td><td>'+(discounts.length?discounts.map(d=>escapeHTML(d.name)+' ('+escapeHTML(d.discountType==='percentage'?d.discountValue+'%':money(d.discountValue,d.currency))+')').join('<br>'):'—')+'</td><td><button class="btn secondary small" onclick="editCatalogItem(\''+x.id+'\')">Edit</button> <button class="btn secondary small" onclick="addCatalogDiscount(\''+x.id+'\')">Add discount</button> <button class="btn secondary small" onclick="toggleCatalogAvailability(\''+x.id+'\')">'+(x.isAvailable===false?'Enable':'Disable')+'</button></td></tr>';
+  return '<tr><td>'+escapeHTML(businessName(x.businessId))+'</td><td>'+escapeHTML(x.itemType)+'</td><td><strong>'+escapeHTML(x.name)+'</strong><div class="doc-meta">'+escapeHTML(x.description||'')+'</div></td><td>'+escapeHTML(x.sku||'—')+'</td><td>'+price+'</td><td>'+(x.isAvailable===false?'Unavailable':'Available')+(x.trackStock?'<div class="doc-meta">Stock: '+escapeHTML(String(x.stockQuantity??0))+'</div>':'')+'</td><td>'+(discounts.length?discounts.map(d=>escapeHTML(d.name)+' ('+escapeHTML(d.discountType==='percentage'?d.discountValue+'%':money(d.discountValue,d.currency))+') <button class="btn secondary small" onclick="editCatalogDiscount(\''+x.id+'\',\''+d.id+'\')">Edit</button>').join('<br>'):'—')+'</td><td><button class="btn secondary small" onclick="editCatalogItem(\''+x.id+'\')">Edit</button> <button class="btn secondary small" onclick="addCatalogDiscount(\''+x.id+'\')">Add discount</button> <button class="btn secondary small" onclick="toggleCatalogAvailability(\''+x.id+'\')">'+(x.isAvailable===false?'Enable':'Disable')+'</button></td></tr>';
  }).join('')||emptyRow(8);
 }
 function editCatalogItem(id){
@@ -1216,8 +1216,18 @@ function addCatalogDiscount(id){
  const value=prompt(kind==='percentage'?'Percentage (0–100):':'Fixed discount amount:','10');if(value===null||!Number.isFinite(Number(value))||Number(value)<=0||(kind==='percentage'&&Number(value)>100))return notify('Enter a valid discount.');
  const start=prompt('Start date (YYYY-MM-DD), optional:','');if(start===null)return;
  const end=prompt('End date (YYYY-MM-DD), optional:','');if(end===null)return;
- x.discounts=x.discounts||[];x.discounts.push({id:uid(),name:name.trim(),discountType:kind,discountValue:Number(value),currency:kind==='fixed'?x.currency:null,startsOn:start||null,endsOn:end||null,isActive:true});
- save();notify('Discount added.');
+ const discount={name:name.trim(),discountType:kind,discountValue:String(value),currency:kind==='fixed'?x.currency:undefined,startsOn:start||undefined,endsOn:end||undefined,isActive:true};
+ if(window.addServerCatalogDiscount){window.addServerCatalogDiscount(id,discount).then(()=>notify('Discount added.')).catch(e=>notify(e.message));return;}
+ x.discounts=x.discounts||[];x.discounts.push({id:uid(),...discount,discountValue:Number(value),currency:kind==='fixed'?x.currency:null});save();notify('Discount added.');
+}
+function editCatalogDiscount(itemId,discountId){
+ const item=(db.catalogItems||[]).find(x=>x.id===itemId),discount=item?.discounts?.find(x=>x.id===discountId);if(!discount)return;
+ const name=prompt('Discount name:',discount.name);if(name===null||!name.trim())return;
+ const value=prompt('Discount value:',String(discount.discountValue));if(value===null||!Number.isFinite(Number(value))||Number(value)<=0||(discount.discountType==='percentage'&&Number(value)>100))return notify('Enter a valid discount value.');
+ const active=confirm('Keep this discount active? Choose Cancel to deactivate it.');
+ const body={name:name.trim(),discountValue:String(value),isActive:active};
+ if(window.updateServerCatalogDiscount){window.updateServerCatalogDiscount(itemId,discountId,body).then(()=>notify('Discount updated.')).catch(e=>notify(e.message));return;}
+ Object.assign(discount,{name:name.trim(),discountValue:Number(value),isActive:active});save();notify('Discount updated.');
 }
 function toggleCatalogAvailability(id){const x=(db.catalogItems||[]).find(v=>v.id===id);if(!x)return;x.isAvailable=x.isAvailable===false;save();notify('Catalogue availability updated.');}
 
