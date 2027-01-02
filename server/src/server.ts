@@ -721,8 +721,6 @@ app.patch("/api/businesses/:businessId/invoices/:invoiceId", requireAuth, asyncR
     if (!current.rowCount) return { kind: "not_found" as const };
     const before = current.rows[0];
     if (!["issued", "overdue"].includes(before.status)) return { kind: "not_editable" as const };
-    const payments = await client.query("SELECT 1 FROM invoice_payments WHERE invoice_id=$1 AND business_id=$2 LIMIT 1", [invoiceId.data, businessId.data]);
-    if (payments.rowCount) return { kind: "has_payments" as const };
     const nextIssuedOn = parsed.data.issuedOn ?? before.issued_on;
     const nextDueOn = parsed.data.dueOn ?? before.due_on;
     if (nextDueOn && nextDueOn < nextIssuedOn) return { kind: "invalid_dates" as const };
