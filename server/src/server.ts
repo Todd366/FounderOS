@@ -122,7 +122,7 @@ const invoiceEditSchema = invoiceSchema.omit({ status: true }).partial().extend(
   message: "Due date cannot be before the issue date",
 });
 function invoiceInitials(value: string, max: number) {
-  return String(value || "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").split(/[^A-Za-z0-9]+/).filter(Boolean).map(part => part[0]).join("").toUpperCase().slice(0, max) || "X";
+  return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").split(/[^A-Za-z0-9]+/).filter(Boolean).map(part => part[0]).join("").toUpperCase().slice(0, max) || "X";
 }
 const invoiceVoidSchema = z.object({ reason: z.string().trim().min(5).max(500) });
 const paymentSchema = z.object({
