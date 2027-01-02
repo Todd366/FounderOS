@@ -1643,6 +1643,10 @@ function showModal(id,workspace){
  renderBusinessOptions();
  const form=document.querySelector('#'+id+' form');
  if(form)form.reset();
+ if(id==='documentModal'){
+  document.querySelector('#documentModal h3').textContent='Register Business Document';
+  const documentFile=document.querySelector('#documentForm input[name=file]');if(documentFile){documentFile.accept='.pdf,.png,.jpg,.jpeg,.webp,.txt,.csv';documentFile.required=true;}
+ }
  if(id==='businessModal')document.getElementById('businessModalTitle').textContent='Register New Business';
  if(id==='eventModal'){document.getElementById('eventModalTitle').textContent='Schedule Time Block';document.getElementById('eventForm').elements.businessId.disabled=false;}
  if(id==='taskModal'){document.getElementById('taskModalTitle').textContent='Add Task';toggleTaskBusiness();}
