@@ -1713,7 +1713,7 @@ function editInvoice(id){
  document.getElementById('invoiceModalTitle').textContent='Edit Invoice';
 }
 function invoiceInitials(value,max=4){
- return String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').split(/[^A-Za-z0-9]+/).filter(Boolean).map(part=>part[0]).join('').toUpperCase().slice(0,max)||'X';
+ return String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').split(/[^A-Za-z0-9]+/).filter(Boolean).map(part=>part[0]).join('').toUpperCase().slice(0,max)||'X';
 }
 function generateInvoiceNumber(businessId,clientName){
  const business=getBusiness(businessId);if(!business||!String(clientName||'').trim())return '';
