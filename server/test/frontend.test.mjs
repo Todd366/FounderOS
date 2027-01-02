@@ -290,3 +290,32 @@ test("invoice creation opens reliably and can start from a client profile", () =
   assert.ok(html.includes('form.elements.clientId.value=client.id'));
   assert.ok(html.includes("x.clientId=x.clientId||db.clients.find"));
 });
+
+
+test("billing supports quotations with status tracking and invoice conversion", () => {
+  assert.ok(html.includes('id="quotationForm"'));
+  assert.ok(html.includes('id="quotationsTable"'));
+  assert.ok(html.includes("function showQuotationModal"));
+  assert.ok(html.includes("function renderQuotations"));
+  assert.ok(html.includes("function convertQuotationToInvoice"));
+  assert.ok(html.includes("sourceQuotationId:q.id"));
+  assert.ok(html.includes("validUntil<x.date"));
+});
+
+test("invoice, quotation and receipt documents share seven selectable layouts", () => {
+  for (const template of ["classic","modern","minimal","corporate","bold","elegant","compact"]) {
+    assert.ok(html.includes('value="' + template + '"'), "missing document template " + template);
+  }
+  assert.ok(html.includes("function documentHtml"));
+  assert.ok(html.includes("function printQuotation"));
+  assert.ok(html.includes("function printInvoice"));
+});
+
+test("business document branding supports logo and retained PDF template uploads", () => {
+  assert.ok(html.includes('id="businessLogoFile"'));
+  assert.ok(html.includes('id="businessPdfTemplateFile"'));
+  assert.ok(html.includes("function prepareBusinessLogo"));
+  assert.ok(html.includes("function openBusinessPdfTemplate"));
+  assert.ok(html.includes("logoDataUrl"));
+  assert.ok(html.includes("customTemplateKey"));
+});
