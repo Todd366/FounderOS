@@ -95,7 +95,7 @@ const projectSchema = z.object({
   clientLabel: z.string().trim().max(180).optional(),
 });
 const invoiceSchema = z.object({
-  invoiceNumber: z.string().trim().min(1).max(80),
+  invoiceNumber: z.string().trim().min(1).max(80).optional(),
   clientId: z.string().uuid().optional(),
   currency: z.enum(["BWP", "USD"]),
   subtotal: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Subtotal must be greater than zero"),
@@ -109,6 +109,9 @@ const invoiceSchema = z.object({
 }).refine(data => !data.dueOn || data.dueOn >= data.issuedOn, {
   path: ["dueOn"],
   message: "Due date cannot be before the issue date",
+}).refine(data => Boolean(data.clientId || data.clientName?.trim()), {
+  path: ["clientName"],
+  message: "A client name or registered client is required to generate the invoice number",
 });
 const invoiceEditSchema = invoiceSchema.omit({ status: true }).partial().extend({
   reason: z.string().trim().min(5).max(500),
@@ -118,6 +121,9 @@ const invoiceEditSchema = invoiceSchema.omit({ status: true }).partial().extend(
   path: ["dueOn"],
   message: "Due date cannot be before the issue date",
 });
+function invoiceInitials(value: string, max: number) {
+  return String(value || "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").split(/[^A-Za-z0-9]+/).filter(Boolean).map(part => part[0]).join("").toUpperCase().slice(0, max) || "X";
+}
 const invoiceVoidSchema = z.object({ reason: z.string().trim().min(5).max(500) });
 const paymentSchema = z.object({
   amount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Payment must be greater than zero"),
@@ -657,17 +663,22 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
   const created = await withTransaction(async client => {
     const role = await membershipRole(client, req.userId!, businessId.data);
     if (!role || !["owner", "admin", "finance"].includes(role)) return null;
+    const business = await client.query("SELECT name FROM businesses WHERE id=$1 FOR UPDATE", [businessId.data]);
+    if (!business.rowCount) return null;
+    let clientName = parsed.data.clientName?.trim() || "";
     if (parsed.data.clientId) {
-      const clientExists = await client.query("SELECT 1 FROM clients WHERE id=$1 AND business_id=$2", [parsed.data.clientId, businessId.data]);
-      if (!clientExists.rowCount) return null;
+      const clientRecord = await client.query("SELECT name FROM clients WHERE id=$1 AND business_id=$2", [parsed.data.clientId, businessId.data]);
+      if (!clientRecord.rowCount) return null;
+      clientName = clientRecord.rows[0].name;
     }
-    const duplicate = await client.query("SELECT 1 FROM invoices WHERE business_id=$1 AND invoice_number=$2", [businessId.data, parsed.data.invoiceNumber]);
-    if (duplicate.rowCount) return { kind: "duplicate" as const };
+    const prefix = invoiceInitials(business.rows[0].name, 5) + "-" + invoiceInitials(clientName, 4) + "-";
+    const sequence = await client.query("SELECT COUNT(*)::integer AS count FROM invoices WHERE business_id=$1 AND invoice_number LIKE $2", [businessId.data, prefix + "%"]);
+    const invoiceNumber = prefix + String(Number(sequence.rows[0].count) + 1).padStart(4, "0");
     const result = await client.query(
       `INSERT INTO invoices (business_id,client_id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_by,client_name,description,vat_applicable)
        VALUES ($1,$2,$3,$4,$5,$6,$13,$7,$8,$9,$10,$11,$12)
        RETURNING id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,client_name,description,vat_applicable,created_at`,
-      [businessId.data, parsed.data.clientId ?? null, parsed.data.invoiceNumber, parsed.data.currency, parsed.data.subtotal, parsed.data.taxAmount, parsed.data.issuedOn, parsed.data.dueOn ?? null, req.userId, parsed.data.clientName ?? null, parsed.data.description ?? null, parsed.data.vatApplicable, parsed.data.status],
+      [businessId.data, parsed.data.clientId ?? null, invoiceNumber, parsed.data.currency, parsed.data.subtotal, parsed.data.taxAmount, parsed.data.issuedOn, parsed.data.dueOn ?? null, req.userId, clientName || null, parsed.data.description ?? null, parsed.data.vatApplicable, parsed.data.status],
     );
     const record = result.rows[0];
     await client.query(
