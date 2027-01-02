@@ -246,7 +246,24 @@
     notifyStatus("Connected · "+businesses.length+" business workspace(s)","success");
   }
   window.loadWorkspace=loadWorkspace;
-  window.editClient=function(id){
+  window.setQuotationStatus=async function(id,status){
+     const q=db.quotations.find(x=>x.id===id);if(!q)return;
+     const map={Draft:"draft",Sent:"sent",Accepted:"accepted",Declined:"declined",Expired:"expired"};
+     if(!map[status])return;
+     try{await api("/api/businesses/"+encodeURIComponent(q.businessId)+"/quotations/"+encodeURIComponent(id),{method:"PATCH",body:{status:map[status]}});await loadWorkspace();notify("Quotation status updated.");}catch(err){notify(err.message);}
+   };
+   window.convertQuotationToInvoice=async function(id){
+     const q=db.quotations.find(x=>x.id===id);if(!q||q.status==="Converted")return;
+     if(q.status!=="Accepted"&&!confirm("This quotation is not marked Accepted. Convert it to an invoice anyway?"))return;
+     const client=db.clients.find(x=>x.id===q.clientId),amount=normalizedAmount(q.amount),tax=normalizedAmount(q.taxAmount||0);
+     try{
+       const d=new Date();d.setDate(d.getDate()+num(client?.paymentTermsDays,30));
+       const created=await api("/api/businesses/"+encodeURIComponent(q.businessId)+"/invoices",{method:"POST",body:{clientId:q.clientId||undefined,clientName:q.client,currency:q.currency,subtotal:amount,taxAmount:tax,issuedOn:new Date().toISOString().slice(0,10),dueOn:d.toISOString().slice(0,10),description:q.description||"",vatApplicable:Number(tax)>0,status:"issued"}});
+       await api("/api/businesses/"+encodeURIComponent(q.businessId)+"/quotations/"+encodeURIComponent(id),{method:"PATCH",body:{status:"converted",convertedInvoiceId:created.invoice.id}});
+       await loadWorkspace();notify("Quotation converted into invoice "+created.invoice.invoice_number+".");
+     }catch(err){notify("Quotation conversion: "+err.message);}
+   };
+   window.editClient=function(id){
     const item=db.clients.find(x=>x.id===id);if(!item)return;
     window.showModal("clientModal");
     const form=$("#clientForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.contact.value=item.contact||"";form.elements.email.value=item.email||"";form.elements.phone.value=item.phone||"";form.elements.companyName.value=item.companyName||"";form.elements.project.value=item.project||"";form.elements.preferredCurrency.value=item.preferredCurrency||"";form.elements.paymentTermsDays.value=item.paymentTermsDays??30;form.elements.taxIdentifier.value=item.taxIdentifier||"";form.elements.status.value=item.status||"active";form.elements.billingAddress.value=item.billingAddress||"";form.elements.physicalAddress.value=item.physicalAddress||"";form.elements.notes.value=item.notes||"";
@@ -376,7 +393,13 @@
     else if(form.id==="clientForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/clients"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,email:x.email||undefined,phone:x.phone||undefined,contactLabel:[x.email,x.phone].filter(Boolean).join(" / "),relationship:x.project||"",companyName:x.companyName||"",billingAddress:x.billingAddress||"",physicalAddress:x.physicalAddress||"",taxIdentifier:x.taxIdentifier||"",preferredCurrency:x.preferredCurrency||undefined,paymentTermsDays:num(x.paymentTermsDays,30),notes:x.notes||"",status:x.status||"active"}});}
     else if(form.id==="catalogItemForm"){const existing=(db.catalogItems||[]).find(v=>v.id===x.id);const body={itemType:x.itemType,name:x.name,sku:x.sku||"",description:x.description||"",currency:x.currency||"BWP",unitPrice:normalizedAmount(x.unitPrice),unitLabel:x.unitLabel||"unit",isAvailable:x.isAvailable==="true",trackStock:x.itemType==="product"&&x.stockQuantity!=="",stockQuantity:x.stockQuantity===""?undefined:num(x.stockQuantity)};if(existing)await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body});else await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/catalog",{method:"POST",body});}
     else if(form.id==="projectForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/projects"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,clientLabel:x.client||"",status:({"Planning":"planning","Active":"active","On Hold":"on_hold","Completed":"completed"})[x.status]||"planning",dueDate:x.deadline||undefined}});}
-    else if(form.id==="invoiceForm"){
+    else if(form.id==="quotationForm"){
+       const businessId=x.businessId,b=db.businesses.find(v=>v.id===businessId),client=db.clients.find(c=>c.businessId===businessId&&String(c.name).trim().toLowerCase()===String(x.client).trim().toLowerCase());
+       const amount=normalizedAmount(x.amount),tax=x.vat==="yes"&&b&&b.vatRegistered==="yes"?taxForAmount(amount,b.vatRate):"0.00";
+       if(x.id)await api("/api/businesses/"+encodeURIComponent(businessId)+"/quotations/"+encodeURIComponent(x.id),{method:"PATCH",body:{subtotal:amount,taxAmount:tax,description:x.description||"",validUntil:x.validUntil}});
+       else await api("/api/businesses/"+encodeURIComponent(businessId)+"/quotations",{method:"POST",body:{clientId:client?.id,clientName:x.client,currency:x.currency||"BWP",subtotal:amount,taxAmount:tax,issuedOn:x.date,validUntil:x.validUntil,description:x.description||"",templateId:x.templateId||b?.quotationTemplateId||"classic"}});
+     }
+     else if(form.id==="invoiceForm"){
       const existing=x.id?db.invoices.find(v=>v.id===x.id):null;
       const businessId=existing?existing.businessId:x.businessId;
       const b=db.businesses.find(v=>v.id===businessId),amount=normalizedAmount(x.amount);
@@ -686,7 +709,7 @@
   window.resetData=function(){notify("Remote records are not erased from this screen. Use approved retention and account-administration procedures.");};
   document.addEventListener("submit",event=>{
     const form=event.target;
-    if(!(form instanceof HTMLFormElement)||!["businessForm","clientForm","projectForm","invoiceForm","expenseForm","taskForm","eventForm"].includes(form.id))return;
+    if(!(form instanceof HTMLFormElement)||!["businessForm","clientForm","projectForm","invoiceForm","quotationForm","expenseForm","taskForm","eventForm"].includes(form.id))return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if(busy)return;
