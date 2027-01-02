@@ -500,6 +500,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
       <div class="card"><div class="card-head"><h3>Partially paid</h3></div><div id="clientPartialInvoices"></div></div>
       <div class="card"><div class="card-head"><h3>Projects</h3></div><div id="clientProjects"></div></div>
       <div class="card"><div class="card-head"><h3>Client details & notes</h3></div><div id="clientDetails"></div></div>
+      <div class="card"><div class="card-head"><h3>Documents & activity</h3><button class="btn secondary small" id="clientLinkDocumentButton" onclick="linkClientDocument()">Link document</button></div><div id="clientDocuments"></div><div id="clientActivity" style="margin-top:12px"></div></div>
     </div>
   </section>
 </section>
@@ -1180,7 +1181,7 @@ function openClientProfile(id){
  const rows=invoices.map(x=>{const total=Number(x.totalAmount??(Number(x.amount||0)+Number(x.taxAmount||0))),paid=Number(x.paidAmount||0),remaining=Math.max(0,total-paid);const status=x.status==='Void'?'void':remaining<=0&&total>0?'paid':paid>0?'partial':x.dueDate&&x.dueDate<today?'overdue':'pending';return {...x,total,paid,remaining,computedStatus:status};});
  const sum=key=>rows.reduce((n,x)=>n+Number(x[key]||0),0);
  const metric=(label,value,note)=>'<div class="card"><div class="metric-label">'+label+'</div><div class="metric-value">'+value+'</div><div class="metric-note">'+note+'</div></div>';
- document.getElementById('clientProfileName').textContent=client.name;
+ document.getElementById('clientProfileName').textContent=client.name;document.getElementById('clientProfileName').dataset.clientId=id;
  document.getElementById('clientProfileMeta').textContent=[client.clientNumber||'',businessName(client.businessId),client.companyName||''].filter(Boolean).join(' · ');
  document.getElementById('clientProfileMetrics').innerHTML=metric('Total invoiced',money(sum('total'),'BWP'),rows.length+' invoices')+metric('Paid',money(sum('paid'),'BWP'),'Recorded payments')+metric('Outstanding',money(sum('remaining'),'BWP'),'Unsettled balance')+metric('Overdue',String(rows.filter(x=>x.computedStatus==='overdue').length),'Invoices requiring follow-up');
  const renderRows=status=>{const selected=rows.filter(x=>x.computedStatus===status);return selected.length?selected.map(x=>'<div class="task"><div style="flex:1"><strong>'+escapeHTML(x.number||'Invoice')+'</strong><div class="doc-meta">'+escapeHTML(x.date||'')+' · Due '+escapeHTML(x.dueDate||'Not set')+'</div></div><strong>'+money(x.remaining,x.currency||'BWP')+'</strong><span class="status '+(status==='overdue'?'overdue':status==='pending'?'pending':'')+'">'+status+'</span></div>').join(''):'<p class="empty">No invoices in this category.</p>';};
@@ -1190,9 +1191,22 @@ function openClientProfile(id){
  document.getElementById('clientPartialInvoices').innerHTML=renderRows('partial');
  const projects=db.projects.filter(x=>x.businessId===client.businessId&&(x.clientId===id||String(x.client||'').toLowerCase()===String(client.name||'').toLowerCase()));
  document.getElementById('clientProjects').innerHTML=projects.length?projects.map(x=>'<div class="task"><span>'+escapeHTML(x.name)+'</span><span class="tag">'+escapeHTML(x.status)+'</span></div>').join(''):'<p class="empty">No linked projects.</p>';
- document.getElementById('clientDetails').innerHTML='<p><strong>Contact:</strong> '+escapeHTML(client.contact||'Not provided')+'</p><p style="margin-top:8px"><strong>Company:</strong> '+escapeHTML(client.companyName||'Not provided')+'</p><p style="margin-top:8px"><strong>Billing address:</strong> '+escapeHTML(client.billingAddress||'Not provided')+'</p><p style="margin-top:8px"><strong>Payment terms:</strong> '+escapeHTML(String(client.paymentTermsDays??30))+' days</p><p style="margin-top:8px"><strong>Status:</strong> '+escapeHTML(client.status||'Active')+'</p><p style="margin-top:8px;white-space:pre-wrap">'+escapeHTML(client.notes||'No notes recorded.')+'</p>';
+ document.getElementById('clientDetails').innerHTML='<p><strong>Contact:</strong> '+escapeHTML(client.contact||'Not provided')+'</p><p style="margin-top:8px"><strong>Company:</strong> '+escapeHTML(client.companyName||'Not provided')+'</p><p style="margin-top:8px"><strong>Billing address:</strong> '+escapeHTML(client.billingAddress||'Not provided')+'</p><p style="margin-top:8px"><strong>Physical address:</strong> '+escapeHTML(client.physicalAddress||'Not provided')+'</p><p style="margin-top:8px"><strong>Tax identifier:</strong> '+escapeHTML(client.taxIdentifier||'Not provided')+'</p><p style="margin-top:8px"><strong>Payment terms:</strong> '+escapeHTML(String(client.paymentTermsDays??30))+' days</p><p style="margin-top:8px"><strong>Status:</strong> '+escapeHTML(client.status||'Active')+'</p><p style="margin-top:8px;white-space:pre-wrap">'+escapeHTML(client.notes||'No notes recorded.')+'</p>';
+ const docs=client.clientDocuments||[];document.getElementById('clientDocuments').innerHTML=docs.length?docs.map(d=>'<div class="task"><span>'+escapeHTML(d.name)+'</span><span class="doc-meta">'+escapeHTML(d.category||d.document_type||'Document')+'</span></div>').join(''):'<p class="empty">No linked documents.</p>';
+ const activities=client.clientActivity||[];document.getElementById('clientActivity').innerHTML=activities.length?'<h4 style="margin:8px 0">Recent activity</h4>'+activities.slice(0,8).map(a=>'<div class="task"><span>'+escapeHTML(a.summary||a.activity_type)+'</span><span class="doc-meta">'+escapeHTML(String(a.occurred_at||'').slice(0,10))+'</span></div>').join(''):'<p class="doc-meta">No client-specific activity recorded yet.</p>';
  document.getElementById('clientProfilePanel').classList.remove('hidden');
  document.getElementById('clientProfilePanel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function linkClientDocument(){
+ const id=document.getElementById('clientProfileName').dataset.clientId;
+ const client=db.clients.find(x=>x.id===id);if(!client)return;
+ const docs=db.documents.filter(d=>d.businessId===client.businessId&&d.status!=='Archived');
+ if(!docs.length)return notify('Register a business document before linking it to this client.');
+ const labels=docs.map((d,i)=>(i+1)+'. '+d.name).join('\n');
+ const choice=prompt('Select a document number to link:\n'+labels);if(choice===null)return;
+ const doc=docs[Number(choice)-1];if(!doc)return notify('Select a valid document number.');
+ if(window.linkServerClientDocument){window.linkServerClientDocument(id,doc.id).then(()=>notify('Document linked to client.')).catch(e=>notify(e.message));return;}
+ client.clientDocuments=client.clientDocuments||[];if(!client.clientDocuments.some(x=>x.id===doc.id))client.clientDocuments.push({id:doc.id,name:doc.name,category:doc.category});openClientProfile(id);save();notify('Document linked to client.');
 }
 function renderCatalog(){
  const type=document.getElementById('catalogTypeFilter')?.value||'all',query=(document.getElementById('catalogSearch')?.value||'').trim().toLowerCase();
