@@ -228,7 +228,7 @@ test("payment-level receipts are available from recorded invoice payments", () =
 
 test("browser-local and authenticated server workspaces can be switched without automatic data merging", () => {
   assert.ok(html.includes("function enableServerWorkspace()"));
-  assert.ok(html.includes('script.src=new URL("./founderos-api.js",location.href).href'));
+  assert.ok(html.includes("script.src=new URL('./founderos-api.js',location.href).href"));
   assert.ok(html.includes("Browser-local records and document files will remain on this device"));
   assert.ok(adapter.includes('id="founderosReturnLocal"'));
   assert.ok(adapter.includes('$("#founderosReturnLocal").addEventListener("click", () => location.reload())'));
