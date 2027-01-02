@@ -491,7 +491,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
     <tbody id="clientsTable"></tbody>
   </table></div></div>
   <section class="card hidden" id="clientProfilePanel" style="margin-top:18px" aria-live="polite">
-    <div class="card-head"><div><h3 id="clientProfileName">Client profile</h3><p class="subtitle" id="clientProfileMeta"></p></div><button class="btn secondary small" onclick="closeClientProfile()">Back to clients</button></div>
+    <div class="card-head"><div><h3 id="clientProfileName">Client profile</h3><p class="subtitle" id="clientProfileMeta"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary small" onclick="editClient(document.getElementById('clientProfileName').dataset.clientId)">Edit profile</button><button class="btn secondary small" onclick="closeClientProfile()">Back to clients</button></div></div>
     <div class="grid metrics" id="clientProfileMetrics"></div>
     <div class="grid two" style="margin-top:18px">
       <div class="card"><div class="card-head"><h3>Pending invoices</h3></div><div id="clientPendingInvoices"></div></div>
