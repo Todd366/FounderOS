@@ -1799,12 +1799,12 @@ attachForm('projectForm',x=>{
 });
 attachForm('invoiceForm',x=>{
  if(x.id){
-  const existing=db.invoices.find(i=>i.id===x.id);if(!existing||['Paid','Void'].includes(existing.status))throw Error('Only unpaid, non-void invoices can be edited.');
+  const existing=db.invoices.find(i=>i.id===x.id);if(!existing||['Paid','Partially Paid','Void'].includes(existing.status))throw Error('Only unpaid, non-void invoices can be edited.');
   const reason=prompt('Enter the reason for editing invoice '+existing.number+' (at least 5 characters). Previous values will be retained in edit history:');
   if(reason===null)throw Error('Invoice edit cancelled.');if(reason.trim().length<5)throw Error('A meaningful edit reason is required.');
+  if(x.dueDate&&x.dueDate<x.date)throw Error('Due date cannot be before the issue date.');
   existing.editHistory=existing.editHistory||[];
   existing.editHistory.push({at:new Date().toISOString(),reason:reason.trim(),previous:{amount:existing.amount,currency:existing.currency,date:existing.date,dueDate:existing.dueDate||'',vat:existing.vat,description:existing.description||''}});
-  if(x.dueDate&&x.dueDate<x.date)throw Error('Due date cannot be before the issue date.');
   Object.assign(existing,{amount:x.amount,currency:x.currency,date:x.date,dueDate:x.dueDate||'',vat:x.vat,description:x.description||''});
   return;
  }
@@ -1881,7 +1881,7 @@ function viewInvoiceHistory(id){
  const entries=invoice.editHistory||[];if(!entries.length)return notify('No invoice edit history is recorded.');
  const detail=entries.map((entry,index)=>{
   const before=entry.previous||{};
-  return (index+1)+'. '+new Date(entry.at).toLocaleString()+'\\nReason: '+entry.reason+'\\nPrevious amount: '+before.amount+' '+before.currency+'\\nPrevious date: '+before.date+'\\nPrevious VAT: '+before.vat+'\\nPrevious description: '+(before.description||'—');
+  return (index+1)+'. '+new Date(entry.at).toLocaleString()+'\\nReason: '+entry.reason+'\\nPrevious amount: '+before.amount+' '+before.currency+'\\nPrevious date: '+before.date+'\\nPrevious due date: '+(before.dueDate||'—')+'\\nPrevious VAT: '+before.vat+'\\nPrevious description: '+(before.description||'—');
  }).join('\\n\\n');
  alert('Invoice edit history — '+invoice.number+'\\n\\n'+detail);
 }
