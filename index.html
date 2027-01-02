@@ -1169,7 +1169,9 @@ function renderInvoices(){
    ?'<span class="doc-meta">Payment reference: '+escapeHTML(invoice.paymentReference||'Not recorded')+'</span> <button class="btn secondary small" onclick="printReceipt(\\''+invoice.id+'\\')">Receipt</button> '+historyAction
    :invoice.status==='Void'
     ?'<span class="doc-meta">Void reason: '+escapeHTML(invoice.voidReason||'Not recorded')+'</span> '+historyAction
-    :'<button class="btn secondary small" onclick="editInvoice(\\''+invoice.id+'\\')">Edit</button> <button class="btn secondary small" onclick="markPaid(\\''+invoice.id+'\\')">Record payment</button> <button class="btn danger small" onclick="voidInvoice(\\''+invoice.id+'\\')">Void</button> '+historyAction;
+    :invoice.status==='Partially Paid'
+     ?'<span class="doc-meta">Partial payment recorded</span> '+historyAction
+     :'<button class="btn secondary small" onclick="editInvoice(\\''+invoice.id+'\\')">Edit</button> <button class="btn secondary small" onclick="markPaid(\\''+invoice.id+'\\')">Record payment</button> <button class="btn danger small" onclick="voidInvoice(\\''+invoice.id+'\\')">Void</button> '+historyAction;
   return `<tr><td>${escapeHTML(businessName(invoice.businessId))}</td><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.client)}</td><td>${money(convert(invoice.amount,invoice.currency||'BWP',currency),currency)}</td><td>${escapeHTML(invoice.date)}</td><td>${statusHTML(invoice.status)}</td><td><button class="btn secondary small" onclick="printInvoice('${invoice.id}')">Print</button> ${actions}</td></tr>`;
  }).join('')||emptyRow(7);
 }
@@ -1712,7 +1714,7 @@ function editProject(id){
  document.getElementById('projectModalTitle').textContent='Edit Project';
 }
 function editInvoice(id){
- const item=db.invoices.find(x=>x.id===id);if(!item||['Paid','Void'].includes(item.status))return;
+ const item=db.invoices.find(x=>x.id===id);if(!item||['Paid','Partially Paid','Void'].includes(item.status))return;
  showModal('invoiceModal');
  const form=document.getElementById('invoiceForm');
  form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.number.value=item.number||'';
