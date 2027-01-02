@@ -855,7 +855,8 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <div class="field"><label for="invoiceClient">Client</label><input id="invoiceClient" name="client" required autocomplete="organization"></div>
 <div class="field"><label>Amount excluding VAT</label><input name="amount" type="number" min="0" step=".01" required></div>
 <div class="field"><label>Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
-<div class="field"><label>Date</label><input name="date" type="date" required></div>
+<div class="field"><label for="invoiceDate">Issue Date</label><input id="invoiceDate" name="date" type="date" required></div>
+<div class="field"><label for="invoiceDueDate">Due Date (optional)</label><input id="invoiceDueDate" name="dueDate" type="date"></div>
 <div class="field"><label>Status</label><select name="status"><option>Pending</option><option>Paid</option><option>Overdue</option></select></div>
 <div class="field full"><label>Charge VAT?</label><select name="vat"><option value="no">No</option><option value="yes">Yes</option></select></div>
 <div class="field full"><label>Description</label><input name="description"></div>
@@ -1723,7 +1724,7 @@ function editInvoice(id){
  const form=document.getElementById('invoiceForm');
  form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.number.value=item.number||'';
  form.elements.client.value=item.client||'';form.elements.amount.value=item.amount??'';form.elements.currency.value=item.currency||'BWP';
- form.elements.date.value=item.date||'';form.elements.status.value=item.status||'Pending';form.elements.vat.value=item.vat||'no';form.elements.description.value=item.description||'';
+ form.elements.date.value=item.date||'';form.elements.dueDate.value=item.dueDate||'';form.elements.status.value=item.status||'Pending';form.elements.vat.value=item.vat||'no';form.elements.description.value=item.description||'';
  ['businessId','number','client','status'].forEach(name=>{form.elements[name].disabled=true;});
  document.getElementById('invoiceModalTitle').textContent='Edit Invoice';
 }
@@ -1802,11 +1803,13 @@ attachForm('invoiceForm',x=>{
   const reason=prompt('Enter the reason for editing invoice '+existing.number+' (at least 5 characters). Previous values will be retained in edit history:');
   if(reason===null)throw Error('Invoice edit cancelled.');if(reason.trim().length<5)throw Error('A meaningful edit reason is required.');
   existing.editHistory=existing.editHistory||[];
-  existing.editHistory.push({at:new Date().toISOString(),reason:reason.trim(),previous:{amount:existing.amount,currency:existing.currency,date:existing.date,vat:existing.vat,description:existing.description||''}});
-  Object.assign(existing,{amount:x.amount,currency:x.currency,date:x.date,vat:x.vat,description:x.description||''});
+  existing.editHistory.push({at:new Date().toISOString(),reason:reason.trim(),previous:{amount:existing.amount,currency:existing.currency,date:existing.date,dueDate:existing.dueDate||'',vat:existing.vat,description:existing.description||''}});
+  if(x.dueDate&&x.dueDate<x.date)throw Error('Due date cannot be before the issue date.');
+  Object.assign(existing,{amount:x.amount,currency:x.currency,date:x.date,dueDate:x.dueDate||'',vat:x.vat,description:x.description||''});
   return;
  }
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
+ if(x.dueDate&&x.dueDate<x.date)throw Error('Due date cannot be before the issue date.');
  x.number=generateInvoiceNumber(x.businessId,x.client);
  if(!x.number)throw Error('Enter a client name and select a business to generate the invoice number.');
  if(db.invoices.some(i=>i.businessId===x.businessId&&i.number===x.number))throw Error('Generated invoice number already exists. Refresh the invoice form and try again.');
@@ -1907,7 +1910,7 @@ function printInvoice(id){
  <h1>${escapeHTML(b.name)}</h1>
  <p>${escapeHTML(b.email)}<br>${escapeHTML(b.phone)}<br>${escapeHTML(b.registration)}</p>
  <h2 style="margin-top:35px">INVOICE</h2>
- <p>${escapeHTML(x.number)} | ${escapeHTML(x.date)}</p>
+ <p>${escapeHTML(x.number)} | Issued: ${escapeHTML(x.date)} | Due: ${escapeHTML(x.dueDate||'Not set')}</p>
  <p>Bill to: ${escapeHTML(x.client)}</p>
  <table>
  <tr><td>Description</td><td>Amount</td></tr>
