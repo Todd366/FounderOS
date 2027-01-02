@@ -526,11 +526,14 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <section class="page" id="invoices">
   <div class="heading">
     <div><h1>Invoices & Billing</h1><p class="subtitle">Independent billing and branding for each business.</p></div>
-    <button class="btn" onclick="showModal('invoiceModal')">+ Create Invoice</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary" onclick="showQuotationModal()">+ Create Quotation</button><button class="btn" onclick="showModal('invoiceModal')">+ Create Invoice</button></div>
   </div>
-  <div class="card"><div class="table-wrap"><table>
+  <div class="card"><div class="card-head"><h3>Invoices</h3><span class="doc-meta">Issued billing records</span></div><div class="table-wrap"><table>
     <thead><tr><th>Business</th><th>Invoice</th><th>Client</th><th>Total (incl. tax)</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody id="invoicesTable"></tbody>
+  </table></div></div>
+  <div class="card" style="margin-top:18px"><div class="card-head"><h3>Quotations</h3><span class="doc-meta">Estimates and offers before invoicing</span></div><div class="table-wrap"><table>
+    <thead><tr><th>Business</th><th>Quotation</th><th>Client</th><th>Total</th><th>Issued</th><th>Valid until</th><th>Status</th><th>Actions</th></tr></thead><tbody id="quotationsTable"></tbody>
   </table></div></div>
 </section>
 
@@ -784,6 +787,10 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <div class="field"><label>VAT Rate (%)</label><input name="vatRate" type="number" value="14" min="0" max="100"></div>
 <div class="field"><label>Income Tax Reserve (%)</label><input name="taxRate" type="number" value="10" min="0" max="100"></div>
 <div class="field"><label>Business Status</label><select name="status"><option>Active</option><option>Planning</option><option>Paused</option><option>Closed</option></select></div>
+<div class="field"><label>Invoice design</label><select name="invoiceTemplateId"><option value="classic">1 · Classic</option><option value="modern">2 · Modern</option><option value="minimal">3 · Minimal</option><option value="corporate">4 · Corporate</option><option value="bold">5 · Bold</option><option value="elegant">6 · Elegant</option><option value="compact">7 · Compact</option></select></div>
+<div class="field"><label>Quotation design</label><select name="quotationTemplateId"><option value="classic">1 · Classic</option><option value="modern">2 · Modern</option><option value="minimal">3 · Minimal</option><option value="corporate">4 · Corporate</option><option value="bold">5 · Bold</option><option value="elegant">6 · Elegant</option><option value="compact">7 · Compact</option></select></div>
+<div class="field full"><label>Business logo (PNG, JPG or WebP)</label><input id="businessLogoFile" type="file" accept="image/png,image/jpeg,image/webp"><div class="doc-meta" id="businessLogoStatus">Optional. The logo is placed on generated documents.</div><input type="hidden" name="logoDataUrl"></div>
+<div class="field full"><label>Existing PDF document template (optional)</label><input id="businessPdfTemplateFile" type="file" accept="application/pdf,.pdf"><div class="doc-meta" id="businessPdfTemplateStatus">PDF files can be retained as the business's reference template. Automatic field placement into an uploaded PDF is not supported yet.</div><input type="hidden" name="customTemplateKey"><input type="hidden" name="customTemplateFileName"></div>
 </div>
 <div class="form-actions">
 <button type="button" class="btn secondary" onclick="closeModals()">Cancel</button>
@@ -893,6 +900,17 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 </div>
 </div>
 
+<!-- QUOTATION -->
+<div class="modal" id="quotationModal"><div class="modal-box" tabindex="-1"><div class="modal-head"><h3 id="quotationModalTitle">Create Quotation</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
+<form id="quotationForm"><input type="hidden" name="id"><input type="hidden" name="clientId">
+<div class="form-grid"><div class="field full"><label>Business</label><select name="businessId" class="business-options" required></select></div>
+<div class="field"><label>Quotation number</label><input name="number" readonly required></div><div class="field"><label>Client</label><input name="client" required></div>
+<div class="field"><label>Amount excluding VAT</label><input name="amount" type="number" min="0.01" step=".01" required></div><div class="field"><label>Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
+<div class="field"><label>Issue date</label><input name="date" type="date" required></div><div class="field"><label>Valid until</label><input name="validUntil" type="date" required></div>
+<div class="field"><label>VAT</label><select name="vat"><option value="no">No</option><option value="yes">Yes</option></select></div><div class="field"><label>Document design</label><select name="templateId"><option value="classic">1 · Classic</option><option value="modern">2 · Modern</option><option value="minimal">3 · Minimal</option><option value="corporate">4 · Corporate</option><option value="bold">5 · Bold</option><option value="elegant">6 · Elegant</option><option value="compact">7 · Compact</option></select></div>
+<div class="field full"><label>Description / scope of work</label><textarea name="description" rows="3" maxlength="2000"></textarea></div></div>
+<div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save Quotation</button></div></form></div></div>
+
 <!-- EXPENSE -->
 <div class="modal" id="expenseModal">
 <div class="modal-box" tabindex="-1">
@@ -965,6 +983,7 @@ const defaults={
  clients:[],
  projects:[],
  invoices:[],
+ quotations:[],
  expenses:[],
  tasks:[],
  events:[],
@@ -984,7 +1003,7 @@ try{
 
 db={...cloneData(defaults),...db};
 db.settings={...defaults.settings,...db.settings};
-db.documents=db.documents||[];db.documentAudit=db.documentAudit||[];db.documentRequirements=db.documentRequirements||{};
+db.documents=db.documents||[];db.documentAudit=db.documentAudit||[];db.documentRequirements=db.documentRequirements||{};db.quotations=db.quotations||[];
 
 let currentPage='dashboard';
 
