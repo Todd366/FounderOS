@@ -26,7 +26,7 @@ The main HTML interface opens in browser-local mode without an account login. Bu
 - Persistent personal and business tasks, calendar events and founder preferences.
 - Team & Access workspace for membership visibility, role management, reasoned member removal, one-time invitation creation, manual secure token delivery, revocation and email-bound acceptance.
 - Private document upload, historical versioning, SHA-256 checksums, membership-authorized downloads, archive retention and ClamAV fail-closed scanning in Docker Compose.
-- Financial transaction review, server-generated company/client-initial invoice numbers, audited edits to unpaid invoices, exact-decimal settlement, printable payment-level receipts, supporting receipt PDF attachments, controlled voiding, verified income evidence and one-time payment-evidence allocation.
+- Financial transaction review, server-generated business-initial/sequence/client-initial invoice numbers, audited edits to unpaid invoices, exact-decimal settlement, printable payment-level receipts, supporting receipt PDF attachments, controlled voiding, verified income evidence and one-time payment-evidence allocation.
 - Authenticated account password changes with current-password verification and account-wide session revocation.
 - Fourteen ordered PostgreSQL migrations, restricted runtime database privileges, column-scoped session revocation and append-only audit controls.
 - Owner/admin Audit Trail workspace showing the latest 100 append-only server-side events with actor, entity, timestamp and metadata, including member-role, membership-removal and invoice-void events.
