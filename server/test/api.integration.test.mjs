@@ -341,20 +341,31 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(invoice.status, 201);
   const invoiceId = invoice.body.invoice.id;
+  assert.match(invoice.body.invoice.invoice_number, /^[A-Z0-9]+-[A-Z0-9]+-\\d{4}$/, "new invoice numbers include business initials, client initials and a sequence");
+  const invoiceEdit = await request(`/api/businesses/${businessId}/invoices/${invoiceId}`, "PATCH", ownerToken, {
+    description: "Corrected service description",
+    reason: "Correcting the service description before payment.",
+  });
+  assert.equal(invoiceEdit.status, 200);
+  assert.equal(invoiceEdit.body.invoice.description, "Corrected service description");
+  const viewerInvoiceEdit = await request(`/api/businesses/${businessId}/invoices/${invoiceId}`, "PATCH", otherToken, {
+    description: "Unauthorized edit", reason: "Testing viewer write restrictions.",
+  });
+  assert.equal(viewerInvoiceEdit.status, 404, "viewers cannot edit invoices");
   const disposableClient = await request(`/api/businesses/${businessId}/clients`, "POST", ownerToken, { name: "Disposable Client" });
   const deleteClient = await request(`/api/businesses/${businessId}/clients/${disposableClient.body.client.id}`, "DELETE", ownerToken);
   assert.equal(deleteClient.status, 204, "runtime role retains delete permission for unreferenced clients");
   const protectedClientDelete = await request(`/api/businesses/${businessId}/clients/${clientId}`, "DELETE", ownerToken);
   assert.equal(protectedClientDelete.status, 409, "clients referenced by invoices cannot be deleted");
-  const duplicateInvoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
-    invoiceNumber: invoice.body.invoice.invoice_number,
+  const nextInvoice = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
     clientId,
     currency: "BWP",
-    subtotal: "100.00",
-    taxAmount: "14.00",
+    subtotal: "10.00",
     issuedOn: "2026-12-27",
   });
-  assert.equal(duplicateInvoice.status, 409, "invoice numbers are unique within a business");
+  assert.equal(nextInvoice.status, 201, "server generates the next invoice number");
+  assert.notEqual(nextInvoice.body.invoice.invoice_number, invoice.body.invoice.invoice_number);
+  assert.match(nextInvoice.body.invoice.invoice_number, /^[A-Z0-9]+-[A-Z0-9]+-\\d{4}$/);
   const invalidDates = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
     invoiceNumber: "BAD-DATE-" + suffix.slice(0, 8),
     currency: "BWP",
@@ -411,6 +422,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(firstPayment.status, 201);
   assert.equal(firstPayment.body.invoiceStatus, "partially_paid");
+  const editPartiallyPaid = await request(`/api/businesses/${businessId}/invoices/${invoiceId}`, "PATCH", ownerToken, { description: "Must remain unchanged", reason: "Attempting to alter a partly paid invoice." });
+  assert.equal(editPartiallyPaid.status, 409, "invoices with payments cannot be edited");
   const voidPartiallyPaid = await request(`/api/businesses/${businessId}/invoices/${invoiceId}/void`, "POST", ownerToken, { reason: "Customer cancelled the remaining work." });
   assert.equal(voidPartiallyPaid.status, 409, "partially paid invoices cannot be voided");
 
@@ -450,7 +463,9 @@ test("tenant-scoped business operations, transaction review and invoice settleme
 
   const invoices = await request(`/api/businesses/${businessId}/invoices`, "GET", ownerToken);
   assert.equal(invoices.status, 200);
-  assert.equal(invoices.body.invoices[0].status, "paid");
+  const settledInvoice = invoices.body.invoices.find(item => item.id === invoiceId);
+  assert.equal(settledInvoice.status, "paid");
+  assert.equal(settledInvoice.payments.length, 2, "invoice listing includes individual payment records for receipts");
 
   const auditEvents = await request(`/api/businesses/${businessId}/audit-events`, "GET", ownerToken);
   assert.equal(auditEvents.status, 200);
