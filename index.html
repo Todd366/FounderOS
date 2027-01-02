@@ -1166,7 +1166,7 @@ function renderInvoices(){
  document.getElementById('invoicesTable').innerHTML=filtered(db.invoices).map(invoice=>{
   const historyAction=(invoice.editHistory||[]).length?'<button class="btn secondary small" onclick="viewInvoiceHistory(\\''+invoice.id+'\\')">History</button> ':'';
   const actions=invoice.status==='Paid'
-   ?'<span class="doc-meta">Payment reference: '+escapeHTML(invoice.paymentReference||'Not recorded')+'</span> <button class="btn secondary small" onclick="printReceipt(\\''+invoice.id+'\\')">Receipt</button> '+historyAction
+   ?'<span class="doc-meta">Payment reference: '+escapeHTML(invoice.paymentReference||'Not recorded')+'</span> <button class="btn secondary small" onclick="printReceipt(\\''+invoice.id+'\\')">Receipt</button> <button class="btn secondary small" onclick="uploadInvoiceReceipt(\\''+invoice.id+'\\')">Attach PDF</button> '+historyAction
    :invoice.status==='Void'
     ?'<span class="doc-meta">Void reason: '+escapeHTML(invoice.voidReason||'Not recorded')+'</span> '+historyAction
     :invoice.status==='Partially Paid'
@@ -1858,6 +1858,16 @@ function voidInvoice(id){
  if(!confirm('Void invoice '+invoice.number+'? The record will be preserved.'))return;
  invoice.status='Void';invoice.voidReason=reason.trim();invoice.voidedAt=new Date().toISOString();
  save();notify('Invoice voided locally. The original record and reason were preserved.');
+}
+function uploadInvoiceReceipt(id){
+ const invoice=db.invoices.find(item=>item.id===id);if(!invoice||!['Paid','Partially Paid'].includes(invoice.status))return;
+ showModal('documentModal');
+ const form=document.getElementById('documentForm');
+ form.elements.businessId.value=invoice.businessId;form.elements.name.value='Payment receipt - '+invoice.number;
+ form.elements.category.value='Financial Records';form.elements.type.value='Payment receipt';form.elements.status.value='Active';
+ form.elements.source.value='Uploaded file';form.elements.notes.value='Related invoice: '+invoice.number+'; payment reference: '+(invoice.paymentReference||'See recorded payment details')+'. Attach the original receipt or payment evidence PDF.';
+ form.elements.file.required=true;form.elements.file.accept='.pdf,.png,.jpg,.jpeg,.webp';
+ document.querySelector('#documentModal h3').textContent='Attach Payment Receipt';
 }
 function viewInvoiceHistory(id){
  const invoice=db.invoices.find(item=>item.id===id);if(!invoice)return;
