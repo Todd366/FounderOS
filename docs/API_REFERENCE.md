@@ -2,9 +2,9 @@
 
 **API version:** Initial development API  
 **Status:** Development API contract; not yet versioned or certified for production  
-**Base URL:** http://localhost:4000
+**Base URL:** Development defaults to http://localhost:4000. Production uses the deployment-configured API origin or same-origin reverse proxy.
 
-**Integration boundary (30 December 2026):** This document describes the separately implemented server API. The current `index.html` runs in browser-local mode and does not load `founderos-api.js`; API routes listed here are not currently invoked by the main browser UI. Browser-local records do not synchronize with PostgreSQL.
+**Integration boundary (2 January 2027):** The main `index.html` opens in browser-local mode by default. Selecting **Connect server workspace** loads `founderos-api.js` and activates the authenticated API routes documented here. Browser-local records and PostgreSQL records remain separate; there is no automatic migration or merge.
 
 ## Authentication
 
