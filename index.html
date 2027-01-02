@@ -961,6 +961,7 @@ const defaults={
  expenses:[],
  tasks:[],
  events:[],
+ catalogItems:[],
  selectedBusiness:'all',
  settings:{
   founderName:'',
@@ -1163,14 +1164,58 @@ function renderBusinesses(){
 function renderClients(){
  document.getElementById('clientsTable').innerHTML=filtered(db.clients).map(x=>{
   const canManage=canManageBusiness(x.businessId);
-  return `
- <tr><td>${escapeHTML(businessName(x.businessId))}</td>
- <td>${escapeHTML(x.name)}</td><td>${escapeHTML(x.contact)}</td>
- <td>${escapeHTML(x.project)}</td>
- <td>${canManage?`<button class="btn secondary small" onclick="editClient('${x.id}')">Edit</button> <button class="btn danger small" onclick="removeItem('clients','${x.id}')">Delete</button>`:""}</td></tr>
- `;
+  return '<tr><td>'+escapeHTML(businessName(x.businessId))+'</td><td>'+escapeHTML(x.name)+'</td><td>'+escapeHTML(x.contact)+'</td><td>'+escapeHTML(x.project)+'</td><td><button class="btn secondary small" onclick="openClientProfile(\''+x.id+'\')">Open profile</button> '+(canManage?'<button class="btn secondary small" onclick="editClient(\''+x.id+'\')">Edit</button> <button class="btn danger small" onclick="removeItem(\'clients\',\''+x.id+'\')">Archive / Remove</button>':'')+'</td></tr>';
  }).join('')||emptyRow(5);
 }
+function closeClientProfile(){document.getElementById('clientProfilePanel').classList.add('hidden');}
+function openClientProfile(id){
+ const client=db.clients.find(x=>x.id===id);if(!client)return;
+ const invoices=db.invoices.filter(x=>x.businessId===client.businessId&&(x.clientId===id||String(x.client||'').trim().toLowerCase()===String(client.name||'').trim().toLowerCase()));
+ const today=new Date().toISOString().slice(0,10);
+ const rows=invoices.map(x=>{const total=Number(x.totalAmount??(Number(x.amount||0)+Number(x.taxAmount||0))),paid=Number(x.paidAmount||0),remaining=Math.max(0,total-paid);const status=x.status==='Void'?'void':remaining<=0&&total>0?'paid':paid>0?'partial':x.dueDate&&x.dueDate<today?'overdue':'pending';return {...x,total,paid,remaining,computedStatus:status};});
+ const sum=key=>rows.reduce((n,x)=>n+Number(x[key]||0),0);
+ const metric=(label,value,note)=>'<div class="card"><div class="metric-label">'+label+'</div><div class="metric-value">'+value+'</div><div class="metric-note">'+note+'</div></div>';
+ document.getElementById('clientProfileName').textContent=client.name;
+ document.getElementById('clientProfileMeta').textContent=[client.clientNumber||'',businessName(client.businessId),client.companyName||''].filter(Boolean).join(' · ');
+ document.getElementById('clientProfileMetrics').innerHTML=metric('Total invoiced',money(sum('total'),'BWP'),rows.length+' invoices')+metric('Paid',money(sum('paid'),'BWP'),'Recorded payments')+metric('Outstanding',money(sum('remaining'),'BWP'),'Unsettled balance')+metric('Overdue',String(rows.filter(x=>x.computedStatus==='overdue').length),'Invoices requiring follow-up');
+ const renderRows=status=>{const selected=rows.filter(x=>x.computedStatus===status);return selected.length?selected.map(x=>'<div class="task"><div style="flex:1"><strong>'+escapeHTML(x.number||'Invoice')+'</strong><div class="doc-meta">'+escapeHTML(x.date||'')+' · Due '+escapeHTML(x.dueDate||'Not set')+'</div></div><strong>'+money(x.remaining,x.currency||'BWP')+'</strong><span class="status '+(status==='overdue'?'overdue':status==='pending'?'pending':'')+'">'+status+'</span></div>').join(''):'<p class="empty">No invoices in this category.</p>';};
+ document.getElementById('clientPendingInvoices').innerHTML=renderRows('pending');
+ document.getElementById('clientOverdueInvoices').innerHTML=renderRows('overdue');
+ document.getElementById('clientPaidInvoices').innerHTML=renderRows('paid');
+ document.getElementById('clientPartialInvoices').innerHTML=renderRows('partial');
+ const projects=db.projects.filter(x=>x.businessId===client.businessId&&(x.clientId===id||String(x.client||'').toLowerCase()===String(client.name||'').toLowerCase()));
+ document.getElementById('clientProjects').innerHTML=projects.length?projects.map(x=>'<div class="task"><span>'+escapeHTML(x.name)+'</span><span class="tag">'+escapeHTML(x.status)+'</span></div>').join(''):'<p class="empty">No linked projects.</p>';
+ document.getElementById('clientDetails').innerHTML='<p><strong>Contact:</strong> '+escapeHTML(client.contact||'Not provided')+'</p><p style="margin-top:8px"><strong>Company:</strong> '+escapeHTML(client.companyName||'Not provided')+'</p><p style="margin-top:8px"><strong>Billing address:</strong> '+escapeHTML(client.billingAddress||'Not provided')+'</p><p style="margin-top:8px"><strong>Payment terms:</strong> '+escapeHTML(String(client.paymentTermsDays??30))+' days</p><p style="margin-top:8px"><strong>Status:</strong> '+escapeHTML(client.status||'Active')+'</p><p style="margin-top:8px;white-space:pre-wrap">'+escapeHTML(client.notes||'No notes recorded.')+'</p>';
+ document.getElementById('clientProfilePanel').classList.remove('hidden');
+ document.getElementById('clientProfilePanel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function renderCatalog(){
+ const type=document.getElementById('catalogTypeFilter')?.value||'all',query=(document.getElementById('catalogSearch')?.value||'').trim().toLowerCase();
+ const rows=(db.catalogItems||[]).filter(x=>(db.selectedBusiness==='all'||x.businessId===db.selectedBusiness)&&(type==='all'||x.itemType===type)&&(!query||[x.name,x.sku,x.description].some(v=>String(v||'').toLowerCase().includes(query))));
+ document.getElementById('catalogTable').innerHTML=rows.map(x=>{
+  const discounts=(x.discounts||[]).filter(d=>d.isActive!==false);
+  const price=money(x.unitPrice,x.currency||'BWP')+' / '+escapeHTML(x.unitLabel||'unit');
+  return '<tr><td>'+escapeHTML(businessName(x.businessId))+'</td><td>'+escapeHTML(x.itemType)+'</td><td><strong>'+escapeHTML(x.name)+'</strong><div class="doc-meta">'+escapeHTML(x.description||'')+'</div></td><td>'+escapeHTML(x.sku||'—')+'</td><td>'+price+'</td><td>'+(x.isAvailable===false?'Unavailable':'Available')+(x.trackStock?'<div class="doc-meta">Stock: '+escapeHTML(String(x.stockQuantity??0))+'</div>':'')+'</td><td>'+(discounts.length?discounts.map(d=>escapeHTML(d.name)+' ('+escapeHTML(d.discountType==='percentage'?d.discountValue+'%':money(d.discountValue,d.currency))+')').join('<br>'):'—')+'</td><td><button class="btn secondary small" onclick="editCatalogItem(\''+x.id+'\')">Edit</button> <button class="btn secondary small" onclick="addCatalogDiscount(\''+x.id+'\')">Add discount</button> <button class="btn secondary small" onclick="toggleCatalogAvailability(\''+x.id+'\')">'+(x.isAvailable===false?'Enable':'Disable')+'</button></td></tr>';
+ }).join('')||emptyRow(8);
+}
+function editCatalogItem(id){
+ const x=(db.catalogItems||[]).find(v=>v.id===id);if(!x)return;
+ showModal('catalogItemModal');const f=document.getElementById('catalogItemForm');
+ f.elements.id.value=x.id;f.elements.businessId.value=x.businessId;f.elements.itemType.value=x.itemType;f.elements.name.value=x.name;f.elements.sku.value=x.sku||'';f.elements.unitLabel.value=x.unitLabel||'unit';f.elements.unitPrice.value=x.unitPrice;f.elements.currency.value=x.currency||'BWP';f.elements.description.value=x.description||'';f.elements.isAvailable.value=String(x.isAvailable!==false);f.elements.stockQuantity.value=x.stockQuantity??'';
+ document.getElementById('catalogItemModalTitle').textContent='Edit catalogue item';
+}
+function addCatalogDiscount(id){
+ const x=(db.catalogItems||[]).find(v=>v.id===id);if(!x)return;
+ const name=prompt('Discount name:');if(name===null||!name.trim())return;
+ const kind=prompt('Discount type: enter percentage or fixed','percentage');if(!['percentage','fixed'].includes(kind))return notify('Choose percentage or fixed.');
+ const value=prompt(kind==='percentage'?'Percentage (0–100):':'Fixed discount amount:','10');if(value===null||!Number.isFinite(Number(value))||Number(value)<=0||(kind==='percentage'&&Number(value)>100))return notify('Enter a valid discount.');
+ const start=prompt('Start date (YYYY-MM-DD), optional:','');if(start===null)return;
+ const end=prompt('End date (YYYY-MM-DD), optional:','');if(end===null)return;
+ x.discounts=x.discounts||[];x.discounts.push({id:uid(),name:name.trim(),discountType:kind,discountValue:Number(value),currency:kind==='fixed'?x.currency:null,startsOn:start||null,endsOn:end||null,isActive:true});
+ save();notify('Discount added.');
+}
+function toggleCatalogAvailability(id){const x=(db.catalogItems||[]).find(v=>v.id===id);if(!x)return;x.isAvailable=x.isAvailable===false;save();notify('Catalogue availability updated.');}
+
 function renderProjects(){
  document.getElementById('projectsTable').innerHTML=filtered(db.projects).map(x=>{
   const canManage=canManageBusiness(x.businessId);
@@ -1620,6 +1665,7 @@ function render(){
  renderDashboard();
  renderBusinesses();
  renderClients();
+ renderCatalog();
  renderProjects();
  renderInvoices();
  renderExpenses();
@@ -1638,7 +1684,7 @@ function navigate(page){
  document.getElementById(page).classList.add('active');
  const names={
  dashboard:'Group Command Center',businesses:'My Businesses',team:'Team & Access',audit:'Audit Trail',
- clients:'Clients',projects:'Projects',invoices:'Invoices',
+ clients:'Clients',catalog:'Products & Services',projects:'Projects',invoices:'Invoices',
  expenses:'Expenses & Drawings',finance:'Financial Reports',
  tax:'Tax & Savings',personal:'Personal Workspace',
  tasks:'Tasks',calendar:'Weekly Planner',documents:'Business Documentation',
@@ -1811,6 +1857,15 @@ attachForm('clientForm',x=>{
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
  const existing=x.id?db.clients.find(item=>item.id===x.id):null;
  if(existing)Object.assign(existing,x);else{x.id=uid();db.clients.push(x);}
+});
+attachForm('catalogItemForm',x=>{
+ if(!getBusiness(x.businessId))throw Error('Select a valid business.');
+ const price=Number(x.unitPrice);if(!Number.isFinite(price)||price<0)throw Error('Enter a valid item price.');
+ const existing=(db.catalogItems||[]).find(v=>v.id===x.id);
+ const item={id:x.id||uid(),businessId:x.businessId,itemType:x.itemType,name:x.name.trim(),sku:x.sku.trim(),unitLabel:x.unitLabel||'unit',unitPrice:price,currency:x.currency||'BWP',description:x.description||'',isAvailable:x.isAvailable!=='false',trackStock:x.itemType==='product'&&x.stockQuantity!=='',stockQuantity:x.stockQuantity===''?null:Number(x.stockQuantity),discounts:existing?.discounts||[],status:existing?.status||'active'};
+ if(item.trackStock&&(!Number.isFinite(item.stockQuantity)||item.stockQuantity<0))throw Error('Enter a valid stock quantity.');
+ if(existing)Object.assign(existing,item);else{db.catalogItems=db.catalogItems||[];db.catalogItems.push(item);}
+ document.getElementById('catalogItemModalTitle').textContent='Add Product or Service';
 });
 attachForm('projectForm',x=>{
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
