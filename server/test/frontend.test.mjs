@@ -203,3 +203,24 @@ test("local financial transactions can be archived and restored without deletion
   assert.ok(html.includes("delete item.archivedAt;delete item.archiveReason;"));
   assert.ok(!html.includes("removeItem('expenses'"));
 });
+
+test("invoice numbers include business and client initials with a sequential suffix", () => {
+  assert.ok(html.includes("function invoiceInitials(value,max=4)"));
+  assert.ok(html.includes("function generateInvoiceNumber(businessId,clientName)"));
+  assert.ok(html.includes("readonly aria-describedby=\"invoiceNumberHelp\""));
+  assert.ok(adapter.includes("invoice_number"));
+});
+
+test("unpaid invoice editing requires a reason and preserves previous values", () => {
+  assert.ok(html.includes("function editInvoice(id)"));
+  assert.ok(html.includes("existing.editHistory.push"));
+  assert.ok(adapter.includes("window.editInvoice=function(id)"));
+  assert.ok(adapter.includes('method:"PATCH",body:{reason:reason.trim()'));
+});
+
+test("payment-level receipts are available from recorded invoice payments", () => {
+  assert.ok(adapter.includes("payments:(x.payments||[])"));
+  assert.ok(adapter.includes("window.printReceipt=function(id)"));
+  assert.ok(adapter.includes("RCT-"));
+  assert.ok(html.includes("function printReceipt(id)"));
+});
