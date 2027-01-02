@@ -1,12 +1,12 @@
 # FounderOS production readiness register
 
-**Status date:** 2026-12-30  
+**Status date:** 2027-01-02  
 **Repository:** Todd366/FounderOS  
 **Default branch:** main
 
 ## Evidence-based current state
 
-- The `index.html` opens in browser-local mode by default. A user can explicitly select **Connect server workspace** to load `founderos-api.js` and use the authenticated TypeScript API. Browser-local metadata remains in localStorage and file blobs in IndexedDB; PostgreSQL records remain separate. No automatic merge or migration is implemented. Team invitations, server audit events, account-password controls and scanned private document upload are available only in authenticated server mode. Browser-local document files are not virus-scanned or backed up off-device.
+- The `index.html` opens in browser-local mode by default. A user can explicitly select **Connect server workspace** to load `founderos-api.js` and use the authenticated TypeScript API. The sign-in screen no longer requires manual API-address entry; endpoint resolution uses deployment configuration, a meta setting or same-origin defaults. Browser-local metadata remains in localStorage and file blobs in IndexedDB; PostgreSQL records remain separate. No automatic merge or migration is implemented. Team invitations, server audit events, account-password controls and scanned private document upload are available only in authenticated server mode. Browser-local document files are not virus-scanned or backed up off-device.
 - Legacy browser records are not automatically migrated. Document uploads are server-backed in a private Docker volume with ClamAV scanning in the Compose runtime; this is not managed object storage and does not include off-site file backups. Existing browser-local files are not automatically migrated.
 - The root package now declares the actual `server` workspace; the broken reference to a nonexistent `web` workspace has been removed.
 - The API includes account registration/login, authenticated password changes with account-wide session revocation, active-account checks, business profile management, role-gated invitations, audited member-role changes and reasoned membership removal, client/project create and update workflows, invoice issue/payment/void workflows, financial transaction review, private document upload/version/download/verification/archival, document requirements, persistent tasks with edit/completion workflows, calendar events and founder preferences. Financial writes require the appropriate owner/admin/finance role and are audited.
