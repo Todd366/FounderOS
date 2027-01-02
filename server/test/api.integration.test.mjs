@@ -348,6 +348,8 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(invoiceEdit.status, 200);
   assert.equal(invoiceEdit.body.invoice.description, "Corrected service description");
+  const invoiceIdentityEdit = await request(`/api/businesses/${businessId}/invoices/${invoiceId}`, "PATCH", ownerToken, { invoiceNumber: "MANUAL-OVERRIDE", reason: "Attempting to change issued invoice identity." });
+  assert.equal(invoiceIdentityEdit.status, 400, "issued invoice number and client identity remain immutable");
   const viewerInvoiceEdit = await request(`/api/businesses/${businessId}/invoices/${invoiceId}`, "PATCH", otherToken, {
     description: "Unauthorized edit", reason: "Testing viewer write restrictions.",
   });
