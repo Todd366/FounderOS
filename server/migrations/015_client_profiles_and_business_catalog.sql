@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS client_activity (
   summary varchar(500) NOT NULL,
   details jsonb NOT NULL DEFAULT '{}'::jsonb,
   occurred_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (business_id,client_id) REFERENCES clients(business_id,id) ON DELETE RESTRICT
+  FOREIGN KEY (business_id,client_id) REFERENCES clients(business_id,id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS client_activity_timeline_idx
   ON client_activity(business_id,client_id,occurred_at DESC);
