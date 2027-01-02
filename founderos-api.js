@@ -265,6 +265,11 @@
       if(localOpen)localOpen(id);
     }catch(error){notify("Client profile could not be refreshed from the server: "+error.message);if(localOpen)localOpen(id);}
   };
+  window.updateServerCatalogDiscount=async function(itemId,discountId,discount){
+    const item=db.catalogItems.find(x=>x.id===itemId);if(!item)return;
+    await api("/api/businesses/"+encodeURIComponent(item.businessId)+"/catalog/"+encodeURIComponent(itemId)+"/discounts/"+encodeURIComponent(discountId),{method:"PATCH",body:discount});
+    await loadWorkspace();
+  };
   window.addServerCatalogDiscount=async function(itemId,discount){
     const item=db.catalogItems.find(x=>x.id===itemId);if(!item)return;
     await api("/api/businesses/"+encodeURIComponent(item.businessId)+"/catalog/"+encodeURIComponent(itemId)+"/discounts",{method:"POST",body:discount});
