@@ -672,6 +672,7 @@ app.post("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (r
     await client.query("SELECT id FROM businesses WHERE id=$1 FOR UPDATE",[businessId.data]);
     const result = await client.query(
       "INSERT INTO clients (business_id,name,email,phone,contact_label,relationship,company_name,billing_address,physical_address,tax_identifier,preferred_currency,payment_terms_days,notes,status,client_number) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'CL-' || lpad((COALESCE((SELECT MAX(substring(client_number FROM 4)::integer) FROM clients WHERE business_id=$1 AND substring(client_number FROM 4) ~ '^[0-9]+$'),0)+1)::text,5,'0')) RETURNING id,name,email,phone,contact_label,relationship,client_number,company_name,billing_address,physical_address,tax_identifier,preferred_currency,payment_terms_days,notes,status,created_at,updated_at",
+      [businessId.data, parsed.data.name, parsed.data.email ?? null, parsed.data.phone ?? null, parsed.data.contactLabel ?? null, parsed.data.relationship ?? null, parsed.data.companyName ?? null, parsed.data.billingAddress ?? null, parsed.data.physicalAddress ?? null, parsed.data.taxIdentifier ?? null, parsed.data.preferredCurrency ?? null, parsed.data.paymentTermsDays ?? 30, parsed.data.notes ?? null, parsed.data.status ?? "active"],
     );
     const record = result.rows[0];
     await client.query(
