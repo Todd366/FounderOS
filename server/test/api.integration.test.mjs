@@ -341,7 +341,7 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(invoice.status, 201);
   const invoiceId = invoice.body.invoice.id;
-  assert.match(invoice.body.invoice.invoice_number, /^[A-Z0-9]+-[A-Z0-9]+-\d{4}$/, "new invoice numbers include business initials, client initials and a sequence");
+  assert.match(invoice.body.invoice.invoice_number, /^[A-Z0-9]+-\d{4}-[A-Z0-9]+$/, "new invoice numbers include business initials, client initials and a sequence");
   const invoiceEdit = await request(`/api/businesses/${businessId}/invoices/${invoiceId}`, "PATCH", ownerToken, {
     description: "Corrected service description",
     reason: "Correcting the service description before payment.",
@@ -365,7 +365,7 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(nextInvoice.status, 201, "server generates the next invoice number");
   assert.notEqual(nextInvoice.body.invoice.invoice_number, invoice.body.invoice.invoice_number);
-  assert.match(nextInvoice.body.invoice.invoice_number, /^[A-Z0-9]+-[A-Z0-9]+-\d{4}$/);
+  assert.match(nextInvoice.body.invoice.invoice_number, /^[A-Z0-9]+-\d{4}-[A-Z0-9]+$/);
   const invalidDates = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
     invoiceNumber: "BAD-DATE-" + suffix.slice(0, 8),
     currency: "BWP",
