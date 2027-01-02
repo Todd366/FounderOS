@@ -279,3 +279,14 @@ test("business catalogue supports products, services, pricing, availability and 
   assert.ok(adapter.includes("/catalog"));
   assert.ok(adapter.includes("updateServerCatalogDiscount"));
 });
+
+
+test("invoice creation opens reliably and can start from a client profile", () => {
+  assert.ok(html.includes("function updateInvoiceNumber()"));
+  assert.ok(html.includes("function createInvoiceForClient(clientId)"));
+  assert.ok(html.includes('onclick="createInvoiceForClient(document.getElementById(\'clientProfileName\').dataset.clientId)"'));
+  assert.ok(html.includes('form.elements.businessId.value=client.businessId'));
+  assert.ok(html.includes('form.elements.client.value=client.name'));
+  assert.ok(html.includes('form.elements.clientId.value=client.id'));
+  assert.ok(html.includes("x.clientId=x.clientId||db.clients.find"));
+});
