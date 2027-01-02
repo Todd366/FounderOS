@@ -618,3 +618,46 @@ test("unpaid invoices can be voided with a required reason and an audit event", 
   const audit = await request("/api/businesses/" + business.body.business.id + "/audit-events", "GET", account.body.token);
   assert.ok(audit.body.events.some(x => x.event_type === "invoice.voided" && x.entity_id === invoice.body.invoice.id));
 });
+
+
+test("client profiles and business catalogue are tenant-scoped and editable", async () => {
+  const suffix=randomUUID();
+  const account=await request("/api/auth/register","POST",undefined,{email:"catalog-"+suffix+"@example.test",password:"correct-horse-battery-staple-2026",displayName:"Catalog Owner"});
+  assert.equal(account.status,201);
+  const business=await request("/api/businesses","POST",account.body.token,{name:"Catalogue Business "+suffix,currency:"BWP",countryCode:"BW",businessType:"Retail",legalStructure:"Sole Proprietor"});
+  assert.equal(business.status,201);
+  const businessId=business.body.business.id;
+  const createdClient=await request("/api/businesses/"+businessId+"/clients","POST",account.body.token,{
+    name:"Amina Molefe",email:"amina-"+suffix+"@example.test",phone:"+26771000000",companyName:"Amina Studio",
+    billingAddress:"Plot 10, Gaborone",physicalAddress:"Plot 11, Gaborone",preferredCurrency:"BWP",paymentTermsDays:14,
+    notes:"Prefers email communication.",status:"active"
+  });
+  assert.equal(createdClient.status,201);
+  assert.match(createdClient.body.client.client_number,/^CL-\d{5}$/);
+  const profile=await request("/api/businesses/"+businessId+"/clients/"+createdClient.body.client.id+"/profile","GET",account.body.token);
+  assert.equal(profile.status,200);
+  assert.equal(profile.body.client.company_name,"Amina Studio");
+  assert.equal(profile.body.client.payment_terms_days,14);
+  assert.deepEqual(profile.body.summary,{invoiced:0,paid:0,outstanding:0,pending:0,paid_count:0,overdue:0,partial:0});
+  const product=await request("/api/businesses/"+businessId+"/catalog","POST",account.body.token,{
+    itemType:"product",name:"FounderOS Notebook",sku:"NOTE-001",description:"Bound notebook",currency:"BWP",unitPrice:"45.00",
+    unitLabel:"each",isAvailable:true,trackStock:true,stockQuantity:12
+  });
+  assert.equal(product.status,201);
+  const itemId=product.body.item.id;
+  const discount=await request("/api/businesses/"+businessId+"/catalog/"+itemId+"/discounts","POST",account.body.token,{
+    name:"Launch offer",discountType:"percentage",discountValue:"10",isActive:true
+  });
+  assert.equal(discount.status,201);
+  const update=await request("/api/businesses/"+businessId+"/catalog/"+itemId+"/discounts/"+discount.body.discount.id,"PATCH",account.body.token,{
+    name:"Extended launch offer",discountValue:"15",isActive:true
+  });
+  assert.equal(update.status,200);
+  assert.equal(update.body.discount.discount_value,"15.00");
+  const listed=await request("/api/businesses/"+businessId+"/catalog","GET",account.body.token);
+  assert.equal(listed.status,200);
+  assert.equal(listed.body.items.length,1);
+  assert.equal(listed.body.items[0].discounts[0].name,"Extended launch offer");
+  const foreign=await request("/api/businesses/"+businessId+"/clients/"+createdClient.body.client.id+"/profile","GET","invalid-token");
+  assert.equal(foreign.status,401);
+});
