@@ -1165,14 +1165,14 @@ function renderProjects(){
 function renderInvoices(){
  const currency=selectedCurrency();
  document.getElementById('invoicesTable').innerHTML=filtered(db.invoices).map(invoice=>{
-  const historyAction=(invoice.editHistory||[]).length?'<button class="btn secondary small" onclick="viewInvoiceHistory(\\''+invoice.id+'\\')">History</button> ':'';
+  const historyAction=(invoice.editHistory||[]).length?'<button class="btn secondary small" onclick="viewInvoiceHistory(\''+invoice.id+'\')">History</button> ':'';
   const actions=invoice.status==='Paid'
-   ?'<span class="doc-meta">Payment reference: '+escapeHTML(invoice.paymentReference||'Not recorded')+'</span> <button class="btn secondary small" onclick="printReceipt(\\''+invoice.id+'\\')">Receipt</button> <button class="btn secondary small" onclick="uploadInvoiceReceipt(\\''+invoice.id+'\\')">Attach PDF</button> '+historyAction
+   ?'<span class="doc-meta">Payment reference: '+escapeHTML(invoice.paymentReference||'Not recorded')+'</span> <button class="btn secondary small" onclick="printReceipt(\''+invoice.id+'\')">Receipt</button> <button class="btn secondary small" onclick="uploadInvoiceReceipt(\''+invoice.id+'\')">Attach PDF</button> '+historyAction
    :invoice.status==='Void'
     ?'<span class="doc-meta">Void reason: '+escapeHTML(invoice.voidReason||'Not recorded')+'</span> '+historyAction
     :invoice.status==='Partially Paid'
      ?'<span class="doc-meta">Partial payment recorded</span> '+historyAction
-     :'<button class="btn secondary small" onclick="editInvoice(\\''+invoice.id+'\\')">Edit</button> <button class="btn secondary small" onclick="markPaid(\\''+invoice.id+'\\')">Record payment</button> <button class="btn danger small" onclick="voidInvoice(\\''+invoice.id+'\\')">Void</button> '+historyAction;
+     :'<button class="btn secondary small" onclick="editInvoice(\''+invoice.id+'\')">Edit</button> <button class="btn secondary small" onclick="markPaid(\''+invoice.id+'\')">Record payment</button> <button class="btn danger small" onclick="voidInvoice(\''+invoice.id+'\')">Void</button> '+historyAction;
   return `<tr><td>${escapeHTML(businessName(invoice.businessId))}</td><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.client)}</td><td>${money(convert(invoice.amount,invoice.currency||'BWP',currency),currency)}</td><td>${escapeHTML(invoice.date)}${invoice.dueDate?'<div class="doc-meta">Due: '+escapeHTML(invoice.dueDate)+'</div>':''}</td><td>${statusHTML(invoice.status)}</td><td><button class="btn secondary small" onclick="printInvoice('${invoice.id}')">Print</button> ${actions}</td></tr>`;
  }).join('')||emptyRow(7);
 }
