@@ -686,7 +686,7 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
     const clientInitials = invoiceInitials(clientName, 4);
     const prefix = companyInitials + "-";
     const suffix = "-" + clientInitials;
-    const sequence = await client.query("SELECT COALESCE(MAX(substring(invoice_number FROM length($2)+1 FOR 4)::integer),0)+1 AS next_number FROM invoices WHERE business_id=$1 AND invoice_number LIKE $2 || '____' || $3 AND substring(invoice_number FROM length($2)+1 FOR 4) ~ '^[0-9]{4}'", [businessId.data, prefix, suffix]);
+    const sequence = await client.query("SELECT COALESCE(MAX(substring(invoice_number FROM length($2)+1 FOR length(invoice_number)-length($2)-length($3))::integer),0)+1 AS next_number FROM invoices WHERE business_id=$1 AND invoice_number LIKE $2 || '%' || $3 AND right(invoice_number,length($3))=$3 AND length(invoice_number)>length($2)+length($3) AND substring(invoice_number FROM length($2)+1 FOR length(invoice_number)-length($2)-length($3)) !~ '[^0-9]'", [businessId.data, prefix, suffix]);
     const invoiceNumber = prefix + String(Number(sequence.rows[0].next_number)).padStart(4, "0") + suffix;
     const result = await client.query(
       `INSERT INTO invoices (business_id,client_id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_by,client_name,description,vat_applicable)
