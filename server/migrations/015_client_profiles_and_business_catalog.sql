@@ -87,16 +87,3 @@ CREATE TABLE IF NOT EXISTS client_activity (
 CREATE INDEX IF NOT EXISTS client_activity_timeline_idx
   ON client_activity(business_id,client_id,occurred_at DESC);
 
-ALTER TABLE client_documents ENABLE ROW LEVEL SECURITY;
-ALTER TABLE client_activity ENABLE ROW LEVEL SECURITY;
-ALTER TABLE business_catalog_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE catalog_discounts ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY client_documents_business_scope ON client_documents
-  USING (EXISTS (SELECT 1 FROM business_memberships m WHERE m.business_id=client_documents.business_id AND m.user_id=auth.uid() AND m.revoked_at IS NULL));
-CREATE POLICY client_activity_business_scope ON client_activity
-  USING (EXISTS (SELECT 1 FROM business_memberships m WHERE m.business_id=client_activity.business_id AND m.user_id=auth.uid() AND m.revoked_at IS NULL));
-CREATE POLICY business_catalog_items_business_scope ON business_catalog_items
-  USING (EXISTS (SELECT 1 FROM business_memberships m WHERE m.business_id=business_catalog_items.business_id AND m.user_id=auth.uid() AND m.revoked_at IS NULL));
-CREATE POLICY catalog_discounts_business_scope ON catalog_discounts
-  USING (EXISTS (SELECT 1 FROM business_memberships m WHERE m.business_id=catalog_discounts.business_id AND m.user_id=auth.uid() AND m.revoked_at IS NULL));
