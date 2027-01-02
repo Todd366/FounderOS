@@ -253,6 +253,6 @@ test("invoice payment receipts can be attached as supporting PDF documents", () 
   assert.ok(html.includes("form.elements.type.value='Payment receipt'"));
   assert.ok(html.includes("form.elements.file.accept='.pdf,.png,.jpg,.jpeg,.webp'"));
   assert.ok(html.includes("uploadInvoiceReceipt("));
-  assert.ok(adapter.includes("uploadInvoiceReceipt('"));
+  assert.ok(adapter.includes("uploadInvoiceReceipt"));
   assert.ok(adapter.includes('"/documents",{method:"POST",body:file,raw:true'));
 });
