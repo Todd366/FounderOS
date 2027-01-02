@@ -640,6 +640,27 @@ app.get("/api/businesses/:businessId/clients/:clientId/profile", requireAuth, as
   return res.json({...profile,invoices:classified,summary:totals});
 }));
 
+app.post("/api/businesses/:businessId/clients/:clientId/documents/:documentId", requireAuth, asyncRoute(async(req,res)=>{
+  const businessId=z.string().uuid().safeParse(req.params.businessId),clientId=z.string().uuid().safeParse(req.params.clientId),documentId=z.string().uuid().safeParse(req.params.documentId);
+  if(!businessId.success||!clientId.success||!documentId.success)return res.status(400).json({error:"Invalid resource identifier"});
+  const linked=await withTransaction(async client=>{
+    const role=await membershipRole(client,req.userId!,businessId.data);
+    if(!role||!["owner","admin","operator"].includes(role))return null;
+    const result=await client.query(
+      "INSERT INTO client_documents (business_id,client_id,document_id,linked_by) SELECT $1,c.id,d.id,$4 FROM clients c JOIN business_documents d ON d.business_id=c.business_id WHERE c.id=$2 AND c.business_id=$1 AND d.id=$3 AND d.status<>'archived' ON CONFLICT DO NOTHING RETURNING client_id,document_id",
+      [businessId.data,clientId.data,documentId.data,req.userId]);
+    if(!result.rowCount){
+      const exists=await client.query("SELECT 1 FROM clients c JOIN business_documents d ON d.business_id=c.business_id WHERE c.id=$1 AND c.business_id=$2 AND d.id=$3 AND d.status<>'archived'",[clientId.data,businessId.data,documentId.data]);
+      if(!exists.rowCount)return false;
+    }
+    await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'client.document_linked','client',$3,$4)",[businessId.data,req.userId,clientId.data,JSON.stringify({documentId:documentId.data})]);
+    return true;
+  });
+  if(linked===null)return res.status(404).json({error:"Business not found"});
+  if(linked===false)return res.status(404).json({error:"Client or document not found in this business"});
+  return res.status(201).json({linked:true});
+}));
+
 app.post("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (req, res) => {
   const businessId = z.string().uuid().safeParse(req.params.businessId);
   const parsed = clientSchema.safeParse(req.body);
