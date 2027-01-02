@@ -1162,9 +1162,12 @@ function renderProjects(){
 function renderInvoices(){
  const currency=selectedCurrency();
  document.getElementById('invoicesTable').innerHTML=filtered(db.invoices).map(invoice=>{
-  const actions=invoice.status==='Paid'||invoice.status==='Void'
-   ?'<span class="doc-meta">'+(invoice.status==='Paid'?'Payment reference: '+escapeHTML(invoice.paymentReference||'Not recorded'):'Void reason: '+escapeHTML(invoice.voidReason||'Not recorded'))+'</span>'
-   :'<button class="btn secondary small" onclick="editInvoice(\\''+invoice.id+'\\')">Edit</button> <button class="btn secondary small" onclick="markPaid(\\''+invoice.id+'\\')">Record payment</button> <button class="btn danger small" onclick="voidInvoice(\\''+invoice.id+'\\')">Void</button>';
+  const historyAction=(invoice.editHistory||[]).length?'<button class="btn secondary small" onclick="viewInvoiceHistory(\\''+invoice.id+'\\')">History</button> ':'';
+  const actions=invoice.status==='Paid'
+   ?'<span class="doc-meta">Payment reference: '+escapeHTML(invoice.paymentReference||'Not recorded')+'</span> <button class="btn secondary small" onclick="printReceipt(\\''+invoice.id+'\\')">Receipt</button> '+historyAction
+   :invoice.status==='Void'
+    ?'<span class="doc-meta">Void reason: '+escapeHTML(invoice.voidReason||'Not recorded')+'</span> '+historyAction
+    :'<button class="btn secondary small" onclick="editInvoice(\\''+invoice.id+'\\')">Edit</button> <button class="btn secondary small" onclick="markPaid(\\''+invoice.id+'\\')">Record payment</button> <button class="btn danger small" onclick="voidInvoice(\\''+invoice.id+'\\')">Void</button> '+historyAction;
   return `<tr><td>${escapeHTML(businessName(invoice.businessId))}</td><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.client)}</td><td>${money(convert(invoice.amount,invoice.currency||'BWP',currency),currency)}</td><td>${escapeHTML(invoice.date)}</td><td>${statusHTML(invoice.status)}</td><td><button class="btn secondary small" onclick="printInvoice('${invoice.id}')">Print</button> ${actions}</td></tr>`;
  }).join('')||emptyRow(7);
 }
@@ -1844,6 +1847,24 @@ function voidInvoice(id){
  if(!confirm('Void invoice '+invoice.number+'? The record will be preserved.'))return;
  invoice.status='Void';invoice.voidReason=reason.trim();invoice.voidedAt=new Date().toISOString();
  save();notify('Invoice voided locally. The original record and reason were preserved.');
+}
+function viewInvoiceHistory(id){
+ const invoice=db.invoices.find(item=>item.id===id);if(!invoice)return;
+ const entries=invoice.editHistory||[];if(!entries.length)return notify('No invoice edit history is recorded.');
+ const detail=entries.map((entry,index)=>{
+  const before=entry.previous||{};
+  return (index+1)+'. '+new Date(entry.at).toLocaleString()+'\\nReason: '+entry.reason+'\\nPrevious amount: '+before.amount+' '+before.currency+'\\nPrevious date: '+before.date+'\\nPrevious VAT: '+before.vat+'\\nPrevious description: '+(before.description||'—');
+ }).join('\\n\\n');
+ alert('Invoice edit history — '+invoice.number+'\\n\\n'+detail);
+}
+function printReceipt(id){
+ const invoice=db.invoices.find(item=>item.id===id);if(!invoice||invoice.status!=='Paid')return;
+ const business=getBusiness(invoice.businessId);if(!business)return;
+ const total=Number(invoice.totalAmount??(Number(invoice.amount||0)+Number(invoice.taxAmount||0)));
+ const receiptNumber='RCT-'+invoice.number;
+ const w=window.open('','_blank');if(!w){notify('Allow popups to print the receipt.');return;}
+ w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Receipt '+escapeHTML(receiptNumber)+'</title><style>body{font-family:Arial,sans-serif;padding:40px;color:#172B45;max-width:760px;margin:auto}h1{color:#0B1F3A}table{width:100%;border-collapse:collapse;margin:28px 0}td{padding:12px;border-bottom:1px solid #dbe3ec}.notice{margin-top:28px;padding:14px;border:1px solid #d8a441;background:#fff8e8;color:#6f4b00;font-size:12px;line-height:1.5}</style></head><body><h1>'+escapeHTML(business.name)+'</h1><p>'+escapeHTML(business.email||'')+'<br>'+escapeHTML(business.phone||'')+'</p><h2>PAYMENT RECEIPT</h2><p>Receipt: '+escapeHTML(receiptNumber)+'<br>Invoice: '+escapeHTML(invoice.number)+'<br>Date recorded: '+escapeHTML(invoice.paidAt?new Date(invoice.paidAt).toLocaleString():'Not recorded')+'</p><p>Received from: '+escapeHTML(invoice.client)+'</p><table><tr><td>Invoice amount</td><td>'+escapeHTML(money(total,invoice.currency))+'</td></tr><tr><td>Payment reference</td><td>'+escapeHTML(invoice.paymentReference||'Not supplied')+'</td></tr><tr><td><strong>Total recorded</strong></td><td><strong>'+escapeHTML(money(total,invoice.currency))+'</strong></td></tr></table><p>Related invoice: '+escapeHTML(invoice.number)+'</p><div class="notice">This receipt records a payment reference entered in the FounderOS browser-local workspace. The payment has not been independently verified against bank, cash or payment-provider evidence. This document is not proof of cleared funds.</div></body></html>');
+ w.document.close();w.print();
 }
 function printInvoice(id){
  const x=db.invoices.find(i=>i.id===id);
