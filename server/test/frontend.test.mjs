@@ -256,3 +256,25 @@ test("invoice payment receipts can be attached as supporting PDF documents", () 
   assert.ok(adapter.includes("uploadInvoiceReceipt"));
   assert.ok(adapter.includes('"/documents",{method:"POST",body:file,raw:true'));
 });
+
+
+test("client profiles expose separated invoice states and supporting client records", () => {
+  assert.ok(html.includes('id="clientProfilePanel"'));
+  assert.ok(html.includes('id="clientPendingInvoices"'));
+  assert.ok(html.includes('id="clientPaidInvoices"'));
+  assert.ok(html.includes('id="clientOverdueInvoices"'));
+  assert.ok(html.includes('id="clientPartialInvoices"'));
+  assert.ok(html.includes("function openClientProfile(id)"));
+  assert.ok(html.includes("function linkClientDocument()"));
+  assert.ok(adapter.includes("/clients/"+'"+encodeURIComponent(id)+"/profile'));
+});
+
+test("business catalogue supports products, services, pricing, availability and editable discounts", () => {
+  assert.ok(html.includes('id="catalog"'));
+  assert.ok(html.includes('id="catalogItemForm"'));
+  assert.ok(html.includes("function renderCatalog()"));
+  assert.ok(html.includes("function addCatalogDiscount(id)"));
+  assert.ok(html.includes("function editCatalogDiscount(itemId,discountId)"));
+  assert.ok(adapter.includes("/catalog"));
+  assert.ok(adapter.includes("updateServerCatalogDiscount"));
+});
