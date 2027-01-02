@@ -31,7 +31,7 @@ for (const [, handler] of inlineHandlers) {
 
 for (const id of [
   "businessForm", "clientForm", "projectForm", "invoiceForm", "expenseForm",
-  "taskForm", "eventForm", "documentForm", "team", "audit", "passwordChangeForm",
+  "taskForm", "eventForm", "documentForm", "quotationForm", "team", "audit", "passwordChangeForm",
 ]) {
   assert.ok(ids.includes(id), "Expected existing workflow element #" + id + " to remain present.");
 }
