@@ -152,7 +152,8 @@ const quotationSchema = z.object({
   description: z.string().trim().max(2000).optional(), templateId: z.enum(["classic","modern","minimal","corporate","bold","elegant","compact"]).default("classic"),
 }).refine(x=>x.validUntil>=x.issuedOn,{path:["validUntil"],message:"Validity date cannot be before issue date"});
 const quotationPatchSchema = z.object({
-  status:z.enum(["draft","sent","accepted","declined","expired"]).optional(),
+  status:z.enum(["draft","sent","accepted","declined","expired","converted"]).optional(),
+  convertedInvoiceId:z.string().uuid().optional(),
   subtotal:z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(),taxAmount:z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(),
   description:z.string().trim().max(2000).optional(),validUntil:z.string().date().optional(),
 }).strict().refine(x=>Object.keys(x).length>0);
@@ -906,7 +907,8 @@ app.patch("/api/businesses/:businessId/quotations/:quotationId", requireAuth, as
     const role=await membershipRole(client,req.userId!,businessId.data);if(!role||!["owner","admin","finance","operator"].includes(role))return null;
     const current=await client.query("SELECT status FROM business_quotations WHERE id=$1 AND business_id=$2 FOR UPDATE",[quotationId.data,businessId.data]);
     if(!current.rowCount||current.rows[0].status==="converted")return false;
-    const result=await client.query("UPDATE business_quotations SET status=COALESCE($3,status),subtotal=COALESCE($4,subtotal),tax_amount=COALESCE($5,tax_amount),description=COALESCE($6,description),valid_until=COALESCE($7,valid_until),updated_at=now() WHERE id=$1 AND business_id=$2 RETURNING id,quote_number,client_id,client_name,currency,subtotal,tax_amount,status,issued_on,valid_until,description,template_id,converted_invoice_id,created_at,updated_at",[quotationId.data,businessId.data,parsed.data.status??null,parsed.data.subtotal??null,parsed.data.taxAmount??null,parsed.data.description??null,parsed.data.validUntil??null]);
+    if(parsed.data.status==="converted"){if(!parsed.data.convertedInvoiceId)return false;const invoice=await client.query("SELECT id FROM invoices WHERE id=$1 AND business_id=$2",[parsed.data.convertedInvoiceId,businessId.data]);if(!invoice.rowCount)return false;}
+    const result=await client.query("UPDATE business_quotations SET status=COALESCE($3,status),converted_invoice_id=COALESCE($4,converted_invoice_id),subtotal=COALESCE($5,subtotal),tax_amount=COALESCE($6,tax_amount),description=COALESCE($7,description),valid_until=COALESCE($8,valid_until),updated_at=now() WHERE id=$1 AND business_id=$2 RETURNING id,quote_number,client_id,client_name,currency,subtotal,tax_amount,status,issued_on,valid_until,description,template_id,converted_invoice_id,created_at,updated_at",[quotationId.data,businessId.data,parsed.data.status??null,parsed.data.convertedInvoiceId??null,parsed.data.subtotal??null,parsed.data.taxAmount??null,parsed.data.description??null,parsed.data.validUntil??null]);
     await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'quotation.updated','quotation',$3,$4)",[businessId.data,req.userId,quotationId.data,JSON.stringify({changedFields:Object.keys(parsed.data)})]);
     return result.rows[0];
   });
