@@ -367,6 +367,11 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   });
   assert.equal(nextInvoice.status, 201, "server generates the next invoice number");
   assert.notEqual(nextInvoice.body.invoice.invoice_number, invoice.body.invoice.invoice_number);
+  const firstParts = invoice.body.invoice.invoice_number.split("-");
+  const nextParts = nextInvoice.body.invoice.invoice_number.split("-");
+  assert.equal(nextParts[0], firstParts[0]);
+  assert.equal(nextParts[2], firstParts[2]);
+  assert.equal(Number(nextParts[1]), Number(firstParts[1]) + 1);
   assert.match(nextInvoice.body.invoice.invoice_number, /^[A-Z0-9]+-\d{4}-[A-Z0-9]+$/);
   const invalidDates = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
     invoiceNumber: "BAD-DATE-" + suffix.slice(0, 8),
