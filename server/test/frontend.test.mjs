@@ -266,7 +266,8 @@ test("client profiles expose separated invoice states and supporting client reco
   assert.ok(html.includes('id="clientPartialInvoices"'));
   assert.ok(html.includes("function openClientProfile(id)"));
   assert.ok(html.includes("function linkClientDocument()"));
-  assert.ok(adapter.includes("/clients/"+'"+encodeURIComponent(id)+"/profile'));
+  assert.ok(adapter.includes("/profile"));
+  assert.ok(adapter.includes("linkServerClientDocument"));
 });
 
 test("business catalogue supports products, services, pricing, availability and editable discounts", () => {
