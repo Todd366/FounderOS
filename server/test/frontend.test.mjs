@@ -178,7 +178,7 @@ test("form controls receive programmatic label associations", () => {
 });
 
 test("modal close and task completion controls expose accessible names", () => {
-  assert.equal([...html.matchAll(/<button class="close"[^>]*aria-label="Close dialog"/g)].length, 9);
+  assert.equal([...html.matchAll(/<button class="close"[^>]*aria-label="Close dialog"/g)].length, 10);
   assert.ok(html.includes('aria-label="Mark ${escapeHTML(x.title)} complete"'));
 });
 
@@ -278,4 +278,44 @@ test("business catalogue supports products, services, pricing, availability and 
   assert.ok(html.includes("function editCatalogDiscount(itemId,discountId)"));
   assert.ok(adapter.includes("/catalog"));
   assert.ok(adapter.includes("updateServerCatalogDiscount"));
+});
+
+
+test("invoice creation opens reliably and can start from a client profile", () => {
+  assert.ok(html.includes("function updateInvoiceNumber()"));
+  assert.ok(html.includes("function createInvoiceForClient(clientId)"));
+  assert.ok(html.includes('onclick="createInvoiceForClient(document.getElementById(\'clientProfileName\').dataset.clientId)"'));
+  assert.ok(html.includes('form.elements.businessId.value=client.businessId'));
+  assert.ok(html.includes('form.elements.client.value=client.name'));
+  assert.ok(html.includes('form.elements.clientId.value=client.id'));
+  assert.ok(html.includes("x.clientId=x.clientId||db.clients.find"));
+});
+
+
+test("billing supports quotations with status tracking and invoice conversion", () => {
+  assert.ok(html.includes('id="quotationForm"'));
+  assert.ok(html.includes('id="quotationsTable"'));
+  assert.ok(html.includes("function showQuotationModal"));
+  assert.ok(html.includes("function renderQuotations"));
+  assert.ok(html.includes("function convertQuotationToInvoice"));
+  assert.ok(html.includes("sourceQuotationId:q.id"));
+  assert.ok(html.includes("validUntil<x.date"));
+});
+
+test("invoice, quotation and receipt documents share seven selectable layouts", () => {
+  for (const template of ["classic","modern","minimal","corporate","bold","elegant","compact"]) {
+    assert.ok(html.includes('value="' + template + '"'), "missing document template " + template);
+  }
+  assert.ok(html.includes("function documentHtml"));
+  assert.ok(html.includes("function printQuotation"));
+  assert.ok(html.includes("function printInvoice"));
+});
+
+test("business document branding supports logo and retained PDF template uploads", () => {
+  assert.ok(html.includes('id="businessLogoFile"'));
+  assert.ok(html.includes('id="businessPdfTemplateFile"'));
+  assert.ok(html.includes("function prepareBusinessLogo"));
+  assert.ok(html.includes("function openBusinessPdfTemplate"));
+  assert.ok(html.includes("logoDataUrl"));
+  assert.ok(html.includes("customTemplateKey"));
 });

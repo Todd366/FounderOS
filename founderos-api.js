@@ -195,20 +195,21 @@
     return decimalOfCents((centsOf(amount) * scaledRate + 500000n) / 1000000n);
   }
   function mapBusiness(b) {
-    return {id:b.id,name:b.name,type:b.business_type||"Other",legal:b.legal_structure||"Other",legalName:b.legal_name||"",registration:b.registration_number||"",email:b.email||"",phone:b.phone||"",currency:b.currency,vatRegistered:b.vat_registered?"yes":"no",vatRate:num(b.vat_rate,14),taxRate:num(b.income_tax_rate,10),status:({active:"Active",planning:"Planning",paused:"Paused",closed:"Closed"})[b.status]||b.status,role:b.role};
+    return {id:b.id,name:b.name,type:b.business_type||"Other",legal:b.legal_structure||"Other",legalName:b.legal_name||"",registration:b.registration_number||"",email:b.email||"",phone:b.phone||"",currency:b.currency,vatRegistered:b.vat_registered?"yes":"no",vatRate:num(b.vat_rate,14),taxRate:num(b.income_tax_rate,10),status:({active:"Active",planning:"Planning",paused:"Paused",closed:"Closed"})[b.status]||b.status,logoDataUrl:b.logo_data_url||"",invoiceTemplateId:b.invoice_template_id||"classic",quotationTemplateId:b.quotation_template_id||"classic",role:b.role};
   }
   async function loadWorkspace() {
     notifyStatus("Synchronizing workspace…","pending");
     const results = await Promise.all([api("/api/auth/me"),api("/api/businesses"),api("/api/tasks"),api("/api/events"),api("/api/preferences")]);
     const me=results[0].user, businesses=(results[1].businesses||[]).map(mapBusiness);
     $("#founderosUserLabel").textContent=me.display_name||me.email;
-    const clients=[],projects=[],invoices=[],expenses=[],income=[],documents=[],catalogItems=[],documentAudit=[],documentRequirements={},members={},invitations={},auditEvents={};
+    const clients=[],projects=[],invoices=[],quotations=[],expenses=[],income=[],documents=[],catalogItems=[],documentAudit=[],documentRequirements={},members={},invitations={},auditEvents={};
     for (let offset=0; offset<businesses.length; offset+=3) {
       await Promise.all(businesses.slice(offset,offset+3).map(async b => {
       const id=encodeURIComponent(b.id);
-      const r=await Promise.all([api("/api/businesses/"+id+"/clients"),api("/api/businesses/"+id+"/projects"),api("/api/businesses/"+id+"/invoices"),api("/api/businesses/"+id+"/transactions"),api("/api/businesses/"+id+"/documents"),api("/api/businesses/"+id+"/document-requirements"),api("/api/businesses/"+id+"/audit-events?limit=100").catch(()=>({events:[]})),api("/api/businesses/"+id+"/members").catch(()=>({members:[]})),api("/api/businesses/"+id+"/invitations").catch(()=>({invitations:[]})),api("/api/businesses/"+id+"/catalog").catch(()=>({items:[]}))]);
+      const r=await Promise.all([api("/api/businesses/"+id+"/clients"),api("/api/businesses/"+id+"/projects"),api("/api/businesses/"+id+"/invoices"),api("/api/businesses/"+id+"/transactions"),api("/api/businesses/"+id+"/documents"),api("/api/businesses/"+id+"/document-requirements"),api("/api/businesses/"+id+"/audit-events?limit=100").catch(()=>({events:[]})),api("/api/businesses/"+id+"/members").catch(()=>({members:[]})),api("/api/businesses/"+id+"/invitations").catch(()=>({invitations:[]})),api("/api/businesses/"+id+"/catalog").catch(()=>({items:[]})),api("/api/businesses/"+id+"/quotations").catch(()=>({quotations:[]}))]);
       (r[0].clients||[]).forEach(x=>clients.push({id:x.id,businessId:b.id,name:x.name,email:x.email||"",phone:x.phone||"",contact:x.contact_label||x.email||x.phone||"",project:x.relationship||"",clientNumber:x.client_number||"",companyName:x.company_name||"",billingAddress:x.billing_address||"",physicalAddress:x.physical_address||"",taxIdentifier:x.tax_identifier||"",preferredCurrency:x.preferred_currency||"",paymentTermsDays:num(x.payment_terms_days,30),notes:x.notes||"",status:x.status||"active"}));
       (r[9].items||[]).forEach(x=>catalogItems.push({id:x.id,businessId:b.id,itemType:x.item_type,name:x.name,sku:x.sku||"",description:x.description||"",currency:x.currency,unitPrice:num(x.unit_price),unitLabel:x.unit_label||"unit",isAvailable:x.is_available,trackStock:x.track_stock,stockQuantity:x.stock_quantity===null?null:num(x.stock_quantity),status:x.status,discounts:(x.discounts||[]).map(d=>({id:d.id,name:d.name,discountType:d.discount_type,discountValue:num(d.discount_value),currency:d.currency,startsOn:d.starts_on,endsOn:d.ends_on,code:d.code,isActive:d.is_active,maxRedemptions:d.max_redemptions}))}));
+       (r[10].quotations||[]).forEach(x=>quotations.push({id:x.id,businessId:b.id,number:x.quote_number,clientId:x.client_id||"",client:x.client_name,amount:num(x.subtotal),taxAmount:num(x.tax_amount),currency:x.currency,date:String(x.issued_on).slice(0,10),validUntil:String(x.valid_until).slice(0,10),description:x.description||"",templateId:x.template_id||"classic",status:({draft:"Draft",sent:"Sent",accepted:"Accepted",declined:"Declined",expired:"Expired",converted:"Converted"})[x.status]||x.status,convertedInvoiceId:x.converted_invoice_id||""}));
       (r[1].projects||[]).forEach(x=>projects.push({id:x.id,businessId:b.id,name:x.name,client:x.client_label||x.client_name||"",deadline:x.due_date?String(x.due_date).slice(0,10):"",status:({planning:"Planning",active:"Active",on_hold:"On Hold",completed:"Completed",cancelled:"Cancelled"})[x.status]||x.status}));
       (r[2].invoices||[]).forEach(x=>{const paid=num(x.paid_amount,0),sub=num(x.subtotal,0),tax=num(x.tax_amount,0),subText=String(x.subtotal||"0.00"),taxText=String(x.tax_amount||"0.00"),paidText=String(x.paid_amount||"0.00"),remaining=decimalOfCents(centsOf(subText)+centsOf(taxText)-centsOf(paidText));invoices.push({id:x.id,businessId:b.id,clientId:x.client_id||"",number:x.invoice_number,client:x.client_name||"Client",amount:sub,taxAmount:tax,totalAmount:sub+tax,paidAmount:paid,amountDecimal:subText,taxAmountDecimal:taxText,paidAmountDecimal:paidText,remainingAmount:remaining,currency:x.currency,date:String(x.issued_on||x.created_at||"").slice(0,10),dueDate:String(x.due_on||"").slice(0,10),status:x.status==="paid"?"Paid":x.status==="void"?"Void":x.status==="overdue"?"Overdue":x.status==="partially_paid"?"Partially Paid":"Pending",vat:x.vat_applicable?"yes":"no",description:x.description||"",evidenceTransactionIds:x.evidence_transaction_ids||[],payments:(x.payments||[]).map(p=>({id:p.id,amount:String(p.amount),currency:p.currency,paidOn:String(p.paid_on||"").slice(0,10),paymentReference:p.payment_reference||"",evidenceTransactionId:p.evidence_transaction_id||"",createdAt:p.created_at||""}))});});
       (r[3].transactions||[]).forEach(x=>{const item={id:x.id,businessId:b.id,description:x.description,category:x.category||"Other",amount:num(x.amount),amountDecimal:String(x.amount),currency:x.currency,date:String(x.occurred_on).slice(0,10),vat:x.vat_included?"yes":"no",type:x.transaction_type==="owner_drawing"?"Owner Drawing":"Business Expense",verificationStatus:x.review_status,transactionType:x.transaction_type};if(x.transaction_type==="income")income.push(item);if(["expense","owner_drawing"].includes(x.transaction_type))expenses.push(item);});
@@ -236,7 +237,7 @@
       }));
     }
     const taskRows=results[2].tasks||[],eventRows=results[3].events||[],prefs=results[4].preferences||{};
-    db.businesses=businesses; db.clients=clients; db.catalogItems=catalogItems; db.projects=projects; db.invoices=invoices; db.expenses=expenses; db.income=income; db.documents=documents; db.documentAudit=documentAudit; db.documentRequirements=documentRequirements; db.members=members; db.invitations=invitations; db.auditEvents=auditEvents;
+    db.businesses=businesses; db.clients=clients; db.catalogItems=catalogItems; db.projects=projects; db.invoices=invoices; db.quotations=quotations; db.expenses=expenses; db.income=income; db.documents=documents; db.documentAudit=documentAudit; db.documentRequirements=documentRequirements; db.members=members; db.invitations=invitations; db.auditEvents=auditEvents;
     db.tasks=taskRows.map(x=>({id:x.id,workspace:x.workspace,businessId:x.business_id,title:x.title,category:x.category,priority:x.priority,date:x.due_date?String(x.due_date).slice(0,10):"",done:x.is_done}));
     db.currentUserId=results[0].user.id;db.events=eventRows.map(x=>({id:x.id,businessId:x.business_id,ownerUserId:x.owner_user_id,title:x.title,category:x.category,day:x.day_name,start:String(x.starts_at).slice(0,5),end:String(x.ends_at).slice(0,5)}));
     db.settings={...db.settings,founderName:prefs.founderName||me.display_name||"",defaultCurrency:prefs.defaultCurrency||"BWP",exchangeRate:num(prefs.exchangeRate,0)};
@@ -245,7 +246,29 @@
     notifyStatus("Connected · "+businesses.length+" business workspace(s)","success");
   }
   window.loadWorkspace=loadWorkspace;
-  window.editClient=function(id){
+  window.openBusinessPdfTemplate=function(id){
+     const doc=db.documents.find(x=>x.businessId===id&&x.type==="Invoice / quotation PDF template"&&x.status!=="Archived");
+     if(!doc)return notify("No custom PDF template is saved for this business.");
+     downloadDocumentFile(doc.id).catch(err=>notify(err.message));
+   };
+   window.setQuotationStatus=async function(id,status){
+     const q=db.quotations.find(x=>x.id===id);if(!q)return;
+     const map={Draft:"draft",Sent:"sent",Accepted:"accepted",Declined:"declined",Expired:"expired"};
+     if(!map[status])return;
+     try{await api("/api/businesses/"+encodeURIComponent(q.businessId)+"/quotations/"+encodeURIComponent(id),{method:"PATCH",body:{status:map[status]}});await loadWorkspace();notify("Quotation status updated.");}catch(err){notify(err.message);}
+   };
+   window.convertQuotationToInvoice=async function(id){
+     const q=db.quotations.find(x=>x.id===id);if(!q||q.status==="Converted")return;
+     if(q.status!=="Accepted"&&!confirm("This quotation is not marked Accepted. Convert it to an invoice anyway?"))return;
+     const client=db.clients.find(x=>x.id===q.clientId),amount=normalizedAmount(q.amount),tax=normalizedAmount(q.taxAmount||0);
+     try{
+       const d=new Date();d.setDate(d.getDate()+num(client?.paymentTermsDays,30));
+       const created=await api("/api/businesses/"+encodeURIComponent(q.businessId)+"/invoices",{method:"POST",body:{clientId:q.clientId||undefined,clientName:q.client,currency:q.currency,subtotal:amount,taxAmount:tax,issuedOn:new Date().toISOString().slice(0,10),dueOn:d.toISOString().slice(0,10),description:q.description||"",vatApplicable:Number(tax)>0,status:"issued"}});
+       await api("/api/businesses/"+encodeURIComponent(q.businessId)+"/quotations/"+encodeURIComponent(id),{method:"PATCH",body:{status:"converted",convertedInvoiceId:created.invoice.id}});
+       await loadWorkspace();notify("Quotation converted into invoice "+created.invoice.invoice_number+".");
+     }catch(err){notify("Quotation conversion: "+err.message);}
+   };
+   window.editClient=function(id){
     const item=db.clients.find(x=>x.id===id);if(!item)return;
     window.showModal("clientModal");
     const form=$("#clientForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.contact.value=item.contact||"";form.elements.email.value=item.email||"";form.elements.phone.value=item.phone||"";form.elements.companyName.value=item.companyName||"";form.elements.project.value=item.project||"";form.elements.preferredCurrency.value=item.preferredCurrency||"";form.elements.paymentTermsDays.value=item.paymentTermsDays??30;form.elements.taxIdentifier.value=item.taxIdentifier||"";form.elements.status.value=item.status||"active";form.elements.billingAddress.value=item.billingAddress||"";form.elements.physicalAddress.value=item.physicalAddress||"";form.elements.notes.value=item.notes||"";
@@ -310,7 +333,7 @@
     $("#taskModalTitle").textContent="Edit Task";
   };
   function values(form){return Object.fromEntries(new FormData(form).entries());}
-  function businessPayload(x){return {name:x.name.trim(),legalName:x.name,registrationNumber:x.registration||"",currency:x.currency||"BWP",countryCode:"BW",status:(x.status||"Active").toLowerCase(),businessType:x.type||"Other",legalStructure:x.legal||"Other",email:x.email||"",phone:x.phone||"",vatRegistered:x.vatRegistered==="yes",vatRate:num(x.vatRate,14),incomeTaxRate:num(x.taxRate,10)};}
+  function businessPayload(x){return {name:x.name.trim(),legalName:x.name,registrationNumber:x.registration||"",currency:x.currency||"BWP",countryCode:"BW",status:(x.status||"Active").toLowerCase(),businessType:x.type||"Other",legalStructure:x.legal||"Other",email:x.email||"",phone:x.phone||"",vatRegistered:x.vatRegistered==="yes",vatRate:num(x.vatRate,14),incomeTaxRate:num(x.taxRate,10),logoDataUrl:x.logoDataUrl||"",invoiceTemplateId:x.invoiceTemplateId||"classic",quotationTemplateId:x.quotationTemplateId||"classic"};}
   function contactPayload(v){const t=(v||"").trim();return {email:t.includes("@")?t:undefined,phone:t&&!t.includes("@")?t:undefined,contactLabel:t};}
   function documentPayload(x) {
     const sourceMap={"Uploaded file":"uploaded_file","Email evidence":"email_evidence","Generated report":"generated_report","Other":"other"};
@@ -371,11 +394,20 @@
   async function saveForm(form) {
     const x=values(form);
     if(form.id==="documentForm"){await saveDocumentForm(form);return;}
-    if(form.id==="businessForm"){const body=businessPayload(x);await api(x.id?"/api/businesses/"+encodeURIComponent(x.id):"/api/businesses",{method:x.id?"PATCH":"POST",body});}
+    if(form.id==="businessForm"){
+       const body=businessPayload(x),saved=await api(x.id?"/api/businesses/"+encodeURIComponent(x.id):"/api/businesses",{method:x.id?"PATCH":"POST",body}),businessId=x.id||saved.business.id,file=$("#businessPdfTemplateFile").files[0];
+       if(file)await api("/api/businesses/"+encodeURIComponent(businessId)+"/documents",{method:"POST",body:file,raw:true,headers:{"X-Document-Metadata":JSON.stringify({name:file.name,category:"Sales & Marketing",documentType:"Invoice / quotation PDF template",status:"active",source:"uploaded_file",fileName:file.name,mimeType:"application/pdf",notes:"Custom PDF document template retained for reference. FounderOS does not yet merge generated fields into uploaded PDFs."})}});
+     }
     else if(form.id==="clientForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/clients"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,email:x.email||undefined,phone:x.phone||undefined,contactLabel:[x.email,x.phone].filter(Boolean).join(" / "),relationship:x.project||"",companyName:x.companyName||"",billingAddress:x.billingAddress||"",physicalAddress:x.physicalAddress||"",taxIdentifier:x.taxIdentifier||"",preferredCurrency:x.preferredCurrency||undefined,paymentTermsDays:num(x.paymentTermsDays,30),notes:x.notes||"",status:x.status||"active"}});}
     else if(form.id==="catalogItemForm"){const existing=(db.catalogItems||[]).find(v=>v.id===x.id);const body={itemType:x.itemType,name:x.name,sku:x.sku||"",description:x.description||"",currency:x.currency||"BWP",unitPrice:normalizedAmount(x.unitPrice),unitLabel:x.unitLabel||"unit",isAvailable:x.isAvailable==="true",trackStock:x.itemType==="product"&&x.stockQuantity!=="",stockQuantity:x.stockQuantity===""?undefined:num(x.stockQuantity)};if(existing)await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body});else await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/catalog",{method:"POST",body});}
     else if(form.id==="projectForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/projects"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,clientLabel:x.client||"",status:({"Planning":"planning","Active":"active","On Hold":"on_hold","Completed":"completed"})[x.status]||"planning",dueDate:x.deadline||undefined}});}
-    else if(form.id==="invoiceForm"){
+    else if(form.id==="quotationForm"){
+       const businessId=x.businessId,b=db.businesses.find(v=>v.id===businessId),client=db.clients.find(c=>c.businessId===businessId&&String(c.name).trim().toLowerCase()===String(x.client).trim().toLowerCase());
+       const amount=normalizedAmount(x.amount),tax=x.vat==="yes"&&b&&b.vatRegistered==="yes"?taxForAmount(amount,b.vatRate):"0.00";
+       if(x.id)await api("/api/businesses/"+encodeURIComponent(businessId)+"/quotations/"+encodeURIComponent(x.id),{method:"PATCH",body:{subtotal:amount,taxAmount:tax,description:x.description||"",validUntil:x.validUntil}});
+       else await api("/api/businesses/"+encodeURIComponent(businessId)+"/quotations",{method:"POST",body:{clientId:client?.id,clientName:x.client,currency:x.currency||"BWP",subtotal:amount,taxAmount:tax,issuedOn:x.date,validUntil:x.validUntil,description:x.description||"",templateId:x.templateId||b?.quotationTemplateId||"classic"}});
+     }
+     else if(form.id==="invoiceForm"){
       const existing=x.id?db.invoices.find(v=>v.id===x.id):null;
       const businessId=existing?existing.businessId:x.businessId;
       const b=db.businesses.find(v=>v.id===businessId),amount=normalizedAmount(x.amount);
@@ -685,7 +717,7 @@
   window.resetData=function(){notify("Remote records are not erased from this screen. Use approved retention and account-administration procedures.");};
   document.addEventListener("submit",event=>{
     const form=event.target;
-    if(!(form instanceof HTMLFormElement)||!["businessForm","clientForm","projectForm","invoiceForm","expenseForm","taskForm","eventForm"].includes(form.id))return;
+    if(!(form instanceof HTMLFormElement)||!["businessForm","clientForm","projectForm","invoiceForm","quotationForm","expenseForm","taskForm","eventForm"].includes(form.id))return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if(busy)return;
