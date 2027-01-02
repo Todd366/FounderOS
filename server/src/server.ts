@@ -1681,8 +1681,8 @@ app.post("/api/businesses", requireAuth, asyncRoute(async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Invalid business details", issues: parsed.error.flatten() });
   const created = await withTransaction(async client => {
     const result = await client.query(
-      "INSERT INTO businesses (name,legal_name,registration_number,currency,country_code,status,created_by,business_type,legal_structure,email,phone,vat_registered,vat_rate,income_tax_rate) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *",
-      [parsed.data.name, parsed.data.legalName ?? null, parsed.data.registrationNumber ?? null, parsed.data.currency, parsed.data.countryCode, parsed.data.status, req.userId, parsed.data.businessType, parsed.data.legalStructure, parsed.data.email || null, parsed.data.phone ?? null, parsed.data.vatRegistered, parsed.data.vatRate, parsed.data.incomeTaxRate],
+      "INSERT INTO businesses (name,legal_name,registration_number,currency,country_code,status,created_by,business_type,legal_structure,email,phone,vat_registered,vat_rate,income_tax_rate,logo_data_url,invoice_template_id,quotation_template_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *",
+      [parsed.data.name, parsed.data.legalName ?? null, parsed.data.registrationNumber ?? null, parsed.data.currency, parsed.data.countryCode, parsed.data.status, req.userId, parsed.data.businessType, parsed.data.legalStructure, parsed.data.email || null, parsed.data.phone ?? null, parsed.data.vatRegistered, parsed.data.vatRate, parsed.data.incomeTaxRate, parsed.data.logoDataUrl || null, parsed.data.invoiceTemplateId, parsed.data.quotationTemplateId],
     );
     const business = result.rows[0];
     await client.query("INSERT INTO business_memberships (business_id,user_id,role) VALUES ($1,$2,'owner')", [business.id, req.userId]);
