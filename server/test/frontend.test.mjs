@@ -240,3 +240,12 @@ test("production API endpoint is deployment-configured rather than manually ente
   assert.ok(adapter.includes('location.origin'));
   assert.ok(!adapter.includes("founderosApiBase"));
 });
+
+test("invoice payment receipts can be attached as supporting PDF documents", () => {
+  assert.ok(html.includes("function uploadInvoiceReceipt(id)"));
+  assert.ok(html.includes("form.elements.type.value='Payment receipt'"));
+  assert.ok(html.includes("form.elements.file.accept='.pdf,.png,.jpg,.jpeg,.webp'"));
+  assert.ok(html.includes("uploadInvoiceReceipt("));
+  assert.ok(adapter.includes("uploadInvoiceReceipt('"));
+  assert.ok(adapter.includes('"/documents",{method:"POST",body:file,raw:true'));
+});
