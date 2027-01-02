@@ -257,6 +257,17 @@
     const form=$("#projectForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.client.value=item.client||"";form.elements.deadline.value=item.deadline||"";form.elements.status.value=item.status||"Planning";
     $("#projectModalTitle").textContent="Edit Project";
   };
+  window.editInvoice=function(id){
+    const item=db.invoices.find(x=>x.id===id);if(!item||["Paid","Void"].includes(item.status))return;
+    const role=db.businesses.find(b=>b.id===item.businessId)?.role;
+    if(!["owner","admin","finance"].includes(role))return notify("Your business role cannot edit invoices.");
+    window.showModal("invoiceModal");const form=$("#invoiceForm");
+    form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.number.value=item.number;form.elements.client.value=item.client;
+    form.elements.amount.value=item.amountDecimal||item.amount;form.elements.currency.value=item.currency;form.elements.date.value=item.date;
+    form.elements.status.value=item.status;form.elements.vat.value=item.vat;form.elements.description.value=item.description||"";
+    ["businessId","number","client","status"].forEach(name=>{form.elements[name].disabled=true;});
+    $("#invoiceModalTitle").textContent="Edit Invoice";
+  };
   window.editTask=function(id){
     const item=db.tasks.find(x=>x.id===id);if(!item)return;
     const role=item.workspace==="personal"?"owner":db.businesses.find(b=>b.id===item.businessId)?.role;
@@ -331,10 +342,18 @@
     else if(form.id==="clientForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/clients"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,...contactPayload(x.contact),relationship:x.project||""}});}
     else if(form.id==="projectForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/projects"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,clientLabel:x.client||"",status:({"Planning":"planning","Active":"active","On Hold":"on_hold","Completed":"completed"})[x.status]||"planning",dueDate:x.deadline||undefined}});}
     else if(form.id==="invoiceForm"){
-      const b=db.businesses.find(v=>v.id===x.businessId),amount=normalizedAmount(x.amount);
-      const vat=x.vat==="yes"&&b&&b.vatRegistered==="yes",tax=vat?taxForAmount(amount,b.vatRate):"0.00";
-      await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/invoices",{method:"POST",body:{invoiceNumber:x.number,clientName:x.client,currency:x.currency||"BWP",subtotal:amount,taxAmount:tax,issuedOn:x.date,description:x.description||"",vatApplicable:vat,status:x.status==="Overdue"?"overdue":"issued"}});
-      if(x.status==="Paid")notify("Invoice issued as unpaid. Record and verify matching income evidence before settlement.");
+      const existing=x.id?db.invoices.find(v=>v.id===x.id):null;
+      const businessId=existing?existing.businessId:x.businessId;
+      const b=db.businesses.find(v=>v.id===businessId),amount=normalizedAmount(x.amount);
+      const vat=x.vat==="yes"&&b&&b.vatRegistered===true,tax=vat?taxForAmount(amount,b.vatRate):"0.00";
+      if(existing){
+        const reason=prompt("Reason for editing invoice "+existing.number+" (at least 5 characters):");
+        if(reason===null)return;if(reason.trim().length<5)throw new Error("A meaningful invoice edit reason is required.");
+        await api("/api/businesses/"+encodeURIComponent(businessId)+"/invoices/"+encodeURIComponent(existing.id),{method:"PATCH",body:{reason:reason.trim(),currency:x.currency||existing.currency,subtotal:amount,taxAmount:tax,issuedOn:x.date,description:x.description||"",vatApplicable:vat}});
+      }else{
+        await api("/api/businesses/"+encodeURIComponent(businessId)+"/invoices",{method:"POST",body:{invoiceNumber:x.number,clientName:x.client,currency:x.currency||"BWP",subtotal:amount,taxAmount:tax,issuedOn:x.date,description:x.description||"",vatApplicable:vat,status:x.status==="Overdue"?"overdue":"issued"}});
+        if(x.status==="Paid")notify("Invoice issued as unpaid. Record and verify matching income evidence before settlement.");
+      }
     }
     else if(form.id==="expenseForm"){
       const kind=x.type==="Owner Drawing"?"owner_drawing":x.type==="Business Income"?"income":"expense";
@@ -395,10 +414,12 @@
     $("#invoicesTable").innerHTML=list.map(x=>{
       const total=x.totalAmount??x.amount;
       const canSettle=["owner","admin","finance"].includes(db.businesses.find(b=>b.id===x.businessId)?.role);
-      const settle=!["Paid","Void"].includes(x.status)&&canSettle?" <button class=\"btn small\" onclick=\"markPaid('"+x.id+"')\">Record payment</button>":"";
-      const voidAction=["Pending","Overdue"].includes(x.status)&&canSettle?" <button class=\"btn danger small\" onclick=\"voidInvoice('"+x.id+"')\">Void</button>":"";
+      const editAction=!["Paid","Void"].includes(x.status)&&canSettle?" <button class=\\"btn secondary small\\" onclick=\\"editInvoice('"+x.id+"')\\">Edit</button>":"";
+      const settle=!["Paid","Void"].includes(x.status)&&canSettle?" <button class=\\"btn small\\" onclick=\\"markPaid('"+x.id+"')\\">Record payment</button>":"";
+      const receipt=Number(x.paidAmount||0)>0?" <button class=\\"btn secondary small\\" onclick=\\"printReceipt('"+x.id+"')\\">Receipts</button>":"";
+      const voidAction=["Pending","Overdue"].includes(x.status)&&canSettle?" <button class=\\"btn danger small\\" onclick=\\"voidInvoice('"+x.id+"')\\">Void</button>":"";
 
-      return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.number)+"</td><td>"+esc(x.client)+"</td><td>"+window.money(window.convert(total,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+window.statusHTML(x.status)+"</td><td><button class=\"btn secondary small\" onclick=\"printInvoice('"+x.id+"')\">Print</button>"+settle+voidAction+"</td></tr>";
+      return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.number)+"</td><td>"+esc(x.client)+"</td><td>"+window.money(window.convert(total,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+window.statusHTML(x.status)+"</td><td><button class=\\"btn secondary small\\" onclick=\\"printInvoice('"+x.id+"')\\">Print</button>"+editAction+settle+receipt+voidAction+"</td></tr>"
     }).join("")||window.emptyRow(7);
   };
   window.voidInvoice=async function(id){
