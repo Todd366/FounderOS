@@ -597,7 +597,7 @@ app.get("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (re
   const clients = await withTransaction(async client => {
     if (!await membershipRole(client, req.userId!, businessId.data)) return null;
     const result = await client.query(
-      "SELECT id,name,email,phone,contact_label,relationship,created_at FROM clients WHERE business_id=$1 ORDER BY name",
+      "SELECT id,name,email,phone,contact_label,relationship,client_number,company_name,billing_address,physical_address,tax_identifier,preferred_currency,payment_terms_days,notes,status,created_at,updated_at FROM clients WHERE business_id=$1 ORDER BY name",
       [businessId.data],
     );
     return result.rows;
