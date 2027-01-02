@@ -491,7 +491,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
     <tbody id="clientsTable"></tbody>
   </table></div></div>
   <section class="card hidden" id="clientProfilePanel" style="margin-top:18px" aria-live="polite">
-    <div class="card-head"><div><h3 id="clientProfileName">Client profile</h3><p class="subtitle" id="clientProfileMeta"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary small" onclick="editClient(document.getElementById('clientProfileName').dataset.clientId)">Edit profile</button><button class="btn secondary small" onclick="closeClientProfile()">Back to clients</button></div></div>
+    <div class="card-head"><div><h3 id="clientProfileName">Client profile</h3><p class="subtitle" id="clientProfileMeta"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" onclick="createInvoiceForClient(document.getElementById('clientProfileName').dataset.clientId)">Create Invoice</button><button class="btn secondary small" onclick="editClient(document.getElementById('clientProfileName').dataset.clientId)">Edit profile</button><button class="btn secondary small" onclick="closeClientProfile()">Back to clients</button></div></div>
     <div class="grid metrics" id="clientProfileMetrics"></div>
     <div class="grid two" style="margin-top:18px">
       <div class="card"><div class="card-head"><h3>Pending invoices</h3></div><div id="clientPendingInvoices"></div></div>
@@ -875,6 +875,7 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <div class="modal-head"><h3 id="invoiceModalTitle">Create Invoice</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
 <form id="invoiceForm">
 <input type="hidden" name="id">
+<input type="hidden" name="clientId">
 <div class="form-grid">
 <div class="field full"><label>Business</label><select name="businessId" class="business-options" required></select></div>
 <div class="field"><label for="invoiceNumber">Invoice Number</label><input id="invoiceNumber" name="number" required readonly aria-describedby="invoiceNumberHelp"><p class="doc-meta" id="invoiceNumberHelp">Format: business initials, sequential number, client initials (example: BSTM-0001-AM).</p></div>
@@ -1840,7 +1841,24 @@ function invoiceInitials(value,max=4){
  const core=words.filter(word=>!suffixes.has(word.toUpperCase()));
  return (core.length?core:words).map(part=>part[0]).join('').toUpperCase().slice(0,max)||'X';
 }
-function generateInvoiceNumber(businessId,clientName){
+function updateInvoiceNumber(){
+  const form=document.getElementById('invoiceForm');if(!form)return;
+  const existingId=form.elements.id.value;
+  if(existingId){const existing=db.invoices.find(item=>item.id===existingId);form.elements.number.value=existing?.number||'';return;}
+  const businessId=form.elements.businessId.value,clientName=form.elements.client.value.trim();
+  form.elements.number.value=businessId&&clientName?generateInvoiceNumber(businessId,clientName):'';
+ }
+ function createInvoiceForClient(clientId){
+  const client=db.clients.find(item=>item.id===clientId);if(!client)return notify('Client record not found.');
+  if(!canManageBusiness(client.businessId))return notify('You do not have permission to create invoices for this business.');
+  showModal('invoiceModal');
+  const form=document.getElementById('invoiceForm');
+  form.elements.businessId.value=client.businessId;form.elements.client.value=client.name;form.elements.clientId.value=client.id;
+  form.elements.currency.value=client.preferredCurrency||getBusiness(client.businessId)?.currency||'BWP';
+  updateInvoiceNumber();
+  form.elements.amount.focus();
+ }
+ function generateInvoiceNumber(businessId,clientName){
  const business=getBusiness(businessId);if(!business||!String(clientName||'').trim())return '';
  const company=invoiceInitials(business.name,5),client=invoiceInitials(clientName,4),suffix='-'+client,prefix=company+'-';
  const used=db.invoices.filter(item=>item.businessId===businessId&&String(item.number||'').startsWith(prefix)&&String(item.number||'').endsWith(suffix)).map(item=>Number(String(item.number).slice(prefix.length,-suffix.length))).filter(Number.isSafeInteger);
@@ -1925,7 +1943,8 @@ attachForm('invoiceForm',x=>{
  }
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
  if(x.dueDate&&x.dueDate<x.date)throw Error('Due date cannot be before the issue date.');
- x.number=generateInvoiceNumber(x.businessId,x.client);
+ x.clientId=x.clientId||db.clients.find(client=>client.businessId===x.businessId&&String(client.name||'').trim().toLowerCase()===String(x.client||'').trim().toLowerCase())?.id||'';
+  x.number=generateInvoiceNumber(x.businessId,x.client);
  if(!x.number)throw Error('Enter a client name and select a business to generate the invoice number.');
  if(db.invoices.some(i=>i.businessId===x.businessId&&i.number===x.number))throw Error('Generated invoice number already exists. Refresh the invoice form and try again.');
  if(x.status==='Paid'){
