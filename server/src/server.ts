@@ -679,7 +679,8 @@ app.post("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (
       clientName = clientRecord.rows[0].name;
     }
     const prefix = invoiceInitials(business.rows[0].name, 5) + "-" + invoiceInitials(clientName, 4) + "-";
-    const sequence = await client.query("SELECT COALESCE(MAX(substring(invoice_number FROM length($2)+1)::integer),0)+1 AS next_number FROM invoices WHERE business_id=$1 AND invoice_number LIKE $2 || '%' AND substring(invoice_number FROM length($2)+1) ~ '^[0-9]+
+    const sequence = await client.query("SELECT COALESCE(MAX(right(invoice_number,4)::integer),0)+1 AS next_number FROM invoices WHERE business_id=$1 AND invoice_number LIKE $2 || '%' AND right(invoice_number,4) ~ '^[0-9]{4}'", [businessId.data, prefix]);
+    const invoiceNumber = prefix + String(Number(sequence.rows[0].next_number)).padStart(4, "0");
     const result = await client.query(
       `INSERT INTO invoices (business_id,client_id,invoice_number,currency,subtotal,tax_amount,status,issued_on,due_on,created_by,client_name,description,vat_applicable)
        VALUES ($1,$2,$3,$4,$5,$6,$13,$7,$8,$9,$10,$11,$12)
