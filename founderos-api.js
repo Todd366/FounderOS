@@ -269,8 +269,9 @@
     const client=db.clients.find(x=>x.id===clientId);if(!client)return;
     await api("/api/businesses/"+encodeURIComponent(client.businessId)+"/clients/"+encodeURIComponent(clientId)+"/documents/"+encodeURIComponent(documentId),{method:"POST",body:{}});
     await loadWorkspace();
+    const refreshed=db.clients.find(x=>x.id===clientId);
     const data=await api("/api/businesses/"+encodeURIComponent(client.businessId)+"/clients/"+encodeURIComponent(clientId)+"/profile");
-    Object.assign(client,{clientDocuments:data.documents||[],clientActivity:data.activity||[]});
+    if(refreshed)Object.assign(refreshed,{clientDocuments:data.documents||[],clientActivity:data.activity||[]});
     if(window.openClientProfile)window.openClientProfile(clientId);
   };
   window.updateServerCatalogDiscount=async function(itemId,discountId,discount){
