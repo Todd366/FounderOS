@@ -2,12 +2,12 @@
 
 FounderOS is a multi-business operating workspace being developed for business administration, governance records, finance evidence and founder operations.
 
-**Repository status (30 December 2026): browser-local UI plus a separately implemented API foundation; not production approved.**
+**Repository status (2 January 2027): browser-local default with an optional authenticated server workspace; not production approved.**
 
 ## Repository structure
 
 - `index.html` — browser-local application interface; records use localStorage and document files use IndexedDB.
-- `founderos-api.js` — retained authenticated API adapter source; it is not loaded by the current `index.html` browser-local mode.
+- `founderos-api.js` — authenticated server-workspace adapter, loaded when the user selects **Connect server workspace** from the browser-local UI.
 - `server/` — TypeScript/Express API foundation and PostgreSQL schema.
 - `server/` — TypeScript/Express API foundation and PostgreSQL schema.
 - `docs/PRODUCTION_READINESS.md` — evidence-based delivery gates and release decision.
@@ -16,7 +16,7 @@ FounderOS is a multi-business operating workspace being developed for business a
 - `docs/API_REFERENCE.md` — implemented API routes, role matrix and known gaps.
 - `docker-compose.yml` — local PostgreSQL development service.
 
-The current main HTML interface opens without an account login and stores business, client, project, invoice, transaction, task, calendar and preference records in the current browser. Document files are stored in browser IndexedDB. This is device/browser-local storage, not a shared server, encrypted vault, malware-scanned document store or off-device backup. The Team & Access, server Audit Trail and account-password controls are explicitly unavailable in this mode. The authenticated API and adapter source remain in the repository, but the current page does not load that adapter. No automatic migration between browser-local and PostgreSQL records is implemented.
+The main HTML interface opens in browser-local mode without an account login. Business, client, project, invoice, transaction, task, calendar and preference records use this browser's localStorage; document files use IndexedDB. This mode is device-local, not a shared server, encrypted vault, malware-scanned document store or off-device backup. Select **Connect server workspace** to load the authenticated API adapter and use PostgreSQL-backed records, Team & Access, server Audit Trail, account security and private document upload. The API endpoint defaults to localhost:4000 during local development and the current origin in production; a deployment can set `window.FOUNDEROS_API_BASE` or the `founderos-api-base` meta tag. No automatic migration or merging occurs between browser-local and PostgreSQL records. Returning to local mode reloads the page and restores the browser-local workspace; the two data stores remain separate.
 
 ## Current API foundation
 
@@ -56,7 +56,7 @@ Open `http://localhost:5173`. Records stay in this browser using localStorage an
 
 ## Local API development setup
 
-The following steps prepare the separately implemented server API. They do not connect the current browser-local UI to that API.
+The following steps prepare the authenticated server workspace. The browser-local workspace remains the default until **Connect server workspace** is selected.
 
 1. Copy `.env.example` to `.env`.
 2. Generate separate URL-safe hexadecimal secrets for `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` and `JWT_SECRET` (for example, `openssl rand -hex 32`). Keep administrator and runtime passwords different; `DATABASE_URL` must use `founderos_app` and `MIGRATION_DATABASE_URL` must use `founderos_admin`.
@@ -67,7 +67,7 @@ The following steps prepare the separately implemented server API. They do not c
 7. Run tests with `npm test`.
 8. Start the API with `npm run dev`.
 9. In a second terminal, serve the repository root with `python -m http.server 5173`.
-10. Open `http://localhost:5173`. The browser-local workspace is available immediately; no API address or login is required.
+10. Open `http://localhost:5173` and select **Connect server workspace**. The development API address defaults to `http://localhost:4000`; no server address needs to be typed into the sign-in screen.
 
 The browser-local UI does not require PostgreSQL or an API process. To work on the API foundation separately, start it at `http://localhost:4000` using the configured database and migration credentials. The API runtime uses the restricted database account; run migrations through the separate migration credential. Production mode refuses to start unless malware scanning is explicitly required; the Compose API enforces this setting. When using `npm run dev`, document scanning defaults to disabled for local development. Do not use that mode for confidential documents. The Docker Compose API requires ClamAV and fails closed when scanning is unavailable. For a hosted frontend, set `CORS_ORIGIN` to the exact frontend origin and deploy the API separately over HTTPS before connecting it.
 
