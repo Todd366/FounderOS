@@ -246,7 +246,12 @@
     notifyStatus("Connected · "+businesses.length+" business workspace(s)","success");
   }
   window.loadWorkspace=loadWorkspace;
-  window.setQuotationStatus=async function(id,status){
+  window.openBusinessPdfTemplate=function(id){
+     const doc=db.documents.find(x=>x.businessId===id&&x.type==="Invoice / quotation PDF template"&&x.status!=="Archived");
+     if(!doc)return notify("No custom PDF template is saved for this business.");
+     downloadDocumentFile(doc.id).catch(err=>notify(err.message));
+   };
+   window.setQuotationStatus=async function(id,status){
      const q=db.quotations.find(x=>x.id===id);if(!q)return;
      const map={Draft:"draft",Sent:"sent",Accepted:"accepted",Declined:"declined",Expired:"expired"};
      if(!map[status])return;
@@ -389,7 +394,10 @@
   async function saveForm(form) {
     const x=values(form);
     if(form.id==="documentForm"){await saveDocumentForm(form);return;}
-    if(form.id==="businessForm"){const body=businessPayload(x);await api(x.id?"/api/businesses/"+encodeURIComponent(x.id):"/api/businesses",{method:x.id?"PATCH":"POST",body});}
+    if(form.id==="businessForm"){
+       const body=businessPayload(x),saved=await api(x.id?"/api/businesses/"+encodeURIComponent(x.id):"/api/businesses",{method:x.id?"PATCH":"POST",body}),businessId=x.id||saved.business.id,file=$("#businessPdfTemplateFile").files[0];
+       if(file)await api("/api/businesses/"+encodeURIComponent(businessId)+"/documents",{method:"POST",body:file,raw:true,headers:{"X-Document-Metadata":JSON.stringify({name:file.name,category:"Sales & Marketing",documentType:"Invoice / quotation PDF template",status:"active",source:"uploaded_file",fileName:file.name,mimeType:"application/pdf",notes:"Custom PDF document template retained for reference. FounderOS does not yet merge generated fields into uploaded PDFs."})}});
+     }
     else if(form.id==="clientForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/clients"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,email:x.email||undefined,phone:x.phone||undefined,contactLabel:[x.email,x.phone].filter(Boolean).join(" / "),relationship:x.project||"",companyName:x.companyName||"",billingAddress:x.billingAddress||"",physicalAddress:x.physicalAddress||"",taxIdentifier:x.taxIdentifier||"",preferredCurrency:x.preferredCurrency||undefined,paymentTermsDays:num(x.paymentTermsDays,30),notes:x.notes||"",status:x.status||"active"}});}
     else if(form.id==="catalogItemForm"){const existing=(db.catalogItems||[]).find(v=>v.id===x.id);const body={itemType:x.itemType,name:x.name,sku:x.sku||"",description:x.description||"",currency:x.currency||"BWP",unitPrice:normalizedAmount(x.unitPrice),unitLabel:x.unitLabel||"unit",isAvailable:x.isAvailable==="true",trackStock:x.itemType==="product"&&x.stockQuantity!=="",stockQuantity:x.stockQuantity===""?undefined:num(x.stockQuantity)};if(existing)await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/catalog/"+encodeURIComponent(x.id),{method:"PATCH",body});else await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/catalog",{method:"POST",body});}
     else if(form.id==="projectForm"){await api("/api/businesses/"+encodeURIComponent(x.businessId)+"/projects"+(x.id?"/"+encodeURIComponent(x.id):""),{method:x.id?"PATCH":"POST",body:{name:x.name,clientLabel:x.client||"",status:({"Planning":"planning","Active":"active","On Hold":"on_hold","Completed":"completed"})[x.status]||"planning",dueDate:x.deadline||undefined}});}
