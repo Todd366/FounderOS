@@ -836,8 +836,13 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <input type="hidden" name="id">
 <div class="field"><label>Business</label><select name="businessId" class="business-options" required></select></div>
 <div class="field"><label>Client Name</label><input name="name" required></div>
-<div class="field"><label>Email / Phone</label><input name="contact"></div>
+<div class="form-grid"><div class="field"><label>Email</label><input name="email" type="email"></div><div class="field"><label>Phone</label><input name="phone" type="tel"></div></div>
+<div class="field"><label>Company / Organisation</label><input name="companyName"></div>
 <div class="field"><label>Project / Relationship</label><input name="project"></div>
+<div class="form-grid"><div class="field"><label>Preferred currency</label><select name="preferredCurrency"><option value="">Business default</option><option>BWP</option><option>USD</option></select></div><div class="field"><label>Payment terms (days)</label><input name="paymentTermsDays" type="number" min="0" max="365" value="30"></div><div class="field"><label>Tax identifier</label><input name="taxIdentifier"></div><div class="field"><label>Client status</label><select name="status"><option value="active">Active</option><option value="prospect">Prospect</option><option value="inactive">Inactive</option><option value="archived">Archived</option></select></div></div>
+<div class="field"><label>Billing address</label><textarea name="billingAddress" rows="2"></textarea></div>
+<div class="field"><label>Physical address</label><textarea name="physicalAddress" rows="2"></textarea></div>
+<div class="field"><label>Internal notes</label><textarea name="notes" rows="3" maxlength="4000"></textarea></div>
 <div class="form-actions"><button type="button" class="btn secondary" onclick="closeModals()">Cancel</button><button class="btn">Save Client</button></div>
 </form>
 </div>
@@ -1774,7 +1779,7 @@ function editClient(id){
  const item=db.clients.find(x=>x.id===id);if(!item)return;
  showModal('clientModal');const form=document.getElementById('clientForm');
  form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name||'';
- form.elements.contact.value=item.contact||'';form.elements.project.value=item.project||'';
+ form.elements.contact.value=item.contact||'';form.elements.email.value=item.email||'';form.elements.phone.value=item.phone||'';form.elements.companyName.value=item.companyName||'';form.elements.project.value=item.project||'';form.elements.preferredCurrency.value=item.preferredCurrency||'';form.elements.paymentTermsDays.value=item.paymentTermsDays??30;form.elements.taxIdentifier.value=item.taxIdentifier||'';form.elements.status.value=item.status||'active';form.elements.billingAddress.value=item.billingAddress||'';form.elements.physicalAddress.value=item.physicalAddress||'';form.elements.notes.value=item.notes||'';
  document.getElementById('clientModalTitle').textContent='Edit Client';
 }
 function editProject(id){
@@ -1856,6 +1861,7 @@ attachForm('businessForm',x=>{
 attachForm('clientForm',x=>{
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
  const existing=x.id?db.clients.find(item=>item.id===x.id):null;
+ x.contact=[x.email,x.phone].filter(Boolean).join(' / ');x.paymentTermsDays=Number(x.paymentTermsDays||30);x.clientNumber=existing?.clientNumber||('CL-'+String(db.clients.filter(c=>c.businessId===x.businessId).length+1).padStart(5,'0'));
  if(existing)Object.assign(existing,x);else{x.id=uid();db.clients.push(x);}
 });
 attachForm('catalogItemForm',x=>{
