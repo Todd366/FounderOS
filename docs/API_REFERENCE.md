@@ -87,10 +87,14 @@ Only business members can read that business. Resource identifiers are always pa
 
 ### Invoices and payments
 
-- GET /api/businesses/{businessId}/invoices
+- GET /api/businesses/{businessId}/invoices — includes individual payment records for receipt generation.
 - POST /api/businesses/{businessId}/invoices
-  - Body: { "invoiceNumber": "INV-001", "clientId": "<uuid>", "currency": "BWP", "subtotal": "100.00", "taxAmount": "14.00", "issuedOn": "2026-12-27", "dueOn": "2027-01-27" }
+  - Body: { "clientId": "<uuid>", "currency": "BWP", "subtotal": "100.00", "taxAmount": "14.00", "issuedOn": "2026-12-27", "dueOn": "2027-01-27" }
+  - The server generates the invoice number from business initials, client initials and a sequential four-digit number. The business row is locked while assigning the sequence to prevent concurrent duplicate numbers. A registered client or clientName is required.
   - Amounts are decimal strings, not JavaScript floating-point values. Due date cannot precede issue date.
+- PATCH /api/businesses/{businessId}/invoices/{invoiceId}
+  - Update invoice details with a required 5-500 character reason. The action records before/after values and the reason in the append-only audit trail.
+  - Only issued/overdue invoices without recorded payments can be edited. Paid, void and partially paid invoices are locked; use a separately reviewed credit-note/adjustment workflow.
 - POST /api/businesses/{businessId}/invoices/{invoiceId}/payments
   - Body requires amount, currency, paidOn and evidenceTransactionId.
   - Evidence must be a verified income transaction from the same business, in the same currency, for the exact payment amount.
