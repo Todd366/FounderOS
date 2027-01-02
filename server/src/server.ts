@@ -108,6 +108,17 @@ const catalogDiscountSchema = z.object({
   startsOn: z.string().date().optional(), endsOn: z.string().date().optional(), code: z.string().trim().max(60).optional(),
   isActive: z.boolean().default(true), maxRedemptions: z.number().int().positive().optional(),
 }).strict().refine(data => data.discountType !== "percentage" || Number(data.discountValue) <= 100, {message:"Percentage discount cannot exceed 100",path:["discountValue"]}).refine(data => data.discountType !== "fixed" || !!data.currency,{message:"Currency is required for fixed discounts",path:["currency"]}).refine(data => !data.startsOn || !data.endsOn || data.endsOn >= data.startsOn,{message:"Discount end date cannot be before start date",path:["endsOn"]});
+const catalogItemPatchSchema = z.object({
+  itemType: z.enum(["product","service"]).optional(), name: z.string().trim().min(2).max(180).optional(), sku: z.string().trim().max(80).optional(),
+  description: z.string().trim().max(1000).optional(), currency: z.enum(["BWP","USD"]).optional(), unitPrice: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/).optional(),
+  unitLabel: z.string().trim().min(1).max(40).optional(), isAvailable: z.boolean().optional(), trackStock: z.boolean().optional(), stockQuantity: z.number().min(0).optional(), status: z.enum(["active","inactive","archived"]).optional(),
+}).strict();
+const catalogDiscountPatchSchema = z.object({
+  name: z.string().trim().min(2).max(180).optional(), discountType: z.enum(["percentage","fixed"]).optional(),
+  discountValue: z.string().regex(/^\\d{1,16}(\\.\\d{1,2})?$/).optional(), currency: z.enum(["BWP","USD"]).optional(),
+  startsOn: z.string().date().optional(), endsOn: z.string().date().optional(), code: z.string().trim().max(60).optional(),
+  isActive: z.boolean().optional(), maxRedemptions: z.number().int().positive().optional(),
+}).strict();
 const projectSchema = z.object({
   name: z.string().trim().min(2).max(180),
   clientId: z.string().uuid().optional(),
@@ -688,7 +699,7 @@ app.post("/api/businesses/:businessId/catalog", requireAuth, asyncRoute(async(re
 }));
 
 app.patch("/api/businesses/:businessId/catalog/:itemId", requireAuth, asyncRoute(async(req,res)=>{
-  const businessId=z.string().uuid().safeParse(req.params.businessId),itemId=z.string().uuid().safeParse(req.params.itemId),parsed=catalogItemSchema.partial().strict().safeParse(req.body);
+  const businessId=z.string().uuid().safeParse(req.params.businessId),itemId=z.string().uuid().safeParse(req.params.itemId),parsed=catalogItemPatchSchema.safeParse(req.body);
   if(!businessId.success||!itemId.success)return res.status(400).json({error:"Invalid resource identifier"});
   if(!parsed.success||!Object.keys(parsed.data||{}).length)return res.status(400).json({error:"At least one valid catalogue field is required"});
   const result=await withTransaction(async client=>{
@@ -734,7 +745,7 @@ app.post("/api/businesses/:businessId/catalog/:itemId/discounts", requireAuth, a
 }));
 
 app.patch("/api/businesses/:businessId/catalog/:itemId/discounts/:discountId", requireAuth, asyncRoute(async(req,res)=>{
-  const businessId=z.string().uuid().safeParse(req.params.businessId),itemId=z.string().uuid().safeParse(req.params.itemId),discountId=z.string().uuid().safeParse(req.params.discountId),parsed=catalogDiscountSchema.partial().strict().safeParse(req.body);
+  const businessId=z.string().uuid().safeParse(req.params.businessId),itemId=z.string().uuid().safeParse(req.params.itemId),discountId=z.string().uuid().safeParse(req.params.discountId),parsed=catalogDiscountPatchSchema.safeParse(req.body);
   if(!businessId.success||!itemId.success||!discountId.success)return res.status(400).json({error:"Invalid resource identifier"});
   if(!parsed.success||!Object.keys(parsed.data||{}).length)return res.status(400).json({error:"At least one valid discount field is required"});
   const updated=await withTransaction(async client=>{
