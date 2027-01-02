@@ -637,7 +637,8 @@ app.get("/api/businesses/:businessId/invoices", requireAuth, asyncRoute(async (r
       `SELECT i.id,i.invoice_number,i.currency,i.subtotal,i.tax_amount,i.status,i.issued_on,i.due_on,i.created_at,
               COALESCE(c.name,i.client_name) AS client_name,
               COALESCE((SELECT SUM(p.amount) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id),0) AS paid_amount,
-              COALESCE((SELECT array_agg(p.evidence_transaction_id) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id AND p.evidence_transaction_id IS NOT NULL),ARRAY[]::uuid[]) AS evidence_transaction_ids
+              COALESCE((SELECT array_agg(p.evidence_transaction_id) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id AND p.evidence_transaction_id IS NOT NULL),ARRAY[]::uuid[]) AS evidence_transaction_ids,
+              COALESCE((SELECT json_agg(json_build_object('id',p.id,'amount',p.amount,'currency',p.currency,'paid_on',p.paid_on,'payment_reference',p.payment_reference,'created_at',p.created_at) ORDER BY p.paid_on,p.created_at) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id),'[]'::json) AS payments
        FROM invoices i LEFT JOIN clients c ON c.id=i.client_id AND c.business_id=i.business_id
        WHERE i.business_id=$1 ORDER BY i.created_at DESC`,
       [businessId.data],
