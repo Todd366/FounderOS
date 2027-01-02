@@ -636,7 +636,7 @@ app.get("/api/businesses/:businessId/clients/:clientId/profile", requireAuth, as
     const status=invoice.status==="void"?"void":remaining<=0&&total>0?"paid":paid>0?"partially_paid":invoice.due_on&&String(invoice.due_on).slice(0,10)<today?"overdue":"pending";
     return {...invoice,total_amount:total,remaining_amount:remaining,computed_status:status};
   });
-  const totals=classified.reduce((a:any,i:any)=>{a.invoiced+=i.total_amount;a.paid+=Number(i.paid_amount);a.outstanding+=i.remaining_amount;if(i.computed_status==="pending")a.pending+=1;if(i.computed_status==="paid")a.paid_count+=1;if(i.computed_status==="overdue")a.overdue+=1;if(i.computed_status==="partially_paid")a.partial+=1;return a;},{invoiced:0,paid:0,outstanding:0,pending:0,paid_count:0,overdue:0,partial:0});
+  const totals=classified.filter((i:any)=>i.computed_status!=="void").reduce((a:any,i:any)=>{a.invoiced+=i.total_amount;a.paid+=Number(i.paid_amount);a.outstanding+=i.remaining_amount;if(i.computed_status==="pending")a.pending+=1;if(i.computed_status==="paid")a.paid_count+=1;if(i.computed_status==="overdue")a.overdue+=1;if(i.computed_status==="partially_paid")a.partial+=1;return a;},{invoiced:0,paid:0,outstanding:0,pending:0,paid_count:0,overdue:0,partial:0});
   return res.json({...profile,invoices:classified,summary:totals});
 }));
 
