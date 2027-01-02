@@ -678,6 +678,7 @@ app.post("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (r
       "INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'client.created','client',$3,$4)",
       [businessId.data, req.userId, record.id, JSON.stringify({ name: record.name })],
     );
+    await client.query("INSERT INTO client_activity (business_id,client_id,actor_user_id,activity_type,summary,details) VALUES ($1,$2,$3,'client_created',$4,$5)",[businessId.data,record.id,req.userId,"Client profile created",JSON.stringify({clientNumber:record.client_number})]);
     return record;
   });
   if (!created) return res.status(404).json({ error: "Business not found" });
@@ -1149,6 +1150,7 @@ app.patch("/api/businesses/:businessId/clients/:clientId", requireAuth, asyncRou
     );
     if (!result.rowCount) return null;
     await client.query("INSERT INTO audit_events (business_id,actor_user_id,event_type,entity_type,entity_id,metadata) VALUES ($1,$2,'client.updated','client',$3,$4)", [businessId.data, req.userId, clientId.data, JSON.stringify({ name: parsed.data.name })]);
+    await client.query("INSERT INTO client_activity (business_id,client_id,actor_user_id,activity_type,summary,details) VALUES ($1,$2,$3,'client_updated',$4,$5)",[businessId.data,clientId.data,req.userId,"Client profile updated",JSON.stringify({changedFields:Object.keys(parsed.data)})]);
     return result.rows[0];
   });
   if (!updated) return res.status(404).json({ error: "Client not found" });
