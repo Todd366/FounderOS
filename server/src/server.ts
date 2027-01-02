@@ -603,7 +603,7 @@ app.get("/api/businesses/:businessId/clients/:clientId/profile", requireAuth, as
     const found=await client.query("SELECT id,name,email,phone,contact_label,relationship,client_number,company_name,billing_address,physical_address,tax_identifier,preferred_currency,payment_terms_days,notes,status,created_at,updated_at FROM clients WHERE id=$1 AND business_id=$2",[clientId.data,businessId.data]);
     if(!found.rowCount)return false;
     const invoices=await client.query(
-      \`SELECT i.id,i.invoice_number,i.currency,i.subtotal,i.tax_amount,i.status,i.issued_on,i.due_on,i.created_at,
+      \`SELECT i.id,i.client_id,i.invoice_number,i.currency,i.subtotal,i.tax_amount,i.status,i.issued_on,i.due_on,i.created_at,
         COALESCE((SELECT SUM(p.amount) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id),0) AS paid_amount,
         COALESCE((SELECT json_agg(json_build_object('id',p.id,'amount',p.amount,'currency',p.currency,'paid_on',p.paid_on,'payment_reference',p.payment_reference,'created_at',p.created_at) ORDER BY p.paid_on,p.created_at) FROM invoice_payments p WHERE p.invoice_id=i.id AND p.business_id=i.business_id),'[]'::json) AS payments
        FROM invoices i WHERE i.business_id=$1 AND i.client_id=$2 ORDER BY i.created_at DESC\`,
@@ -637,6 +637,7 @@ app.post("/api/businesses/:businessId/clients", requireAuth, asyncRoute(async (r
   const created = await withTransaction(async client => {
     const role = await membershipRole(client, req.userId!, businessId.data);
     if (!role || !["owner", "admin", "operator"].includes(role)) return null;
+    await client.query("SELECT id FROM businesses WHERE id=$1 FOR UPDATE",[businessId.data]);
     const result = await client.query(
       "INSERT INTO clients (business_id,name,email,phone,contact_label,relationship,company_name,billing_address,physical_address,tax_identifier,preferred_currency,payment_terms_days,notes,status,client_number) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'CL-' || lpad((COALESCE((SELECT MAX(substring(client_number FROM 4)::integer) FROM clients WHERE business_id=$1 AND client_number ~ '^CL-[0-9]+
     );
