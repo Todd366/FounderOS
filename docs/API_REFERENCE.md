@@ -76,14 +76,24 @@ Only business members can read that business. Resource identifiers are always pa
 ### Clients and projects
 
 - GET /api/businesses/{businessId}/clients
-- POST /api/businesses/{businessId}/clients — create a client with optional email, phone, contactLabel and relationship.
-- PATCH /api/businesses/{businessId}/clients/{clientId} — update client name and contact/relationship details; owner/admin/operator.
+- POST /api/businesses/{businessId}/clients — create a client profile with contact details, company name, billing/physical address, tax identifier, preferred currency, payment terms, notes and status. The server assigns a business-scoped CL-00001-style client reference.
+- PATCH /api/businesses/{businessId}/clients/{clientId} — update client profile and contact/relationship details; owner/admin/operator.
+- GET /api/businesses/{businessId}/clients/{clientId}/profile — returns the client profile, linked invoices with payment records and computed pending/paid/overdue/partially-paid states, projects, linked documents, activity timeline and financial summary.
 - DELETE /api/businesses/{businessId}/clients/{clientId} — owner/admin/operator; only clients not referenced by projects or invoices can be deleted.
 - GET /api/businesses/{businessId}/projects
 - POST /api/businesses/{businessId}/projects — create a project with optional clientId, clientLabel, status and dueDate.
 - PATCH /api/businesses/{businessId}/projects/{projectId} — update project name, status, due date and client label; owner/admin/operator; audited.
 - DELETE /api/businesses/{businessId}/projects/{projectId} — owner/admin/operator; audited.
 - The database rejects a client reference from another business.
+
+### Products and services catalogue
+
+- GET /api/businesses/{businessId}/catalog — list business-owned products and services with prices, stock/availability and discounts.
+- POST /api/businesses/{businessId}/catalog — create a product or service with SKU, description, currency, unit price, unit label, availability and optional product stock tracking.
+- PATCH /api/businesses/{businessId}/catalog/{itemId} — update catalogue details, price, stock, availability or active/archive status; owner/admin/operator.
+- POST /api/businesses/{businessId}/catalog/{itemId}/discounts — create a percentage or fixed discount with optional code and effective dates.
+- PATCH /api/businesses/{businessId}/catalog/{itemId}/discounts/{discountId} — edit discount details or deactivate a discount.
+- Catalogue item and discount references are constrained to the same business. Percentage discounts cannot exceed 100%; fixed discounts must use the catalogue item's currency.
 
 ### Invoices and payments
 
