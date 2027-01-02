@@ -413,7 +413,7 @@
     $("#invoicesTable").innerHTML=list.map(x=>{
       const total=x.totalAmount??x.amount;
       const canSettle=["owner","admin","finance"].includes(db.businesses.find(b=>b.id===x.businessId)?.role);
-      const editAction=!["Paid","Void"].includes(x.status)&&canSettle?" <button class=\\"btn secondary small\\" onclick=\\"editInvoice('"+x.id+"')\\">Edit</button>":"";
+      const editAction=!["Paid","Partially Paid","Void"].includes(x.status)&&canSettle?" <button class=\\"btn secondary small\\" onclick=\\"editInvoice('"+x.id+"')\\">Edit</button>":"";
       const settle=!["Paid","Void"].includes(x.status)&&canSettle?" <button class=\\"btn small\\" onclick=\\"markPaid('"+x.id+"')\\">Record payment</button>":"";
       const receipt=Number(x.paidAmount||0)>0?" <button class=\\"btn secondary small\\" onclick=\\"printReceipt('"+x.id+"')\\">Receipts</button>":"";
       const voidAction=["Pending","Overdue"].includes(x.status)&&canSettle?" <button class=\\"btn danger small\\" onclick=\\"voidInvoice('"+x.id+"')\\">Void</button>":"";
