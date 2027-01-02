@@ -1682,6 +1682,8 @@ function render(){
  renderDocuments();
  renderReports();
 }
+document.getElementById('catalogTypeFilter').addEventListener('change',renderCatalog);
+document.getElementById('catalogSearch').addEventListener('input',renderCatalog);
 function navigate(page){
  currentPage=page;
  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
@@ -1728,7 +1730,7 @@ function showModal(id,workspace){
   document.getElementById('taskWorkspace').value=workspace;
   toggleTaskBusiness();
  }
- if(id==='invoiceModal'||id==='expenseModal'||id==='clientModal'||id==='projectModal'){
+ if(id==='invoiceModal'||id==='expenseModal'||id==='clientModal'||id==='projectModal'||id==='catalogItemModal'){
   const selector=document.querySelector('#'+id+' .business-options');
   if(selector&&db.selectedBusiness!=='all')selector.value=db.selectedBusiness;
  }
