@@ -17,7 +17,7 @@ app.disable("x-powered-by");
 app.use(helmet());
 app.use(cors({ origin: config.CORS_ORIGIN, credentials: false, methods: ["GET", "POST", "PUT", "PATCH", "DELETE"] }));
 app.use(express.json({ limit: "1mb", strict: true }));
-app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false }));
+app.use(rateLimit({ windowMs: 60_000, limit: config.NODE_ENV === "test" ? 1000 : 120, standardHeaders: "draft-7", legacyHeaders: false }));
 
 type AuthRequest = Request & { userId?: string };
 async function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
