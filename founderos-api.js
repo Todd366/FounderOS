@@ -251,8 +251,9 @@
     const form=$("#clientForm");form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name;form.elements.contact.value=item.contact||"";form.elements.email.value=item.email||"";form.elements.phone.value=item.phone||"";form.elements.companyName.value=item.companyName||"";form.elements.project.value=item.project||"";form.elements.preferredCurrency.value=item.preferredCurrency||"";form.elements.paymentTermsDays.value=item.paymentTermsDays??30;form.elements.taxIdentifier.value=item.taxIdentifier||"";form.elements.status.value=item.status||"active";form.elements.billingAddress.value=item.billingAddress||"";form.elements.physicalAddress.value=item.physicalAddress||"";form.elements.notes.value=item.notes||"";
     $("#clientModalTitle").textContent="Edit Client";
   };
+  const localOpenClientProfile=window.openClientProfile;
   window.openClientProfile=async function(id){
-    const localOpen=window.__founderosLocalOpenClientProfile;
+    const localOpen=localOpenClientProfile;
     const client=db.clients.find(x=>x.id===id);if(!client)return;
     try{
       const data=await api("/api/businesses/"+encodeURIComponent(client.businessId)+"/clients/"+encodeURIComponent(id)+"/profile");
@@ -370,7 +371,7 @@
         if(reason===null)throw new Error("Invoice edit cancelled.");if(reason.trim().length<5)throw new Error("A meaningful invoice edit reason is required.");
         await api("/api/businesses/"+encodeURIComponent(businessId)+"/invoices/"+encodeURIComponent(existing.id),{method:"PATCH",body:{reason:reason.trim(),currency:x.currency||existing.currency,subtotal:amount,taxAmount:tax,issuedOn:x.date,dueOn:x.dueDate||existing.dueDate||undefined,description:x.description||"",vatApplicable:vat}});
       }else{
-        await api("/api/businesses/"+encodeURIComponent(businessId)+"/invoices",{method:"POST",body:{invoiceNumber:x.number,clientName:x.client,currency:x.currency||"BWP",subtotal:amount,taxAmount:tax,issuedOn:x.date,dueOn:x.dueDate||undefined,description:x.description||"",vatApplicable:vat,status:x.status==="Overdue"?"overdue":"issued"}});
+        await api("/api/businesses/"+encodeURIComponent(businessId)+"/invoices",{method:"POST",body:{invoiceNumber:x.number,clientName:x.client,clientId:(db.clients.find(c=>c.businessId===businessId&&String(c.name).trim().toLowerCase()===String(x.client).trim().toLowerCase())||{}).id,currency:x.currency||"BWP",subtotal:amount,taxAmount:tax,issuedOn:x.date,dueOn:x.dueDate||undefined,description:x.description||"",vatApplicable:vat,status:x.status==="Overdue"?"overdue":"issued"}});
         if(x.status==="Paid")notify("Invoice issued as unpaid. Record and verify matching income evidence before settlement.");
       }
     }
