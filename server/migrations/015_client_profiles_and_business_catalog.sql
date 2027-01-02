@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS client_documents (
   linked_by uuid NOT NULL REFERENCES users(id),
   linked_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (business_id,client_id,document_id),
-  FOREIGN KEY (business_id,client_id) REFERENCES clients(business_id,id) ON DELETE RESTRICT,
+  FOREIGN KEY (business_id,client_id) REFERENCES clients(business_id,id) ON DELETE CASCADE,
   FOREIGN KEY (business_id,document_id) REFERENCES business_documents(business_id,id) ON DELETE RESTRICT
 );
 
