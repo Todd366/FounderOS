@@ -95,8 +95,6 @@ const projectSchema = z.object({
   clientLabel: z.string().trim().max(180).optional(),
 });
 const invoiceSchema = z.object({
-  invoiceNumber: z.string().trim().min(1).max(80).optional(),
-  clientId: z.string().uuid().optional(),
   currency: z.enum(["BWP", "USD"]),
   subtotal: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value), "Subtotal must be greater than zero"),
   taxAmount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).default("0"),
@@ -121,7 +119,6 @@ const invoiceEditSchema = z.object({
   taxAmount: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(),
   issuedOn: z.string().date().optional(),
   dueOn: z.string().date().optional(),
-  clientName: z.string().trim().max(180).optional(),
   description: z.string().trim().max(500).optional(),
   vatApplicable: z.boolean().optional(),
   reason: z.string().trim().min(5).max(500),
@@ -718,19 +715,10 @@ app.patch("/api/businesses/:businessId/invoices/:invoiceId", requireAuth, asyncR
     if (!["issued", "overdue"].includes(before.status)) return { kind: "not_editable" as const };
     const payments = await client.query("SELECT 1 FROM invoice_payments WHERE invoice_id=$1 AND business_id=$2 LIMIT 1", [invoiceId.data, businessId.data]);
     if (payments.rowCount) return { kind: "has_payments" as const };
-    if (parsed.data.clientId) {
-      const clientExists = await client.query("SELECT 1 FROM clients WHERE id=$1 AND business_id=$2", [parsed.data.clientId, businessId.data]);
-      if (!clientExists.rowCount) return { kind: "invalid_client" as const };
-    }
-    if (parsed.data.invoiceNumber && parsed.data.invoiceNumber !== before.invoice_number) {
-      const duplicate = await client.query("SELECT 1 FROM invoices WHERE business_id=$1 AND invoice_number=$2 AND id<>$3", [businessId.data, parsed.data.invoiceNumber, invoiceId.data]);
-      if (duplicate.rowCount) return { kind: "duplicate" as const };
-    }
     const result = await client.query(
-      "UPDATE invoices SET invoice_number=COALESCE($3,invoice_number), client_id=CASE WHEN $4::boolean THEN $5::uuid ELSE client_id END, currency=COALESCE($6,currency), subtotal=COALESCE($7,subtotal), tax_amount=COALESCE($8,tax_amount), issued_on=COALESCE($9,issued_on), due_on=COALESCE($10,due_on), client_name=COALESCE($11,client_name), description=COALESCE($12,description), vat_applicable=COALESCE($13,vat_applicable) WHERE id=$1 AND business_id=$2 RETURNING id,invoice_number,client_id,currency,subtotal,tax_amount,status,issued_on,due_on,client_name,description,vat_applicable,created_at",
-      [invoiceId.data,businessId.data,parsed.data.invoiceNumber??null,parsed.data.clientId!==undefined,parsed.data.clientId??null,
-       parsed.data.currency??null,parsed.data.subtotal??null,parsed.data.taxAmount??null,parsed.data.issuedOn??null,
-       parsed.data.dueOn??null,parsed.data.clientName??null,parsed.data.description??null,parsed.data.vatApplicable??null],
+      "UPDATE invoices SET currency=COALESCE($3,currency), subtotal=COALESCE($4,subtotal), tax_amount=COALESCE($5,tax_amount), issued_on=COALESCE($6,issued_on), due_on=COALESCE($7,due_on), description=COALESCE($8,description), vat_applicable=COALESCE($9,vat_applicable) WHERE id=$1 AND business_id=$2 RETURNING id,invoice_number,client_id,currency,subtotal,tax_amount,status,issued_on,due_on,client_name,description,vat_applicable,created_at",
+      [invoiceId.data,businessId.data,parsed.data.currency??null,parsed.data.subtotal??null,parsed.data.taxAmount??null,
+       parsed.data.issuedOn??null,parsed.data.dueOn??null,parsed.data.description??null,parsed.data.vatApplicable??null],
     );
     const record = result.rows[0];
     await client.query(
