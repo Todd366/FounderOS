@@ -2090,7 +2090,7 @@ function generateQuotationNumber(businessId,clientName){
  return prefix+String((used.length?Math.max(...used):0)+1).padStart(4,'0')+suffix;
 }
 function showQuotationModal(clientId=''){
- const form=document.getElementById('quotationForm');form.reset();form.elements.id.value='';form.elements.clientId.value='';
+ const form=document.getElementById('quotationForm');showModal('quotationModal');form.elements.id.value='';form.elements.clientId.value='';
  const client=clientId?db.clients.find(c=>c.id===clientId):null;
  const businessId=client?.businessId||(db.selectedBusiness!=='all'?db.selectedBusiness:db.businesses[0]?.id)||'';
  form.elements.businessId.value=businessId;form.elements.client.value=client?.name||'';form.elements.clientId.value=client?.id||'';
@@ -2099,7 +2099,7 @@ function showQuotationModal(clientId=''){
  const valid=new Date();valid.setDate(valid.getDate()+14);form.elements.validUntil.value=valid.toISOString().slice(0,10);
  form.elements.templateId.value=getBusiness(businessId)?.quotationTemplateId||'classic';
  form.elements.number.value=generateQuotationNumber(businessId,form.elements.client.value);
- document.getElementById('quotationModalTitle').textContent='Create Quotation';showModal('quotationModal');
+ document.getElementById('quotationModalTitle').textContent='Create Quotation';
 }
 function updateQuotationNumber(){
  const f=document.getElementById('quotationForm');if(!f||f.elements.id.value)return;
