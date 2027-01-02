@@ -79,6 +79,7 @@ Only business members can read that business. Resource identifiers are always pa
 - POST /api/businesses/{businessId}/clients — create a client profile with contact details, company name, billing/physical address, tax identifier, preferred currency, payment terms, notes and status. The server assigns a business-scoped CL-00001-style client reference.
 - PATCH /api/businesses/{businessId}/clients/{clientId} — update client profile and contact/relationship details; owner/admin/operator.
 - GET /api/businesses/{businessId}/clients/{clientId}/profile — returns the client profile, linked invoices with payment records and computed pending/paid/overdue/partially-paid states, projects, linked documents, activity timeline and financial summary.
+- POST /api/businesses/{businessId}/clients/{clientId}/documents/{documentId} — link an existing non-archived business document to a client in the same business; owner/admin/operator. The underlying business document remains retained.
 - DELETE /api/businesses/{businessId}/clients/{clientId} — owner/admin/operator; only clients not referenced by projects or invoices can be deleted.
 - GET /api/businesses/{businessId}/projects
 - POST /api/businesses/{businessId}/projects — create a project with optional clientId, clientLabel, status and dueDate.
