@@ -262,7 +262,7 @@
     if(!["owner","admin","finance"].includes(role))return notify("Your business role cannot edit invoices.");
     window.showModal("invoiceModal");const form=$("#invoiceForm");
     form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.number.value=item.number;form.elements.client.value=item.client;
-    form.elements.amount.value=item.amountDecimal||item.amount;form.elements.currency.value=item.currency;form.elements.date.value=item.date;
+    form.elements.amount.value=item.amountDecimal||item.amount;form.elements.currency.value=item.currency;form.elements.date.value=item.date;form.elements.dueDate.value=item.dueDate||"";
     form.elements.status.value=item.status;form.elements.vat.value=item.vat;form.elements.description.value=item.description||"";
     ["businessId","number","client","status"].forEach(name=>{form.elements[name].disabled=true;});
     $("#invoiceModalTitle").textContent="Edit Invoice";
