@@ -345,10 +345,10 @@
       const existing=x.id?db.invoices.find(v=>v.id===x.id):null;
       const businessId=existing?existing.businessId:x.businessId;
       const b=db.businesses.find(v=>v.id===businessId),amount=normalizedAmount(x.amount);
-      const vat=x.vat==="yes"&&b&&b.vatRegistered===true,tax=vat?taxForAmount(amount,b.vatRate):"0.00";
+      const vat=x.vat==="yes"&&b&&b.vatRegistered==="yes",tax=vat?taxForAmount(amount,b.vatRate):"0.00";
       if(existing){
         const reason=prompt("Reason for editing invoice "+existing.number+" (at least 5 characters):");
-        if(reason===null)return;if(reason.trim().length<5)throw new Error("A meaningful invoice edit reason is required.");
+        if(reason===null)throw new Error("Invoice edit cancelled.");if(reason.trim().length<5)throw new Error("A meaningful invoice edit reason is required.");
         await api("/api/businesses/"+encodeURIComponent(businessId)+"/invoices/"+encodeURIComponent(existing.id),{method:"PATCH",body:{reason:reason.trim(),currency:x.currency||existing.currency,subtotal:amount,taxAmount:tax,issuedOn:x.date,description:x.description||"",vatApplicable:vat}});
       }else{
         await api("/api/businesses/"+encodeURIComponent(businessId)+"/invoices",{method:"POST",body:{invoiceNumber:x.number,clientName:x.client,currency:x.currency||"BWP",subtotal:amount,taxAmount:tax,issuedOn:x.date,description:x.description||"",vatApplicable:vat,status:x.status==="Overdue"?"overdue":"issued"}});
@@ -421,6 +421,17 @@
 
       return "<tr><td>"+esc(window.businessName(x.businessId))+"</td><td>"+esc(x.number)+"</td><td>"+esc(x.client)+"</td><td>"+window.money(window.convert(total,x.currency||"BWP",c),c)+"</td><td>"+esc(x.date)+"</td><td>"+window.statusHTML(x.status)+"</td><td><button class=\\"btn secondary small\\" onclick=\\"printInvoice('"+x.id+"')\\">Print</button>"+editAction+settle+receipt+voidAction+"</td></tr>"
     }).join("")||window.emptyRow(7);
+  };
+  window.printReceipt=function(id){
+    const invoice=db.invoices.find(x=>x.id===id);if(!invoice)return;
+    const payments=invoice.payments||[];if(!payments.length)return notify("No payment receipt is available for this invoice yet.");
+    let payment=payments[0];
+    if(payments.length>1){const choices=payments.map((p,i)=>(i+1)+". "+p.paidOn+" · "+p.amount+" "+p.currency+" · "+(p.paymentReference||"No reference")).join("\\n");const selected=Number(prompt("Choose a payment receipt:\\n"+choices+"\\nEnter the number:"));if(!Number.isInteger(selected)||selected<1||selected>payments.length)return;payment=payments[selected-1];}
+    const business=db.businesses.find(x=>x.id===invoice.businessId);if(!business)return;
+    const receiptNumber="RCT-"+invoice.number+"-"+String(payment.id).slice(-6).toUpperCase();
+    const popup=window.open("","_blank");if(!popup)return notify("Allow popups to print the receipt.");
+    popup.document.write("<!doctype html><html><head><meta charset=\\\"utf-8\\\"><title>"+esc(receiptNumber)+"</title><style>body{font-family:Arial,sans-serif;padding:40px;color:#172B45;max-width:760px;margin:auto}h1{color:#0B1F3A}table{width:100%;border-collapse:collapse;margin:28px 0}td{padding:12px;border-bottom:1px solid #dbe3ec}.note{font-size:12px;color:#53657A}</style></head><body><h1>"+esc(business.name)+"</h1><p>"+esc(business.email||"")+"<br>"+esc(business.phone||"")+"</p><h2>PAYMENT RECEIPT</h2><p>Receipt: "+esc(receiptNumber)+"<br>Invoice: "+esc(invoice.number)+"<br>Date: "+esc(payment.paidOn)+"</p><p>Received from: "+esc(invoice.client)+"</p><table><tr><td>Payment amount</td><td>"+esc(window.money(payment.amount,payment.currency))+"</td></tr><tr><td>Payment reference</td><td>"+esc(payment.paymentReference||"Not supplied")+"</td></tr></table><p class=\\\"note\\\">This receipt is generated from a payment record stored in FounderOS and linked to verified business income evidence. Retain the source evidence with this receipt.</p></body></html>");
+    popup.document.close();popup.print();
   };
   window.voidInvoice=async function(id){
     const invoice=db.invoices.find(x=>x.id===id);if(!invoice)return;
