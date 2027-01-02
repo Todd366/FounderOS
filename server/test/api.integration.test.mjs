@@ -375,6 +375,7 @@ test("tenant-scoped business operations, transaction review and invoice settleme
   assert.match(nextInvoice.body.invoice.invoice_number, /^[A-Z0-9]+-\d{4}-[A-Z0-9]+$/);
   const invalidDates = await request(`/api/businesses/${businessId}/invoices`, "POST", ownerToken, {
     invoiceNumber: "BAD-DATE-" + suffix.slice(0, 8),
+    clientId,
     currency: "BWP",
     subtotal: "10.00",
     issuedOn: "2026-12-27",
