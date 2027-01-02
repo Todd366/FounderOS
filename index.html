@@ -844,12 +844,13 @@ button,input,select,textarea{min-height:40px}.close{min-width:40px;min-height:40
 <!-- INVOICE -->
 <div class="modal" id="invoiceModal">
 <div class="modal-box" tabindex="-1">
-<div class="modal-head"><h3>Create Invoice</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
+<div class="modal-head"><h3 id="invoiceModalTitle">Create Invoice</h3><button class="close" aria-label="Close dialog" onclick="closeModals()">×</button></div>
 <form id="invoiceForm">
+<input type="hidden" name="id">
 <div class="form-grid">
 <div class="field full"><label>Business</label><select name="businessId" class="business-options" required></select></div>
-<div class="field"><label>Invoice Number</label><input name="number" required></div>
-<div class="field"><label>Client</label><input name="client" required></div>
+<div class="field"><label for="invoiceNumber">Invoice Number</label><input id="invoiceNumber" name="number" required readonly aria-describedby="invoiceNumberHelp"><p class="doc-meta" id="invoiceNumberHelp">Generated from business initials, client initials and a sequential number.</p></div>
+<div class="field"><label for="invoiceClient">Client</label><input id="invoiceClient" name="client" required autocomplete="organization"></div>
 <div class="field"><label>Amount excluding VAT</label><input name="amount" type="number" min="0" step=".01" required></div>
 <div class="field"><label>Currency</label><select name="currency"><option>BWP</option><option>USD</option></select></div>
 <div class="field"><label>Date</label><input name="date" type="date" required></div>
@@ -1163,7 +1164,7 @@ function renderInvoices(){
  document.getElementById('invoicesTable').innerHTML=filtered(db.invoices).map(invoice=>{
   const actions=invoice.status==='Paid'||invoice.status==='Void'
    ?'<span class="doc-meta">'+(invoice.status==='Paid'?'Payment reference: '+escapeHTML(invoice.paymentReference||'Not recorded'):'Void reason: '+escapeHTML(invoice.voidReason||'Not recorded'))+'</span>'
-   :'<button class="btn secondary small" onclick="markPaid(\''+invoice.id+'\')">Record payment</button> <button class="btn danger small" onclick="voidInvoice(\''+invoice.id+'\')">Void</button>';
+   :'<button class="btn secondary small" onclick="editInvoice(\\''+invoice.id+'\\')">Edit</button> <button class="btn secondary small" onclick="markPaid(\\''+invoice.id+'\\')">Record payment</button> <button class="btn danger small" onclick="voidInvoice(\\''+invoice.id+'\\')">Void</button>';
   return `<tr><td>${escapeHTML(businessName(invoice.businessId))}</td><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.client)}</td><td>${money(convert(invoice.amount,invoice.currency||'BWP',currency),currency)}</td><td>${escapeHTML(invoice.date)}</td><td>${statusHTML(invoice.status)}</td><td><button class="btn secondary small" onclick="printInvoice('${invoice.id}')">Print</button> ${actions}</td></tr>`;
  }).join('')||emptyRow(7);
 }
@@ -1642,7 +1643,11 @@ function showModal(id,workspace){
   if(selector&&db.selectedBusiness!=='all')selector.value=db.selectedBusiness;
  }
  if(id==='invoiceModal'){
-  document.querySelector('#invoiceModal input[name=date]').value=new Date().toISOString().slice(0,10);
+  const invoiceForm=document.getElementById('invoiceForm');
+  ['businessId','number','client','status'].forEach(name=>{if(invoiceForm.elements[name])invoiceForm.elements[name].disabled=false;});
+  document.getElementById('invoiceModalTitle').textContent='Create Invoice';
+  invoiceForm.elements.date.value=new Date().toISOString().slice(0,10);
+  updateInvoiceNumber();
  }
  if(id==='expenseModal'){
   document.querySelector('#expenseModal input[name=date]').value=new Date().toISOString().slice(0,10);
@@ -1693,6 +1698,29 @@ function editProject(id){
  form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.name.value=item.name||'';
  form.elements.client.value=item.client||'';form.elements.deadline.value=item.deadline||'';form.elements.status.value=item.status||'Planning';
  document.getElementById('projectModalTitle').textContent='Edit Project';
+}
+function editInvoice(id){
+ const item=db.invoices.find(x=>x.id===id);if(!item||['Paid','Void'].includes(item.status))return;
+ showModal('invoiceModal');
+ const form=document.getElementById('invoiceForm');
+ form.elements.id.value=item.id;form.elements.businessId.value=item.businessId;form.elements.number.value=item.number||'';
+ form.elements.client.value=item.client||'';form.elements.amount.value=item.amount??'';form.elements.currency.value=item.currency||'BWP';
+ form.elements.date.value=item.date||'';form.elements.status.value=item.status||'Pending';form.elements.vat.value=item.vat||'no';form.elements.description.value=item.description||'';
+ ['businessId','number','client','status'].forEach(name=>{form.elements[name].disabled=true;});
+ document.getElementById('invoiceModalTitle').textContent='Edit Invoice';
+}
+function invoiceInitials(value,max=4){
+ return String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').split(/[^A-Za-z0-9]+/).filter(Boolean).map(part=>part[0]).join('').toUpperCase().slice(0,max)||'X';
+}
+function generateInvoiceNumber(businessId,clientName){
+ const business=getBusiness(businessId);if(!business||!String(clientName||'').trim())return '';
+ const prefix=invoiceInitials(business.name,5)+'-'+invoiceInitials(clientName,4)+'-';
+ const used=db.invoices.filter(item=>item.businessId===businessId&&String(item.number||'').startsWith(prefix)).map(item=>Number(String(item.number).slice(prefix.length))).filter(Number.isSafeInteger);
+ return prefix+String((used.length?Math.max(...used):0)+1).padStart(4,'0');
+}
+function updateInvoiceNumber(){
+ const form=document.getElementById('invoiceForm');if(!form||form.elements.id.value)return;
+ form.elements.number.value=generateInvoiceNumber(form.elements.businessId.value,form.elements.client.value);
 }
 function editTask(id){
  const item=db.tasks.find(x=>x.id===id);if(!item)return;
@@ -1751,8 +1779,19 @@ attachForm('projectForm',x=>{
  if(existing)Object.assign(existing,x);else{x.id=uid();db.projects.push(x);}
 });
 attachForm('invoiceForm',x=>{
+ if(x.id){
+  const existing=db.invoices.find(i=>i.id===x.id);if(!existing||['Paid','Void'].includes(existing.status))throw Error('Only unpaid, non-void invoices can be edited.');
+  const reason=prompt('Enter the reason for editing invoice '+existing.number+' (at least 5 characters). Previous values will be retained in edit history:');
+  if(reason===null)throw Error('Invoice edit cancelled.');if(reason.trim().length<5)throw Error('A meaningful edit reason is required.');
+  existing.editHistory=existing.editHistory||[];
+  existing.editHistory.push({at:new Date().toISOString(),reason:reason.trim(),previous:{amount:existing.amount,currency:existing.currency,date:existing.date,vat:existing.vat,description:existing.description||''}});
+  Object.assign(existing,{amount:x.amount,currency:x.currency,date:x.date,vat:x.vat,description:x.description||''});
+  return;
+ }
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
- if(db.invoices.some(i=>i.businessId===x.businessId&&i.number===x.number))throw Error('Invoice number already exists for this business.');
+ x.number=generateInvoiceNumber(x.businessId,x.client);
+ if(!x.number)throw Error('Enter a client name and select a business to generate the invoice number.');
+ if(db.invoices.some(i=>i.businessId===x.businessId&&i.number===x.number))throw Error('Generated invoice number already exists. Refresh the invoice form and try again.');
  if(x.status==='Paid'){
   const reference=prompt('Enter the payment evidence reference. This local entry is user-recorded and not independently verified:');
   if(reference===null||reference.trim().length<3)throw Error('A meaningful payment reference is required before recording payment.');
@@ -1760,6 +1799,8 @@ attachForm('invoiceForm',x=>{
  }
  x.id=uid();db.invoices.push(x);
 });
+document.querySelector('#invoiceForm select[name=businessId]').addEventListener('change',updateInvoiceNumber);
+document.querySelector('#invoiceForm input[name=client]').addEventListener('input',updateInvoiceNumber);
 attachForm('expenseForm',x=>{
  if(!getBusiness(x.businessId))throw Error('Select a valid business.');
  x.id=uid();db.expenses.push(x);
